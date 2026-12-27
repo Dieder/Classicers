@@ -1,0 +1,1141 @@
+Block Drop Extreme: Volledige uitwerking van level 1 t/m 10
+
+Versie: 1.0
+Spelmodus: Adventure
+Werelden: Classic Beginnings en Frozen World
+Aantal levels: 10
+Technologie: Blazor WebAssembly + C# Game Engine
+Doel: Een direct implementeerbare levelspecificatie met spelregels, obstakels, explosies, missies, beloningen en moeilijkheidsopbouw.
+
+De eerste tien levels vormen een doorlopende campagne. De speler leert eerst blokken plaatsen, ontdekt vervolgens bommen en kettingreacties en krijgt daarna te maken met ijsblokken en een eindbaas.
+
+1. Algemene spelregels
+
+Deze regels gelden voor alle tien levels, tenzij een level expliciet een afwijking definieert.
+
+1.1 Speelveld
+Eigenschap	Waarde
+Breedte	10 kolommen
+Hoogte	20 zichtbare rijen
+Verborgen spawnrijen	2
+Blokvormen	I, O, T, S, Z, J, L
+Randomizer	7-bag
+Next Preview	5 blokken
+Hold	1 blok
+Ghost Piece	Ingeschakeld
+Rotatiesysteem	SRS
+Lock Delay	500 ms
+Maximale Lock Resets	15
+1.2 Level starten
+
+Bij het starten van een level:
+
+Laad de levelconfiguratie.
+Maak het speelveld leeg.
+Plaats eventuele vooraf gedefinieerde obstakels.
+Initialiseer de 7-bag-generator.
+Stel de valsnelheid in.
+Initialiseer de missies.
+Initialiseer de timer.
+Toon de levelintroductie.
+Start na de introductie de gameplay.
+1.3 Levens en mislukking
+
+Adventure Mode gebruikt voor deze campagne geen traditioneel levenssysteem.
+
+Een level mislukt wanneer:
+
+Een nieuw blok niet geldig kan verschijnen.
+De tijdslimiet verloopt.
+Een specifiek leveldoel niet meer haalbaar is.
+
+Bij mislukking kan de speler het level opnieuw starten.
+
+1.4 Sterren
+
+Elk level heeft drie doelen:
+
+Eén hoofddoel.
+Twee bonusdoelen.
+Resultaat	Sterren
+Hoofddoel voltooid	1
+Hoofddoel + één bonusdoel	2
+Alle doelen voltooid	3
+
+Een level wordt vrijgespeeld zodra het hoofddoel is voltooid.
+
+1.5 Missievolgorde
+
+Na iedere vastgezette tetromino:
+
+Controleer volledige lijnen.
+Activeer speciale blokken.
+Verwerk explosies.
+Verwerk kettingreacties.
+Werk de score bij.
+Werk missiedoelen bij.
+Controleer of het hoofddoel is bereikt.
+Controleer bonusdoelen.
+Bepaal of het level eindigt.
+
+Belangrijk: Bonusdoelen worden bijgehouden vanaf het begin van het level. Zodra het hoofddoel is bereikt, eindigt het level en worden de sterren berekend.
+
+2. Wereld 1: Classic Beginnings
+
+Thema: Neon Arcade
+Levels: 1 t/m 5
+
+Deze wereld introduceert de basismechanieken en vervolgens explosieve blokken.
+
+Level 1: First Drop
+Doel
+
+De speler leert de basisbesturing en het verwijderen van lijnen.
+
+Configuratie
+Eigenschap	Waarde
+Level	1
+Naam	First Drop
+Wereld	Classic Beginnings
+Valsnelheid	1000 ms per rij
+Tijdslimiet	Geen
+Speciale blokken	Geen
+Beginobstakels	Geen
+Automatische hints	Na 8 seconden
+Hold	Aan
+Ghost Piece	Aan
+Hoofddoel
+
+Verwijder 5 lijnen.
+
+Alle verwijderde lijnen tellen mee, ongeacht of ze afzonderlijk of tegelijk worden verwijderd.
+
+Bonusdoelen
+Verwijder minimaal één Double.
+Gebruik maximaal 20 tetromino's.
+Gameplay
+
+Het speelveld begint volledig leeg.
+
+De speler krijgt een korte uitleg:
+
+Plaats de vallende blokken zo dat je volledige horizontale lijnen maakt. Een volledige lijn verdwijnt en levert punten op.
+
+De eerste drie blokken komen uit een vooraf bepaalde introductiereeks:
+
+I, O, T
+
+
+Daarna gebruikt het spel de normale 7-bag-generator.
+
+Hints
+
+Na acht seconden zonder succesvolle plaatsing:
+
+Toon een subtiele aanbevolen positie.
+Highlight de Ghost Piece.
+Geef geen automatische plaatsing.
+Score
+Actie	Punten
+Single	100
+Double	300
+Triple	500
+Tetris	800
+Level voltooid	500
+Voltooiing
+
+Wanneer vijf lijnen zijn verwijderd:
+
+Stop de gameplay.
+Toon een korte lichtanimatie.
+Bereken de sterren.
+Toon de eindscore.
+Speel level 2 vrij.
+Acceptatiecriteria
+De speler kan alle blokken bewegen en roteren.
+Vijf verwijderde lijnen voltooien het level.
+Een Double telt als twee lijnen.
+Het aantal geplaatste tetromino's wordt correct geregistreerd.
+De sterren worden correct berekend.
+3. Level 2: Double Trouble
+Doel
+
+De speler leert meerdere lijnen tegelijk te verwijderen.
+
+Configuratie
+Eigenschap	Waarde
+Level	2
+Valsnelheid	900 ms per rij
+Tijdslimiet	Geen
+Speciale blokken	Geen
+Beginobstakels	Geen
+Automatische hints	Na 10 seconden
+Hoofddoel
+
+Verwijder 10 lijnen.
+
+Bonusdoelen
+Maak minimaal drie Doubles.
+Maak minimaal één Triple.
+Gameplay
+
+Het speelveld begint leeg.
+
+De speler ontvangt een introductie:
+
+Meerdere lijnen tegelijk verwijderen levert meer punten op. Probeer ruimte vrij te houden om twee of drie lijnen tegelijk te voltooien.
+
+Extra mechanic: Multi-Line Bonus
+
+Wanneer meerdere lijnen tegelijk worden verwijderd, verschijnt een scorepopup.
+
+Voorbeelden:
+
+DOUBLE!
+TRIPLE!
+TETRIS!
+Hints
+
+De Hint Engine zoekt naar:
+
+Plaatsingen die twee lijnen tegelijk verwijderen.
+Plaatsingen die een toekomstige Double voorbereiden.
+Plaatsingen die het speelveld laag houden.
+Score
+Actie	Punten
+Single	100
+Double	350
+Triple	600
+Tetris	1000
+Level voltooid	750
+Voltooiing
+
+Na tien verwijderde lijnen eindigt het level.
+
+Acceptatiecriteria
+Doubles worden correct herkend.
+Triples worden correct herkend.
+Bonusdoelen tellen afzonderlijke gebeurtenissen.
+Een Tetris telt als vier verwijderde lijnen.
+Scorepopups verschijnen correct.
+4. Level 3: First Explosion
+Doel
+
+Introduceer het Bomb Block.
+
+Configuratie
+Eigenschap	Waarde
+Level	3
+Valsnelheid	850 ms per rij
+Tijdslimiet	Geen
+Speciale blokken	Bomb
+Bomb Spawn Chance	15%
+Explosieradius	1
+Automatische hints	Na 10 seconden
+Hoofddoel
+
+Activeer 2 bommen.
+
+Bonusdoelen
+Vernietig minimaal 10 blokcellen met explosies.
+Verwijder minimaal 5 lijnen.
+Bomb Block
+
+Een Bomb Block is een speciale cel binnen een tetromino.
+
+Het blok heeft:
+
+Een zichtbaar bomsymbool.
+Een pulserende animatie.
+Een oranje of rode gloed.
+Spawnregels
+
+Bij het genereren van een nieuwe tetromino:
+
+15% kans dat één cel een Bomb Block wordt.
+
+
+Maximaal één bom per tetromino.
+
+Activatie
+
+Een bom explodeert wanneer:
+
+De bomcel onderdeel is van een volledige lijn.
+De bom geraakt wordt door een andere explosie.
+Explosie
+
+Radius 1 betekent:
+
+3 × 3 cellen
+
+
+De explosie verwijdert vernietigbare blokcellen binnen het gebied.
+
+Gameplay
+
+Bij de eerste Bomb Block verschijnt een uitleg:
+
+Dit blok bevat een bom. Verwijder de lijn waarin de bom zit om een explosie te veroorzaken.
+
+Hints
+
+De Hint Engine zoekt naar plaatsingen waarmee een bomcel in een volledige lijn terechtkomt.
+
+Score
+Actie	Punten
+Bom activeren	200
+Cel vernietigd	25
+Explosiecombo	100
+Level voltooid	1000
+Acceptatiecriteria
+Bommen verschijnen volgens de ingestelde kans.
+Maximaal één bom per tetromino.
+Bommen activeren bij een Line Clear.
+Een explosie raakt het correcte 3×3-gebied.
+Vernietigde cellen worden correct verwijderd.
+Twee geactiveerde bommen voltooien het level.
+5. Level 4: Chain Reaction
+Doel
+
+Introduceer kettingreacties.
+
+Configuratie
+Eigenschap	Waarde
+Level	4
+Valsnelheid	800 ms per rij
+Tijdslimiet	Geen
+Bomb Spawn Chance	25%
+Explosieradius	1
+Chain Reactions	Aan
+Automatische hints	Na 12 seconden
+Hoofddoel
+
+Maak één kettingreactie van minimaal 3 bommen.
+
+Bonusdoelen
+Vernietig minimaal 20 blokcellen met explosies.
+Maak minimaal twee kettingreacties.
+Gameplay
+
+Bommen kunnen elkaar activeren.
+
+Een kettingreactie ontstaat wanneer:
+
+Een bom explodeert.
+De explosie raakt een tweede bom.
+De tweede bom activeert.
+De tweede explosie raakt een derde bom.
+De derde bom activeert.
+
+De kettinglengte is het aantal unieke bommen dat binnen dezelfde explosieketen wordt geactiveerd.
+
+Nieuwe mechanic: Chain Counter
+
+Toon:
+
+CHAIN x2
+CHAIN x3
+CHAIN x4
+
+Explosieverwerking
+
+Gebruik een queue.
+
+Queue<ExplosionEvent> pendingExplosions = new();
+HashSet<Guid> activatedBombs = new();
+
+
+Iedere bom mag slechts eenmaal per kettingreactie activeren.
+
+Hints
+
+De Hint Engine analyseert:
+
+Posities van bestaande bommen.
+Mogelijke explosiegebieden.
+Potentiële kettingreacties.
+Plaatsingen die bommen dichter bij elkaar brengen.
+Score
+Kettinglengte	Bonus
+1	200
+2	500
+3	1000
+4	1750
+5+	3000
+Acceptatiecriteria
+Explosies activeren andere bommen.
+Kettinglengte wordt correct berekend.
+Een bom wordt niet dubbel geactiveerd.
+Een ketting van drie voltooit het hoofddoel.
+Meerdere kettingreacties worden afzonderlijk geregistreerd.
+6. Level 5: Bomb Challenge
+Doel
+
+Combineer traditionele lijnverwijdering met explosies.
+
+Configuratie
+Eigenschap	Waarde
+Level	5
+Valsnelheid	700 ms per rij
+Tijdslimiet	180 seconden
+Bomb Spawn Chance	30%
+Explosieradius	1
+Chain Reactions	Aan
+Automatische hints	Na 12 seconden
+Hoofddoel
+
+Verwijder 20 lijnen binnen 180 seconden.
+
+Bonusdoelen
+Activeer minimaal vijf bommen.
+Maak minimaal één kettingreactie van vier bommen.
+Gameplay
+
+De speler moet snel lijnen verwijderen en tegelijkertijd bommen strategisch plaatsen.
+
+Tijdmechaniek
+
+De timer start bij het eerste actieve blok.
+
+Wanneer de tijd nul bereikt:
+
+Het level mislukt.
+De speler kan opnieuw beginnen.
+Explosiebonus
+
+Een kettingreactie van minimaal drie bommen geeft:
+
++5 seconden
+
+
+Maximale resterende tijd:
+
+180 seconden
+
+Hints
+
+De Hint Engine geeft voorrang aan:
+
+Directe lijnverwijdering.
+Bomactivatie.
+Kettingreacties.
+Vermindering van stapelhoogte.
+Score
+Actie	Punten
+Single	100
+Double	300
+Triple	500
+Tetris	800
+Bom	200
+Ketting van 3+	1000
+Level voltooid	2000
+Voltooiing
+
+Na twintig verwijderde lijnen:
+
+Stop timer.
+Bereken score.
+Bereken sterren.
+Speel Frozen World vrij.
+Acceptatiecriteria
+Timer telt correct af.
+Explosiebonussen verhogen de resterende tijd.
+De tijd overschrijdt nooit 180 seconden.
+Twintig lijnen voltooien het level.
+Level 6 wordt vrijgespeeld.
+7. Wereld 2: Frozen World
+
+Thema: Ice Kingdom
+Levels: 6 t/m 10
+
+Frozen World introduceert bevroren blokken, ijslagen en speciale obstakels.
+
+Algemene ijsmechanieken
+
+Een Frozen Block heeft een ijslaag.
+
+Frozen Block
+    Ice Health: 1
+    Underlying Block: Normal
+
+
+Wanneer het blok door een explosie wordt geraakt:
+
+De ijslaag verdwijnt.
+Het onderliggende blok blijft bestaan.
+Het blok verandert naar Normal.
+
+Een tweede vernietigende actie kan het normale blok verwijderen.
+
+Belangrijke regel
+
+Een bevroren cel kan niet door een gewone Line Clear worden verwijderd zolang de ijslaag actief is.
+
+Een volledige rij met bevroren cellen wordt pas verwijderd nadat alle betrokken ijslagen zijn verdwenen.
+
+8. Level 6: Ice Age
+Doel
+
+Introduceer Frozen Blocks.
+
+Configuratie
+Eigenschap	Waarde
+Level	6
+Valsnelheid	750 ms per rij
+Tijdslimiet	Geen
+Frozen Blocks	Aan
+Bomb Spawn Chance	20%
+Explosieradius	1
+Automatische hints	Na 10 seconden
+Hoofddoel
+
+Ontdooi 10 bevroren blokcellen.
+
+Bonusdoelen
+Verwijder minimaal vijf lijnen.
+Ontdooi minimaal drie ijsblokken met één explosie.
+Beginsituatie
+
+Het speelveld bevat tien vooraf geplaatste bevroren cellen.
+
+Voorgestelde posities:
+
+[
+  { "x": 2, "y": 17 },
+  { "x": 3, "y": 17 },
+  { "x": 4, "y": 17 },
+  { "x": 6, "y": 17 },
+  { "x": 7, "y": 17 },
+  { "x": 2, "y": 18 },
+  { "x": 3, "y": 18 },
+  { "x": 4, "y": 18 },
+  { "x": 6, "y": 18 },
+  { "x": 7, "y": 18 }
+]
+
+Gameplay
+
+De speler moet bommen gebruiken om ijslagen te verwijderen.
+
+Hints
+
+De Hint Engine zoekt naar bomplaatsingen die zoveel mogelijk ijslagen raken.
+
+Score
+Actie	Punten
+IJslaag verwijderd	100
+Drie ijslagen tegelijk	+500
+Level voltooid	1500
+Acceptatiecriteria
+Bevroren blokken verschijnen op de juiste posities.
+Explosies verwijderen ijslagen.
+Onderliggende blokken blijven bestaan.
+Ontdooide blokken worden normaal.
+Tien ontdooide blokken voltooien het level.
+9. Level 7: Frozen Lines
+Doel
+
+De speler leert omgaan met volledige rijen die door ijs geblokkeerd worden.
+
+Configuratie
+Eigenschap	Waarde
+Level	7
+Valsnelheid	700 ms per rij
+Tijdslimiet	Geen
+Frozen Blocks	Aan
+Bomb Spawn Chance	25%
+Explosieradius	1
+Automatische hints	Na 12 seconden
+Hoofddoel
+
+Verwijder vijf lijnen die eerder bevroren cellen bevatten.
+
+Bonusdoelen
+Ontdooi minimaal vijftien blokcellen.
+Maak minimaal één Double.
+Beginsituatie
+
+Het speelveld begint met gedeeltelijk gevulde onderste rijen.
+
+Vooraf geplaatste bevroren cellen blokkeren enkele potentiële lijnverwijderingen.
+
+Gameplay
+
+De speler moet:
+
+Bommen verzamelen.
+IJsblokken ontdooien.
+Ontbrekende cellen aanvullen.
+Volledige rijen verwijderen.
+Speciale regel
+
+Een rij telt als Frozen Line wanneer:
+
+De rij eerder minimaal één bevroren cel bevatte.
+Alle ijslagen zijn verwijderd.
+De rij daarna volledig wordt verwijderd.
+Score
+Actie	Punten
+Frozen Line verwijderd	300
+Frozen Double	800
+Level voltooid	2000
+Acceptatiecriteria
+Frozen Line-status wordt correct bijgehouden.
+Ontdooien telt niet als lijnverwijdering.
+Vijf verwijderde Frozen Lines voltooien het level.
+Frozen Double wordt correct herkend.
+10. Level 8: Ice Breaker
+Doel
+
+De speler gebruikt explosies om grote ijsformaties te vernietigen.
+
+Configuratie
+Eigenschap	Waarde
+Level	8
+Valsnelheid	650 ms per rij
+Tijdslimiet	240 seconden
+Frozen Blocks	Aan
+Bomb Spawn Chance	30%
+Explosieradius	2
+Chain Reactions	Aan
+Automatische hints	Na 12 seconden
+Hoofddoel
+
+Vernietig 15 ijsblokken volledig.
+
+Een ijsblok telt pas als vernietigd wanneer zowel de ijslaag als het onderliggende blok verdwenen zijn.
+
+Bonusdoelen
+Maak een kettingreactie van minimaal drie bommen.
+Voltooi het level met minimaal 60 seconden over.
+Beginsituatie
+
+Plaats vijftien bevroren blokken in drie groepen van vijf.
+
+De groepen bevinden zich onderin het speelveld.
+
+Gameplay
+
+De speler moet grotere explosies gebruiken.
+
+Explosieradius:
+
+2 cellen
+
+
+Dit geeft een explosiegebied van 5×5.
+
+Score
+Actie	Punten
+IJsblok volledig vernietigd	150
+Kettingreactie van 3	1000
+Level voltooid	2500
+Acceptatiecriteria
+Radius 2 raakt het correcte gebied.
+IJsblokken vereisen twee vernietigende acties.
+Vijftien volledig vernietigde ijsblokken voltooien het level.
+De resterende tijd wordt correct geregistreerd.
+11. Level 9: Snowstorm
+Doel
+
+Introduceer tijdsdruk en hogere valsnelheid.
+
+Configuratie
+Eigenschap	Waarde
+Level	9
+Valsnelheid	500 ms per rij
+Tijdslimiet	180 seconden
+Frozen Blocks	Aan
+Bomb Spawn Chance	20%
+Explosieradius	1
+Snowstorm Effect	Aan
+Automatische hints	Na 15 seconden
+Hoofddoel
+
+Overleef 180 seconden.
+
+Bonusdoelen
+Verwijder minimaal vijftien lijnen.
+Activeer minimaal vijf bommen.
+Snowstorm Mechanic
+
+Tijdens het level verschijnen periodiek nieuwe ijslagen.
+
+Voorgestelde regel:
+
+Iedere 20 seconden:
+    Bevries 2 bestaande normale blokcellen
+
+
+Selecteer alleen geldige cellen die:
+
+Binnen het speelveld liggen.
+Al een normaal blok bevatten.
+Nog niet bevroren zijn.
+Gameplay
+
+De speler moet blijven spelen terwijl steeds meer blokken bevriezen.
+
+Visuele effecten
+Vallende sneeuw.
+IJsdeeltjes.
+Blauwe gloed.
+Subtiele windanimatie.
+Score
+Actie	Punten
+30 seconden overleefd	500
+Lijn verwijderd	Normale score
+IJs ontdooid	100
+Level voltooid	3000
+Acceptatiecriteria
+Snowstorm activeert iedere twintig seconden.
+Alleen bestaande normale blokken worden bevroren.
+De timer stopt tijdens pauze.
+Na 180 seconden overleven wordt het level voltooid.
+Game Over door een vol speelveld blijft mogelijk.
+12. Level 10: Ice Boss
+Doel
+
+De speler moet een grote ijsformatie vernietigen.
+
+Dit is de eerste boss battle.
+
+12.1 Configuratie
+Eigenschap	Waarde
+Level	10
+Naam	Ice Boss
+Wereld	Frozen World
+Valsnelheid	550 ms per rij
+Tijdslimiet	300 seconden
+Frozen Blocks	Aan
+Bomb Spawn Chance	30%
+Mega Bomb Chance	10%
+Chain Reactions	Aan
+Boss Health	100
+Automatische hints	Na 15 seconden
+12.2 Boss Concept
+
+De Ice Boss is een grote ijsformatie in het onderste gedeelte van het speelveld.
+
+De formatie bestaat uit:
+
+Bevroren blokken.
+Stenen blokken.
+Speciale kernblokken.
+
+De speler moet de kern vernietigen door explosies en kettingreacties.
+
+12.3 Boss Health
+Maximum Health: 100
+
+
+Schade:
+
+Actie	Boss Damage
+IJsblok vernietigd	2
+Stone Block vernietigd	5
+Kernblok geraakt	10
+Mega Bomb raakt kern	20
+
+Boss Health mag nooit lager worden dan nul.
+
+12.4 Boss Phases
+Phase 1: Frozen Defence
+
+Health:
+
+100–67
+
+
+Mechanieken:
+
+Normale ijsblokken.
+Stenen obstakels.
+Normale bommen.
+Phase 2: Ice Storm
+
+Health:
+
+66–34
+
+
+Mechanieken:
+
+Iedere 20 seconden verschijnen nieuwe ijslagen.
+Valsnelheid neemt toe.
+Meer obstakels.
+Phase 3: Frozen Core
+
+Health:
+
+33–0
+
+
+Mechanieken:
+
+Kern wordt kwetsbaarder.
+Mega Bombs verschijnen vaker.
+Explosies veroorzaken grotere effecten.
+Boss-aanvallen worden frequenter.
+12.5 Hoofddoel
+
+Breng Boss Health terug naar nul binnen 300 seconden.
+
+12.6 Bonusdoelen
+Maak minimaal twee kettingreacties van drie bommen.
+Voltooi het level met minimaal 90 seconden over.
+12.7 Boss-aanvallen
+Ice Spawn
+
+Iedere twintig seconden bevriest de boss enkele normale blokken.
+
+Ice Wall
+
+De boss voegt een kleine formatie ijsblokken toe aan een geldig gebied van het speelveld.
+
+Freeze Pulse
+
+De boss verhoogt tijdelijk de valsnelheid.
+
+Voorgestelde duur:
+
+10 seconden
+
+Belangrijke beperking
+
+Boss-aanvallen mogen niet direct een onvermijdelijke Game Over veroorzaken.
+
+Nieuwe obstakels moeten op geldige posities verschijnen.
+
+12.8 Mega Bomb
+
+De Mega Bomb heeft:
+
+Radius: 2
+Area: 5×5
+
+
+Een Mega Bomb kan:
+
+Meerdere ijslagen verwijderen.
+Stone Blocks beschadigen.
+Kernblokken raken.
+Andere bommen activeren.
+12.9 Score
+Actie	Punten
+IJsblok vernietigd	150
+Stone Block vernietigd	300
+Kern geraakt	500
+Mega Bomb geactiveerd	500
+Boss verslagen	5000
+Level voltooid	3000
+12.10 Victory Sequence
+
+Wanneer Boss Health nul bereikt:
+
+Stop de timer.
+Stop de actieve gameplay.
+Speel een grote ijsbreukanimatie.
+Laat de ijsformatie uiteenvallen.
+Toon de behaalde score.
+Bereken de sterren.
+Toon WORLD COMPLETE.
+Speel Fire World vrij.
+12.11 Acceptatiecriteria
+Boss Health wordt correct bijgehouden.
+Schade wordt maximaal eenmaal per gebeurtenis toegepast.
+Boss-fases wisselen op de juiste thresholds.
+Mega Bombs functioneren.
+Boss-aanvallen worden correct gepland.
+De timer stopt tijdens pauze.
+De boss kan worden verslagen.
+World Complete verschijnt.
+Wereld 3 wordt vrijgespeeld.
+13. Overzicht van de eerste tien levels
+Level	Naam	Hoofddoel	Tijd	Nieuwe mechanic
+1	First Drop	5 lijnen	Geen	Basis
+2	Double Trouble	10 lijnen	Geen	Multi-Line
+3	First Explosion	2 bommen	Geen	Bomb Block
+4	Chain Reaction	Ketting van 3	Geen	Chain Reactions
+5	Bomb Challenge	20 lijnen	180 sec	Tijd en explosies
+6	Ice Age	10 ijslagen	Geen	Frozen Blocks
+7	Frozen Lines	5 bevroren lijnen	Geen	Frozen Line
+8	Ice Breaker	15 ijsblokken	240 sec	Grote explosies
+9	Snowstorm	180 sec overleven	180 sec	Snowstorm
+10	Ice Boss	Boss Health 0	300 sec	Boss Battle
+14. Technische levelconfiguratie
+
+Gebruik JSON-bestanden zodat levels onafhankelijk van de C#-code aangepast kunnen worden.
+
+14.1 Voorbeeld Level 3
+{
+  "id": 3,
+  "name": "First Explosion",
+  "world": 1,
+  "theme": "NEON",
+  "fallIntervalMs": 850,
+  "timeLimitSeconds": null,
+  "specialBlocks": {
+    "bomb": {
+      "enabled": true,
+      "spawnChance": 0.15,
+      "radius": 1,
+      "chainReaction": true
+    }
+  },
+  "objectives": [
+    {
+      "type": "TRIGGER_BOMBS",
+      "target": 2,
+      "required": true
+    },
+    {
+      "type": "DESTROY_CELLS_WITH_EXPLOSIONS",
+      "target": 10,
+      "required": false
+    },
+    {
+      "type": "CLEAR_LINES",
+      "target": 5,
+      "required": false
+    }
+  ],
+  "hints": {
+    "enabled": true,
+    "automatic": true,
+    "delaySeconds": 10
+  }
+}
+
+14.2 Voorbeeld Level 10
+{
+  "id": 10,
+  "name": "Ice Boss",
+  "world": 2,
+  "theme": "FROZEN",
+  "fallIntervalMs": 550,
+  "timeLimitSeconds": 300,
+  "specialBlocks": {
+    "bomb": {
+      "enabled": true,
+      "spawnChance": 0.30,
+      "radius": 1
+    },
+    "megaBomb": {
+      "enabled": true,
+      "spawnChance": 0.10,
+      "radius": 2
+    },
+    "frozen": {
+      "enabled": true
+    },
+    "stone": {
+      "enabled": true,
+      "health": 2
+    }
+  },
+  "boss": {
+    "type": "ICE_BOSS",
+    "health": 100,
+    "phases": [
+      {
+        "minimumHealth": 67,
+        "attackIntervalSeconds": 25
+      },
+      {
+        "minimumHealth": 34,
+        "attackIntervalSeconds": 20
+      },
+      {
+        "minimumHealth": 0,
+        "attackIntervalSeconds": 15
+      }
+    ]
+  },
+  "objectives": [
+    {
+      "type": "DEFEAT_BOSS",
+      "target": 1,
+      "required": true
+    },
+    {
+      "type": "CHAIN_REACTION_3",
+      "target": 2,
+      "required": false
+    },
+    {
+      "type": "REMAINING_TIME",
+      "target": 90,
+      "required": false
+    }
+  ]
+}
+
+15. Aanvullende implementatieregels
+
+Om deze levels betrouwbaar te implementeren, moeten enkele technische regels expliciet worden vastgelegd.
+
+15.1 Explosies en lijnverwijdering
+
+Een explosie kan gaten veroorzaken in bestaande rijen.
+
+Regel: Na explosies vallen individuele vastgezette blokcellen niet automatisch naar beneden.
+
+Alleen volledige rijen worden verwijderd, waarna bovenliggende rijen zakken.
+
+Dit behoudt het traditionele Tetris-gedrag.
+
+15.2 IJsblokken
+
+IJs wordt gemodelleerd als een status van een bestaande cel.
+
+public sealed class BoardCell
+{
+    public bool IsOccupied { get; set; }
+
+    public SpecialBlockType Type { get; set; }
+
+    public int IceHealth { get; set; }
+
+    public int StoneHealth { get; set; }
+}
+
+15.3 Bommen
+
+Een bom is een speciale eigenschap van een bezette cel.
+
+Wanneer een rij wordt verwijderd, moeten bommen worden geactiveerd voordat hun gegevens uit het speelveld verdwijnen.
+
+15.4 Missievoortgang
+
+Gebruik events om voortgang bij te houden.
+
+public sealed record BombTriggeredEvent(
+    Guid BombId,
+    int ChainDepth
+);
+
+public sealed record FrozenBlockDestroyedEvent(
+    int X,
+    int Y
+);
+
+public sealed record LinesClearedEvent(
+    int Count
+);
+
+15.5 Reproduceerbare levels
+
+Gebruik voor ieder level een configureerbare random seed.
+
+Dit maakt het mogelijk om:
+
+Bugs te reproduceren.
+Automatische tests te schrijven.
+Moeilijkheid te vergelijken.
+Dezelfde levelvariant opnieuw te spelen.
+16. Teststrategie
+
+Maak voor elk level minimaal deze tests:
+
+Test	Verwacht resultaat
+Levelconfiguratie laden	Geldige configuratie
+Level starten	Correcte beginsituatie
+Hoofddoel bereiken	Level voltooid
+Eén bonusdoel bereiken	Twee sterren
+Beide bonusdoelen bereiken	Drie sterren
+Tijd verloopt	Level mislukt
+Game Over door volle stapel	Level mislukt
+Pauze	Timers stoppen
+Hervatten	Timers gaan verder
+Level opnieuw starten	Beginsituatie hersteld
+Level voltooid	Volgend level vrijgespeeld
+Extra tests voor levels 3–5
+Bommen activeren correct.
+Explosies verwijderen de juiste cellen.
+Kettingreacties worden correct geteld.
+Bommen activeren niet dubbel.
+Extra tests voor levels 6–10
+IJs wordt correct ontdooid.
+Frozen Lines worden herkend.
+IJsblokken worden volledig vernietigd.
+Snowstorm bevriest geldige cellen.
+Boss Health wordt correct verminderd.
+Boss-fases wisselen correct.
+17. Belangrijke balans- en speelbaarheidstests
+
+De leveldoelen en spawnkansen zijn startwaarden voor playtesting, geen gegarandeerd haalbare combinaties.
+
+Vooral levels 4, 5, 7 en 10 moeten extra worden gecontroleerd.
+
+Level 4: Kettingreactie
+
+Een willekeurige bomkans van 25% garandeert niet dat drie bommen dicht genoeg bij elkaar komen.
+
+Aanbevolen verbetering: Gebruik een vooraf bepaalde introductiereeks met drie strategisch geplaatste bommen, gevolgd door normale randomgeneratie.
+
+Level 5: Twintig lijnen
+
+Twintig lijnen binnen 180 seconden kan voor beginners lastig zijn.
+
+Aanbevolen verbetering: Pas de tijdslimiet aan op basis van de gekozen moeilijkheid.
+
+Level 7: Frozen Lines
+
+Bevroren cellen kunnen voorkomen dat rijen verdwijnen, waardoor het speelveld snel volloopt.
+
+Aanbevolen verbetering: Zorg dat voldoende bommen beschikbaar zijn om alle vereiste ijslagen te verwijderen.
+
+Level 10: Ice Boss
+
+De boss moet uitdagend zijn zonder dat de speler afhankelijk wordt van toevallig verschijnende Mega Bombs.
+
+Aanbevolen verbetering: Geef de speler na een vast aantal tetromino's gegarandeerd toegang tot een Mega Bomb.
+
+18. Definition of Done
+
+De eerste tien levels zijn volledig geïmplementeerd wanneer:
+
+Alle levelconfiguraties geldig zijn.
+Alle tien levels gestart kunnen worden.
+De spelregels per level correct functioneren.
+Bommen en kettingreacties werken.
+IJsblokken correct reageren op explosies.
+Alle missiedoelen correct worden geregistreerd.
+Alle bonusdoelen haalbaar zijn.
+Het sterrensysteem correct functioneert.
+De Ice Boss volledig werkt.
+Levelprogressie wordt opgeslagen.
+De volgende wereld correct wordt vrijgespeeld.
+Alle geautomatiseerde tests slagen.
+De levels door playtesting als haalbaar zijn beoordeeld.
+Mijn aanbeveling voor de implementatie
+
+Ik zou de eerste tien levels in drie ontwikkelstappen opleveren:
+
+Stap 1: Levels 1–3
+
+Basisgameplay
+Missiesysteem
+Sterrensysteem
+Eerste bommen
+
+Stap 2: Levels 4–7
+
+Kettingreacties
+Tijdslimieten
+Frozen Blocks
+Frozen Lines
+
+Stap 3: Levels 8–10
+
+Grote explosies
+Snowstorm
+Ice Boss
+Boss-fases
+Wereldprogressie
+
+Belangrijkste ontwerpkeuze: Maak de levels volledig datagedreven. De C#-engine moet alle mechanieken bevatten, terwijl JSON-bestanden bepalen welke mechanieken, missies, timers en obstakels per level actief zijn.
+
+Zo kun je later eenvoudig level 11 t/m 30 toevoegen zonder de bestaande game-engine telkens te wijzigen.

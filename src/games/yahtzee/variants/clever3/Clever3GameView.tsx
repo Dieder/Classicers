@@ -1,0 +1,439 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { User } from 'firebase/auth';
+import { Dices, RotateCcw, Trophy } from 'lucide-react';
+import { recordMatchResult } from '../../../../lib/firestoreService';
+import { ActionBarGraphic, BonusIcon, BonusToast } from '../../rollchain/BonusIcon';
+import { DiceCup3D } from '../../rollchain/DiceCup3D';
+import { rcAudio } from '../../rollchain/audio';
+import type { CleverMode, CleverSettings } from '../../rollchain/types';
+import { Clever3Sheet } from './Clever3Sheet';
+import {
+  C3_COLOR_LABELS,
+  C3_SET_SLOT_LABELS,
+  activateC3AnyNumber,
+  applyC3FreeBonus,
+  cancelC3AnyNumber,
+  commitC3Move,
+  computeC3Scores,
+  createC3Game,
+  getC3ActiveDice,
+  getC3FreeBonusTargets,
+  getC3SoloRank,
+  getC3TrayDice,
+  getC3ValidTargets,
+  pickC3AiMove,
+  rollC3Dice,
+  skipC3BonusOrPassive,
+  startC3ExtraDie,
+  type C3Color,
+  type C3State,
+  type C3Target,
+} from './engine';
+
+const CHIP_STYLE: Record<C3Color, string> = {
+  yellow: 'bg-amber-400 text-amber-950 border-amber-600',
+  turquoise: 'bg-cyan-400 text-cyan-950 border-cyan-600',
+  blue: 'bg-indigo-600 text-white border-indigo-800',
+  brown: 'bg-amber-800 text-amber-50 border-amber-950',
+  pink: 'bg-pink-500 text-white border-pink-700',
+  white: 'bg-[#FAF8F4] text-slate-900 border-slate-400',
+};
+
+const BOT_NAMES = ['Rook Bot', 'Ivory Bot', 'Brass Bot'];
+
+function buildPlayers(user: User, mode: CleverMode, total: number) {
+  const myName = user.displayName?.split(' ')[0] || 'Jij';
+  if (mode === 'solo' || total <= 1) return [{ id: user.uid, name: myName, isAi: false }];
+  const list = [{ id: user.uid, name: myName, isAi: false }];
+  for (let i = 1; i < Math.min(4, total); i++) list.push({ id: `ai-${i}`, name: BOT_NAMES[i - 1], isAi: true });
+  return list;
+}
+
+interface Clever3GameViewProps {
+  user: User;
+  playerCount: number;
+  settings: CleverSettings;
+  resetSignal: number;
+  onBack: () => void;
+  onStatusChange: (text: string) => void;
+}
+
+export function Clever3GameView({
+  user,
+  playerCount,
+  settings,
+  resetSignal,
+  onBack,
+  onStatusChange,
+}: Clever3GameViewProps) {
+  const [state, setState] = useState<C3State>(() =>
+    createC3Game({
+      mode: playerCount > 1 ? 'classic' : 'solo',
+      players: buildPlayers(user, playerCount > 1 ? 'classic' : 'solo', playerCount),
+    }),
+  );
+  const [rollTrigger, setRollTrigger] = useState(0);
+  const [isAnimating, setIsAnimating] = useState(false);
+  const [selectedDieId, setSelectedDieId] = useState<number | null>(null);
+  const [showToast, setShowToast] = useState(false);
+  const recordedRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const mode: CleverMode = playerCount > 1 ? 'classic' : 'solo';
+    recordedRef.current = null;
+    setSelectedDieId(null);
+    setIsAnimating(false);
+    setState(createC3Game({ mode, players: buildPlayers(user, mode, playerCount) }));
+  }, [playerCount, resetSignal, user]);
+
+  useEffect(() => {
+    onStatusChange(`Ronde ${state.round}/${state.maxRounds}${state.round <= 4 ? ' · Rondebonus' : ''}`);
+  }, [state.round, state.maxRounds, onStatusChange]);
+
+  useEffect(() => {
+    if (!state.latestEvent) return;
+    rcAudio.bonusUnlock();
+    setShowToast(true);
+    const t = window.setTimeout(() => setShowToast(false), 2600);
+    return () => window.clearTimeout(t);
+  }, [state.latestEvent?.id]);
+
+  useEffect(() => {
+    if (state.phase !== 'gameOver' || recordedRef.current === state.seed) return;
+    recordedRef.current = state.seed;
+    rcAudio.victory();
+    const score = computeC3Scores(state.players[0].sheet).total;
+    void recordMatchResult({
+      user,
+      gameType: 'yahtzee',
+      mode: state.mode === 'classic' ? 'ai' : 'solo',
+      difficulty: `c3-${state.players.length}p`,
+      opponentName: state.mode === 'solo' ? 'Clever Hoch Drei Solo' : `${state.players.length - 1} AI Bots`,
+      result: state.mode === 'solo' ? 'win' : state.winnerIds.includes(state.players[0].id) ? 'win' : 'loss',
+      scoreLabel: `Clever³ · ${score} pts`,
+      yahtzeeScore: Math.min(1575, Math.max(0, score)),
+    }).catch(() => {});
+  }, [state, user]);
+
+  const viewingIdx = state.phase === 'passiveOffer' && state.passivePlayerIndex !== null ? state.passivePlayerIndex : state.activePlayerIndex;
+  const viewingPlayer = state.players[viewingIdx];
+  const isHumanTurn = !viewingPlayer.isAi && state.phase !== 'gameOver';
+
+  useEffect(() => {
+    if (state.phase === 'gameOver' || isAnimating || !viewingPlayer.isAi) return;
+    const t = window.setTimeout(() => {
+      setState((prev) => {
+        if (prev.phase === 'readyToRoll') return rollC3Dice(prev);
+        if (prev.phase === 'freeBonus') {
+          const fts = getC3FreeBonusTargets(prev);
+          return fts.length ? applyC3FreeBonus(prev, fts[0]) : skipC3BonusOrPassive(prev);
+        }
+        if (prev.phase === 'selectDie' || prev.phase === 'passiveOffer') {
+          const mv = pickC3AiMove(prev);
+          if (mv) return commitC3Move(prev, mv.dieId, mv.target);
+          return prev.phase === 'selectDie' && prev.rollsLeft > 0 ? rollC3Dice(prev) : skipC3BonusOrPassive(prev);
+        }
+        return prev;
+      });
+    }, 560);
+    return () => window.clearTimeout(t);
+  }, [state, isAnimating, viewingPlayer.isAi]);
+
+  const activeDice = useMemo(() => getC3ActiveDice(state), [state]);
+  const trayDice = useMemo(() => getC3TrayDice(state), [state]);
+  const selectableDice =
+    state.phase === 'passiveOffer'
+      ? trayDice
+      : state.phase === 'extraDie'
+        ? state.dice.filter((d) => !state.extraUsedDiceIdsThisRound.includes(d.id))
+        : activeDice;
+  const selectedDie = selectableDice.find((d) => d.id === selectedDieId) ?? null;
+
+  const targetKey = (t: C3Target) => `${t.area}:${t.row ?? ''}:${t.col ?? ''}:${t.slotIndex ?? ''}:${t.pinkMode ?? ''}`;
+
+  const { validTargets, targetDieMap } = useMemo(() => {
+    const map = new Map<string, number>();
+    if (!isHumanTurn || isAnimating) return { validTargets: [] as C3Target[], targetDieMap: map };
+    if (state.phase === 'freeBonus') return { validTargets: getC3FreeBonusTargets(state), targetDieMap: map };
+    if (state.phase !== 'selectDie' && state.phase !== 'passiveOffer' && state.phase !== 'extraDie') {
+      return { validTargets: [] as C3Target[], targetDieMap: map };
+    }
+    const pool = selectedDie ? [selectedDie] : [...selectableDice].sort((a, b) => (a.color === 'white' ? 1 : 0) - (b.color === 'white' ? 1 : 0));
+    const list: C3Target[] = [];
+    for (const d of pool) {
+      const ov = state.activeSetOverride?.forcedValue ?? null;
+      const ts = getC3ValidTargets(viewingPlayer.sheet, d, state.dice, {
+        rollIndex: Math.max(0, state.rollsUsedThisTurn - 1),
+        isPassive: state.phase === 'passiveOffer',
+        isExtra: state.phase === 'extraDie',
+        overrideValue: ov,
+        usedDiceIds: state.usedDiceIdsThisTurn,
+      });
+      for (const t of ts) {
+        const k = targetKey(t);
+        if (!map.has(k)) {
+          map.set(k, d.id);
+          list.push(t);
+        }
+      }
+    }
+    return { validTargets: list, targetDieMap: map };
+  }, [isHumanTurn, isAnimating, state, selectedDie, selectableDice, viewingPlayer.sheet]);
+
+  const handleRoll = (reroll = false) => {
+    if (!isHumanTurn || isAnimating) return;
+    const next = rollC3Dice(state, reroll);
+    if (next === state) return rcAudio.error();
+    rcAudio.cupShake();
+    setSelectedDieId(null);
+    setIsAnimating(true);
+    setState(next);
+    setRollTrigger((n) => n + 1);
+  };
+
+  const handlePickTarget = (t: C3Target) => {
+    if (!isHumanTurn || isAnimating) return;
+    if (state.phase === 'freeBonus') {
+      rcAudio.bonusUnlock();
+      setState((p) => applyC3FreeBonus(p, t));
+      return;
+    }
+    const dieId = selectedDie?.id ?? targetDieMap.get(targetKey(t));
+    if (dieId === undefined) return;
+    rcAudio.dieSelect();
+    setState((p) => commitC3Move(p, dieId, t));
+    setSelectedDieId(null);
+  };
+
+  const myScore = computeC3Scores(state.players[0].sheet).total;
+  const soloRank = getC3SoloRank(myScore);
+  const actions = viewingPlayer.sheet.actions;
+  const activeBonus = state.phase === 'freeBonus' ? state.bonusQueue[0] : null;
+  const nextSetSlot = viewingPlayer.sheet.anyNumberUsed.findIndex((u, i) => i < actions.anyNumber.unlocked && !u);
+
+  return (
+    <div className="space-y-3">
+      {/* Live Players Score Strip */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {state.players.map((p, idx) => (
+          <div
+            key={p.id}
+            className={`px-3 py-1 rounded-xl border text-xs flex items-center gap-2 ${
+              idx === viewingIdx && state.phase !== 'gameOver'
+                ? 'bg-amber-400/20 border-amber-400 text-amber-100'
+                : 'bg-[#1A1C1E] border-white/15 text-slate-200'
+            }`}
+          >
+            <span className="font-semibold">{p.name}</span>
+            <span className="font-mono font-black">{computeC3Scores(p.sheet).total} pt</span>
+          </div>
+        ))}
+        <div className="ml-auto flex items-center gap-1.5 text-[11px] text-slate-300">
+          <span className="opacity-70">Rondebonussen:</span>
+          <BonusIcon kind="reroll" size="xs" title="Ronde 1" className={state.round >= 1 ? 'ring-1 ring-amber-300' : 'opacity-40'} />
+          <BonusIcon kind="extraDie" size="xs" title="Ronde 2" className={state.round >= 2 ? 'ring-1 ring-amber-300' : 'opacity-40'} />
+          <BonusIcon kind="anyNumber" size="xs" title="Ronde 3" className={state.round >= 3 ? 'ring-1 ring-amber-300' : 'opacity-40'} />
+          <BonusIcon kind="chooseColor" size="xs" title="Ronde 4" className={state.round >= 4 ? 'ring-1 ring-amber-300' : 'opacity-40'} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+        {/* LEFT: 3D Dice Cup + Tray + 3 Graphical Action Bars */}
+        <div className="lg:col-span-5 space-y-2.5">
+          <DiceCup3D
+            dice={state.dice}
+            diceKey="clever3"
+            rollTrigger={rollTrigger}
+            selectedDieId={selectedDieId}
+            hintedDieId={null}
+            canSelectDice={isHumanTurn && !isAnimating && (state.phase === 'selectDie' || state.phase === 'passiveOffer' || state.phase === 'extraDie')}
+            animationSpeed={settings.animationSpeed}
+            reducedMotion={settings.reducedMotion}
+            onSelectDie={(id) => {
+              rcAudio.dieSelect();
+              setSelectedDieId((prev) => (prev === id ? null : id));
+            }}
+            onRollAnimationComplete={() => {
+              rcAudio.diceRoll();
+              setIsAnimating(false);
+            }}
+          />
+
+          <div className="bg-[#FAF6EC] border border-[#CFC3AA] rounded-2xl p-3 space-y-2.5 text-[#1E2420]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs font-medium flex-1 min-w-[150px]">{state.lastMessage}</p>
+              {(state.phase === 'readyToRoll' || state.phase === 'selectDie') && isHumanTurn && state.rollsLeft > 0 && (
+                <button
+                  type="button"
+                  disabled={isAnimating}
+                  onClick={() => handleRoll(false)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F4C35] hover:bg-[#0B3A28] text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Dices className="w-4 h-4" />
+                  Gooi ({state.rollsLeft})
+                </button>
+              )}
+              {(state.phase === 'passiveOffer' || state.phase === 'freeBonus') && isHumanTurn && (
+                <button
+                  type="button"
+                  onClick={() => setState((p) => skipC3BonusOrPassive(p))}
+                  className="px-3 py-1.5 rounded-lg bg-[#E4DDD0] hover:bg-[#D7CEC0] text-xs font-semibold cursor-pointer"
+                >
+                  Overslaan
+                </button>
+              )}
+            </div>
+
+            {selectableDice.length > 0 && state.phase !== 'passiveOffer' && (
+              <div className="flex flex-wrap gap-1.5">
+                {selectableDice.map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setSelectedDieId((prev) => (prev === d.id ? null : d.id))}
+                    className={`w-10 h-10 rounded-xl border-2 font-mono text-base font-extrabold cursor-pointer transition-all ${CHIP_STYLE[d.color]} ${
+                      selectedDieId === d.id ? 'ring-3 ring-amber-400 -translate-y-0.5 scale-105' : 'hover:-translate-y-0.5'
+                    }`}
+                    title={`${C3_COLOR_LABELS[d.color]} ${d.value}`}
+                  >
+                    {d.value}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="rounded-xl border p-2.5 bg-gradient-to-br from-slate-200/85 via-slate-50 to-slate-200/85 border-slate-300">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-700 mb-1">
+                Zilveren dienblad ({trayDice.length})
+              </div>
+              {trayDice.length === 0 ? (
+                <p className="text-[11px] text-slate-500 italic">Nog leeg.</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {trayDice.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      disabled={state.phase !== 'passiveOffer' || !isHumanTurn}
+                      onClick={() => setSelectedDieId((p) => (p === d.id ? null : d.id))}
+                      className={`w-9 h-9 rounded-xl border-2 font-mono text-sm font-extrabold ${CHIP_STYLE[d.color]} ${
+                        state.phase === 'passiveOffer' ? 'cursor-pointer hover:-translate-y-0.5' : 'opacity-85 cursor-default'
+                      } ${selectedDieId === d.id ? 'ring-3 ring-amber-400' : ''}`}
+                    >
+                      {d.value}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* 3 Official 7-Circle Action Bars */}
+          <div className="bg-[#1A1C1E] border border-[#3C4146] rounded-2xl p-2.5 space-y-2">
+            <ActionBarGraphic
+              icon="reroll"
+              label="Opnieuw gooien"
+              track={actions.reroll}
+              endBonus="fox"
+              canActivate={isHumanTurn && !isAnimating && state.phase === 'selectDie' && actions.reroll.unlocked - actions.reroll.used > 0}
+              onActivate={() => handleRoll(true)}
+            />
+            <ActionBarGraphic
+              icon="anyNumber"
+              label="Vrije waarde (Set)"
+              track={actions.anyNumber}
+              endBonus="freePink"
+              slotLabels={C3_SET_SLOT_LABELS}
+              usedMask={viewingPlayer.sheet.anyNumberUsed}
+              canActivate={isHumanTurn && !isAnimating && nextSetSlot !== -1 && (state.phase === 'selectDie' || state.phase === 'passiveOffer')}
+              onActivate={() =>
+                state.activeSetOverride
+                  ? setState((p) => cancelC3AnyNumber(p))
+                  : nextSetSlot !== -1 && setState((p) => activateC3AnyNumber(p, nextSetSlot))
+              }
+            />
+            <ActionBarGraphic
+              icon="extraDie"
+              label="Extra steen (+1)"
+              track={actions.extraDie}
+              endBonus="freeBrown"
+              canActivate={
+                isHumanTurn &&
+                !isAnimating &&
+                actions.extraDie.unlocked - actions.extraDie.used > 0 &&
+                (state.phase === 'selectDie' || state.phase === 'readyToRoll' || state.phase === 'passiveOffer')
+              }
+              onActivate={() => setState((p) => startC3ExtraDie(p))}
+            />
+          </div>
+        </div>
+
+        {/* RIGHT: Score Sheet */}
+        <div className="lg:col-span-7">
+          <Clever3Sheet
+            sheet={viewingPlayer.sheet}
+            validTargets={validTargets}
+            isBonusBanner={Boolean(activeBonus)}
+            helperBanner={
+              activeBonus
+                ? `${activeBonus.effect.label} — klik direct een oplichtend vakje.`
+                : state.activeSetOverride
+                  ? `Vrije waarde actief (${state.activeSetOverride.forcedValue ?? '?'}) — klik direct een vakje.`
+                  : validTargets.length > 0
+                    ? 'Klik direct op een oplichtend vakje om meteen in te vullen!'
+                    : null
+            }
+            onPickTarget={handlePickTarget}
+          />
+        </div>
+      </div>
+
+      {showToast && state.latestEvent && (
+        <BonusToast icon={state.latestEvent.icon} label={state.latestEvent.label} detail={state.latestEvent.detail} />
+      )}
+
+      {state.phase === 'gameOver' && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
+          <div className="w-full max-w-md bg-[#FAF6EC] border border-[#CFC3AA] rounded-2xl p-6 shadow-2xl text-[#1E2420] space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-700">
+                <Trophy className="w-6 h-6" />
+              </div>
+              <div>
+                <h2 className="font-display text-2xl font-bold">Clever Hoch Drei voltooid!</h2>
+                <p className="text-xs text-[#5E5849]">
+                  {myScore} pt {state.mode === 'solo' ? `· ${soloRank.label} (${'★'.repeat(soloRank.stars)})` : ''}
+                </p>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {[...state.players]
+                .sort((a, b) => computeC3Scores(b.sheet).total - computeC3Scores(a.sheet).total)
+                .map((p, i) => (
+                  <div key={p.id} className={`flex justify-between px-3 py-2 rounded-xl border ${i === 0 ? 'bg-amber-50 border-amber-300 font-semibold' : 'bg-white border-[#E4DAC7]'}`}>
+                    <span>#{i + 1} {p.name}</span>
+                    <span className="font-mono font-bold">{computeC3Scores(p.sheet).total} pt</span>
+                  </div>
+                ))}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={onBack} className="px-4 py-2 rounded-lg border border-[#C9BEA8] text-sm cursor-pointer">Terug</button>
+              <button
+                type="button"
+                onClick={() => {
+                  recordedRef.current = null;
+                  const mode: CleverMode = playerCount > 1 ? 'classic' : 'solo';
+                  setState(createC3Game({ mode, players: buildPlayers(user, mode, playerCount) }));
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F4C35] text-white text-sm font-semibold cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Opnieuw
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

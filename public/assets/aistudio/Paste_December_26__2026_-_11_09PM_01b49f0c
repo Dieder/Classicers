@@ -1,0 +1,1165 @@
+Suko Game: Full Functional Specification
+
+Version: 1.0
+Game Type: Number Puzzle / Logic Game
+Genre: Brain Training / Casual / Educational
+Platforms: Web, Desktop, Mobile
+Game Mode: Single Player
+Working Title: Suko Puzzle Challenge
+
+1. Game Overview
+1.1 Description
+
+Suko is a number-placement puzzle played on a 3×3 grid. Players place the digits 1 through 9, using each digit exactly once.
+
+The grid contains four circular sum clues and three coloured regions. Players must satisfy all seven sums to solve the puzzle.
+
+The proposed game adds:
+
+Five difficulty levels
+Intelligent, progressive hints
+Unlimited generated puzzles
+Pencil notes
+Mistake detection
+Optional timer
+Scoring and achievements
+Daily challenges
+Progress tracking
+Responsive desktop and mobile interface
+
+Primary objective: Create a polished puzzle game that rewards logical thinking rather than guessing.
+
+2. Core Game Rules
+2.1 Game Board
+
+The standard board contains:
+
+3 rows
+3 columns
+9 playable cells
+4 circular sum clues
+3 coloured regions
+
+Each cell must contain one digit from 1 through 9.
+
+Every digit must appear exactly once.
+
+2.2 Circle Sum Rules
+
+Each circle is positioned at the intersection of four cells.
+
+The number inside the circle represents the sum of those four cells.
+
+For example:
+
+Circle target: 20
+
+Surrounding cells:
+2 + 5 + 6 + 7 = 20
+
+
+The four circles correspond to:
+
+Circle	Cells
+Top-left	R1C1, R1C2, R2C1, R2C2
+Top-right	R1C2, R1C3, R2C2, R2C3
+Bottom-left	R2C1, R2C2, R3C1, R3C2
+Bottom-right	R2C2, R2C3, R3C2, R3C3
+2.3 Colour Region Rules
+
+The nine cells are divided into three coloured regions.
+
+Each region has a target sum.
+
+Example:
+
+Blue region: 12
+Green region: 15
+Orange region: 18
+
+The digits within each region must add up to its target.
+
+Because the digits 1 through 9 total 45, the three region targets must also total 45.
+
+2.4 Winning Conditions
+
+A puzzle is solved when:
+
+All nine cells contain numbers.
+Every digit from 1 through 9 appears exactly once.
+All four circle sums are correct.
+All three colour-region sums are correct.
+
+When these conditions are satisfied, the game automatically displays the completion screen.
+
+3. Difficulty System
+
+The game supports five difficulty levels.
+
+3.1 Difficulty Overview
+Difficulty	Starting Numbers	Hints	Mistake Limit	Target Experience
+Beginner	4	Unlimited	Unlimited	Learning
+Easy	3	Unlimited	Unlimited	Relaxed
+Medium	2	5	Unlimited	Balanced
+Hard	1	3	Optional 5	Challenging
+Expert	0	1	Optional 3	Advanced
+
+These are proposed game settings, not fixed rules of traditional Suko.
+
+Players can override hint and mistake limits in Casual Mode.
+
+3.2 Beginner
+
+Designed for players unfamiliar with Suko.
+
+Features:
+
+Four numbers already filled in
+Simple region arrangements
+Easy-to-deduce sums
+Automatic highlighting of relevant cells
+Unlimited hints
+Optional step-by-step tutorial
+No time pressure
+
+The puzzle generator should prioritise puzzles requiring only straightforward arithmetic.
+
+3.3 Easy
+
+Designed for players who understand the basic rules.
+
+Features:
+
+Three starting numbers
+Simple overlapping sums
+Unlimited hints
+Optional mistake highlighting
+Mostly direct deductions
+3.4 Medium
+
+Designed for regular players.
+
+Features:
+
+Two starting numbers
+More complex region combinations
+Five hints
+Pencil notes recommended
+Requires combining information from multiple clues
+3.5 Hard
+
+Designed for experienced players.
+
+Features:
+
+One starting number
+Complex overlapping constraints
+Three hints
+Fewer immediate deductions
+Requires candidate elimination and comparing sums
+3.6 Expert
+
+Designed for advanced puzzle enthusiasts.
+
+Features:
+
+No starting numbers
+Complex region layouts
+One hint
+Multiple deduction steps
+No automatic error highlighting by default
+Advanced candidate elimination
+Important Difficulty Requirement
+
+Difficulty must not be determined solely by the number of starting digits.
+
+The generator must evaluate the logical complexity of each puzzle.
+
+A puzzle with no starting digits may be easier than one with two starting digits if its sums reveal obvious combinations.
+
+Difficulty classification must consider:
+
+Number of direct deductions
+Candidate combinations
+Number of interacting constraints
+Required reasoning techniques
+Length of the logical solution
+Whether advanced deductions are required
+4. Intelligent Hint System
+
+The hint system is a major feature of the game.
+
+It should help players understand the puzzle rather than simply reveal answers.
+
+4.1 Hint Levels
+
+The game provides four types of hints.
+
+Hint Level 1: Highlight
+
+Highlights a useful circle, region, or cell.
+
+Example:
+
+Look at the blue region. Its target sum provides an important clue.
+
+No numbers are revealed.
+
+Hint Level 2: Logical Explanation
+
+Explains a useful deduction.
+
+Example:
+
+The blue region contains three cells and must total 6. Since the digits cannot repeat, those cells must contain 1, 2, and 3.
+
+The player must determine the placement.
+
+Hint Level 3: Candidate Reduction
+
+Identifies possible values for a cell.
+
+Example:
+
+This cell can only contain 4 or 7. Compare the two neighbouring circle sums to determine which is correct.
+
+The relevant cells and clues are highlighted.
+
+Hint Level 4: Reveal Number
+
+Reveals the correct number in one empty cell.
+
+The number is automatically inserted into the board.
+
+This is the strongest hint and should carry the largest score penalty.
+
+4.2 Hint Button Behavior
+
+When the player presses Hint:
+
+Analyse the current puzzle.
+Validate the existing entries.
+Identify a useful next deduction.
+Select the least revealing available hint.
+Highlight the relevant cells.
+Display a short explanation.
+Update the remaining hint count.
+
+The player can request a stronger hint for the same deduction.
+
+4.3 Hint Progression
+
+Suggested interaction:
+
+First press: Highlight
+Second press: Explanation
+Third press: Candidate reduction
+Fourth press: Reveal number
+
+The game should remember the active hint sequence.
+
+If the player makes progress, the sequence resets.
+
+4.4 Hint Penalties
+Hint Type	Score Penalty
+Highlight	0
+Explanation	25
+Candidate reduction	50
+Reveal number	100
+
+Hint penalties cannot reduce the score below zero.
+
+4.5 Invalid Board Handling
+
+If the current entries contradict the puzzle constraints, the hint engine must not invent a deduction.
+
+Instead, it should:
+
+Detect the contradiction.
+Explain that the current entries cannot all be correct.
+Highlight a conflicting constraint.
+Offer an optional error check.
+
+The hint engine must never present an incorrect deduction as valid.
+
+5. Puzzle Generator
+5.1 Requirements
+
+The game must generate unlimited puzzles.
+
+Every generated puzzle must:
+
+Contain nine cells
+Use digits 1 through 9 exactly once in its solution
+Include four circle sums
+Include three coloured regions
+Have valid region sums
+Have exactly one solution
+Match the requested difficulty
+Be solvable without guessing
+5.2 Generation Algorithm
+Step 1: Generate Solution
+
+Randomly shuffle digits 1 through 9.
+
+Place them in the 3×3 grid.
+
+Step 2: Generate Regions
+
+Divide the grid into three nonempty, connected regions.
+
+Each cell must belong to exactly one region.
+
+Step 3: Calculate Circle Sums
+
+Calculate the sum of each overlapping 2×2 group.
+
+Step 4: Calculate Region Sums
+
+Calculate the total for each coloured region.
+
+Step 5: Add Starting Numbers
+
+Select starting cells based on the requested difficulty.
+
+Step 6: Validate Uniqueness
+
+Run the puzzle solver.
+
+The solver must find exactly one valid solution.
+
+If multiple solutions exist, reject the puzzle or add constraints.
+
+Step 7: Analyse Difficulty
+
+Run the logical solver and record:
+
+Deduction techniques used
+Number of reasoning steps
+Candidate eliminations
+Constraint interactions
+Hardest required deduction
+Step 8: Accept or Regenerate
+
+If the puzzle matches the selected difficulty, return it.
+
+Otherwise, generate another candidate.
+
+5.3 Generation Performance
+
+Recommended targets:
+
+Generate a puzzle within 2 seconds on a typical desktop.
+Avoid blocking the user interface.
+Support cancellation.
+Cache previously generated puzzles.
+Prevent duplicate puzzles within the same session.
+
+If generation cannot produce a suitable puzzle within the configured attempt limit, use a previously validated puzzle of the requested difficulty.
+
+6. Puzzle Solver
+
+The game must include a complete constraint solver.
+
+6.1 Solver Responsibilities
+
+The solver must support:
+
+Finding valid solutions
+Detecting multiple solutions
+Validating player entries
+Generating candidates
+Identifying logical deductions
+Supporting hints
+Estimating difficulty
+6.2 Core Constraints
+
+For cells x1,…,x9x_1,\ldots,x_9:
+
+Unique digits
+
+{x1,…,x9}={1,…,9}\{x_1,\ldots,x_9\}=\{1,\ldots,9\}
+
+Circle sums
+
+x1+x2+x4+x5=C1x_1+x_2+x_4+x_5=C_1 x2+x3+x5+x6=C2x_2+x_3+x_5+x_6=C_2 x4+x5+x7+x8=C3x_4+x_5+x_7+x_8=C_3 x5+x6+x8+x9=C4x_5+x_6+x_8+x_9=C_4
+
+Region sums
+
+For each region:
+
+∑i∈Rxi=TR\sum_{i\in R}x_i=T_R
+
+Where:
+
+RR represents the cells belonging to a region.
+TRT_R represents the target sum.
+6.3 Solver Strategies
+
+Implement the following deduction techniques:
+
+Single remaining digit
+Single remaining cell in a sum
+Candidate elimination
+Unique digit combinations
+Region-sum comparison
+Overlapping circle comparison
+Constraint intersection
+Multi-step logical deduction
+
+A separate exhaustive solver may be used for uniqueness validation.
+
+The hint engine must use explainable logical deductions rather than unexplained brute-force answers.
+
+7. Game Interface
+7.1 Main Menu
+
+The main menu contains:
+
+New Game
+Continue Game
+Daily Challenge
+Statistics
+How to Play
+Settings
+7.2 New Game Screen
+
+Players can select:
+
+Difficulty
+
+Beginner
+Easy
+Medium
+Hard
+Expert
+
+Game Mode
+
+Casual
+Challenge
+Daily
+
+Options
+
+Timer enabled
+Mistake highlighting
+Automatic candidate removal
+Hint assistance
+7.3 Gameplay Screen
+
+The gameplay screen displays:
+
+Header
+Difficulty
+Current score
+Timer
+Mistake count
+Pause button
+Puzzle Board
+3×3 grid
+Four circular sum indicators
+Three coloured regions
+Region target sums
+Selected-cell highlighting
+Number Input
+
+Buttons for digits 1 through 9.
+
+Action Toolbar
+Undo
+Redo
+Erase
+Notes
+Hint
+Check
+Restart
+7.4 Cell States
+
+Each cell can be:
+
+State	Appearance
+Empty	Blank
+Selected	Highlighted border
+Given	Bold, non-editable number
+Player Entry	Standard number
+Notes	Small candidate digits
+Incorrect	Red highlight, if enabled
+Hint Revealed	Distinct hint colour
+Correctly Completed	Brief success animation
+8. Number Input
+8.1 Keyboard
+Key	Action
+1–9	Enter digit
+Arrow keys	Select adjacent cell
+Backspace	Clear selected cell
+Delete	Clear selected cell
+N	Toggle notes
+H	Request hint
+Ctrl+Z	Undo
+Ctrl+Y	Redo
+Escape	Pause
+8.2 Mouse
+Click a cell to select it.
+Click a number to enter it.
+Click Notes to toggle candidate mode.
+Click Erase to clear the cell.
+8.3 Touch
+
+The interface must support:
+
+Tapping cells
+Tapping number buttons
+Touch-friendly controls
+Responsive layout
+
+All primary controls should be usable without a physical keyboard.
+
+9. Pencil Notes
+
+Players can enter candidate digits into empty cells.
+
+9.1 Features
+Multiple candidates per cell
+Small numbers displayed inside the cell
+Notes mode toggle
+Manual candidate removal
+Optional automatic candidate cleanup
+9.2 Automatic Candidate Removal
+
+When enabled, entering a confirmed digit removes that digit from notes in other cells.
+
+The game must not automatically remove candidates based on unverified player guesses unless explicitly configured.
+
+9.3 Notes and Hints
+
+The hint engine may highlight candidates that can be eliminated.
+
+It should explain why those candidates are impossible.
+
+10. Mistake Detection
+10.1 Mistake Types
+
+The game should detect:
+
+Duplicate digits
+Circle sums exceeded
+Region sums exceeded
+Impossible remaining sums
+Contradictory candidate combinations
+10.2 Validation Modes
+Relaxed
+No automatic mistake highlighting
+Unlimited mistakes
+Manual Check button
+Standard
+Duplicate digits highlighted
+Impossible sums highlighted
+Unlimited mistakes
+Strict
+Mistakes counted
+Configurable mistake limit
+Score penalties
+10.3 Important Validation Rule
+
+A partially completed circle or region must not be marked incorrect simply because its current sum differs from the target.
+
+For example:
+
+Target: 20
+Current values: 3, 5
+Empty cells: 2
+Current sum: 8
+
+
+This is not an error.
+
+The game must check whether the remaining empty cells can still satisfy the target using available digits.
+
+11. Scoring System
+11.1 Base Scores
+Difficulty	Base Score
+Beginner	100
+Easy	250
+Medium	500
+Hard	1,000
+Expert	2,000
+11.2 Completion Bonus
+
+Award additional points for:
+
+Solving without hints
+Solving without mistakes
+Completing within the target time
+11.3 Score Formula
+FinalScore =
+    BaseScore
+    + TimeBonus
+    + NoHintBonus
+    + PerfectGameBonus
+    - HintPenalties
+    - MistakePenalties
+
+
+The final score cannot be negative.
+
+11.4 Suggested Bonuses
+Achievement	Bonus
+No hints used	+25% base score
+No mistakes	+20% base score
+Under target time	+15% base score
+12. Timer System
+
+The game supports an optional timer.
+
+12.1 Behavior
+Starts when gameplay begins.
+Stops when the game is paused.
+Stops when the puzzle is solved.
+Persists when the game is saved.
+12.2 Target Times
+Difficulty	Target
+Beginner	10 minutes
+Easy	8 minutes
+Medium	6 minutes
+Hard	10 minutes
+Expert	15 minutes
+
+These are initial balancing targets and should be adjusted using playtesting.
+
+The timer should never prevent completion in Casual Mode.
+
+13. Daily Challenge
+
+The game offers one daily puzzle per difficulty.
+
+13.1 Features
+Same puzzle for all players on a given date and difficulty
+Daily completion tracking
+Daily score
+Completion streaks
+Optional leaderboard
+13.2 Puzzle Identification
+
+Daily puzzles must be generated deterministically.
+
+Example:
+
+PuzzleSeed = Hash(Date + Difficulty + GeneratorVersion)
+
+
+The generator version ensures that a published daily puzzle remains reproducible.
+
+13.3 Daily Rules
+One ranked completion per difficulty per day
+Replay allowed without replacing the original ranked result
+Hints permitted with penalties
+Daily streak increases after completing at least one daily puzzle
+14. Statistics and Achievements
+14.1 Statistics
+
+Track:
+
+Total puzzles completed
+Puzzles completed per difficulty
+Average completion time
+Best completion time
+Total hints used
+Total mistakes
+Current daily streak
+Longest daily streak
+Perfect completions
+14.2 Achievements
+Achievement	Requirement
+First Steps	Complete first puzzle
+Getting Started	Complete 10 puzzles
+Puzzle Master	Complete 100 puzzles
+No Help Needed	Solve without hints
+Perfect Logic	Solve without mistakes
+Expert Solver	Complete an Expert puzzle
+Daily Dedication	Complete 7 daily challenges consecutively
+Speed Solver	Complete an Easy puzzle in under 2 minutes
+15. Game States
+
+The game must implement:
+
+MAIN_MENU
+DIFFICULTY_SELECTION
+GENERATING
+READY
+PLAYING
+PAUSED
+HINT_ACTIVE
+COMPLETED
+ERROR
+
+15.1 State Transitions
+From	Event	To
+MAIN_MENU	New Game	DIFFICULTY_SELECTION
+DIFFICULTY_SELECTION	Start	GENERATING
+GENERATING	Puzzle ready	READY
+READY	First input	PLAYING
+PLAYING	Pause	PAUSED
+PAUSED	Resume	PLAYING
+PLAYING	Request hint	HINT_ACTIVE
+HINT_ACTIVE	Close hint	PLAYING
+PLAYING	Valid solution	COMPLETED
+COMPLETED	New Game	DIFFICULTY_SELECTION
+16. Data Models
+16.1 Puzzle
+{
+  "id": "suko-001",
+  "difficulty": "MEDIUM",
+  "size": 3,
+  "seed": 123456,
+  "generatorVersion": 1,
+  "cells": [
+    {
+      "row": 0,
+      "column": 0,
+      "value": null,
+      "given": false,
+      "regionId": 1
+    }
+  ],
+  "circleSums": [
+    {
+      "position": "TOP_LEFT",
+      "target": 18
+    },
+    {
+      "position": "TOP_RIGHT",
+      "target": 21
+    },
+    {
+      "position": "BOTTOM_LEFT",
+      "target": 19
+    },
+    {
+      "position": "BOTTOM_RIGHT",
+      "target": 22
+    }
+  ],
+  "regions": [
+    {
+      "id": 1,
+      "color": "#4F8EF7",
+      "target": 12,
+      "cells": [0, 1, 3]
+    }
+  ]
+}
+
+
+This illustrates the data structure. A complete puzzle must include all nine cells and three regions, with sums calculated from a single valid solution.
+
+16.2 Game Session
+{
+  "puzzleId": "suko-001",
+  "difficulty": "MEDIUM",
+  "status": "PLAYING",
+  "elapsedSeconds": 185,
+  "score": 500,
+  "hintsUsed": 2,
+  "hintsRemaining": 3,
+  "mistakes": 1,
+  "selectedCell": 4,
+  "notesEnabled": false,
+  "entries": [
+    null,
+    5,
+    null,
+    2,
+    null,
+    null,
+    null,
+    null,
+    null
+  ]
+}
+
+16.3 Hint
+{
+  "id": "hint-001",
+  "type": "LOGICAL_EXPLANATION",
+  "level": 2,
+  "targetCells": [0, 1, 3],
+  "relatedConstraints": ["region-1"],
+  "message": "These three cells must contain 1, 2 and 3 because their total is 6.",
+  "scorePenalty": 25
+}
+
+17. Technical Architecture
+
+For a web implementation, the game should separate puzzle logic from the user interface.
+
+17.1 Core Components
+GameEngine
+
+Responsibilities:
+
+Game lifecycle
+State transitions
+Difficulty selection
+Game completion
+Session management
+PuzzleGenerator
+
+Responsibilities:
+
+Generate solved grids
+Generate colour regions
+Calculate sum clues
+Select starting numbers
+Validate uniqueness
+Classify difficulty
+PuzzleSolver
+
+Responsibilities:
+
+Constraint solving
+Candidate calculation
+Solution counting
+Contradiction detection
+Logical deduction generation
+HintEngine
+
+Responsibilities:
+
+Analyse current board
+Select useful deductions
+Generate explanations
+Highlight relevant cells
+Manage hint progression
+ValidationEngine
+
+Responsibilities:
+
+Detect duplicate numbers
+Validate partial sums
+Detect impossible combinations
+Verify completed puzzles
+ScoreManager
+
+Responsibilities:
+
+Calculate scores
+Apply penalties
+Award bonuses
+Track achievements
+GameStorage
+
+Responsibilities:
+
+Save current game
+Load saved game
+Store settings
+Store statistics
+Store completed puzzles
+UIManager
+
+Responsibilities:
+
+Board rendering
+Cell selection
+Number input
+Notes display
+Hint dialogs
+Completion screen
+18. Persistence
+
+Save the following information:
+
+Current puzzle
+Player entries
+Pencil notes
+Elapsed time
+Hint usage
+Mistake count
+Difficulty
+Settings
+Statistics
+Achievements
+Daily challenge progress
+
+For a browser implementation, local storage is sufficient for the initial version.
+
+Saved games must be versioned and validated.
+
+19. Visual Design
+19.1 General Appearance
+
+Recommended design:
+
+Clean, modern interface
+Light and dark themes
+Rounded controls
+Clear typography
+Subtle animations
+Distinct region colours
+High-contrast sum indicators
+19.2 Board
+
+The board should be the main visual focus.
+
+Requirements:
+
+Large numbers
+Clear cell borders
+Distinct region backgrounds
+Circular clues at intersections
+Region totals displayed in a separate legend
+Selected-cell highlighting
+Responsive scaling
+19.3 Colour Palette
+
+Suggested colours:
+
+Element	Colour
+Background	#F8FAFC
+Primary text	#1E293B
+Blue region	#BFDBFE
+Green region	#BBF7D0
+Orange region	#FED7AA
+Selected cell	#6366F1
+Error	#EF4444
+Success	#22C55E
+
+Region colours must remain distinguishable in dark mode and high-contrast mode.
+
+20. Accessibility
+
+The game should support:
+
+Full keyboard navigation
+Screen-reader labels
+High-contrast mode
+Colour-independent region identification
+Adjustable text size
+Reduced motion
+Touch-friendly buttons
+Visible focus indicators
+
+Each region should have a textual or symbolic identifier in addition to its colour.
+
+21. Performance Requirements
+Requirement	Target
+Board rendering	Under 100 ms
+Input response	Under 50 ms
+Puzzle validation	Under 100 ms
+Hint generation	Under 500 ms
+Puzzle generation	Under 2 seconds
+Desktop support	Modern browsers
+Mobile support	Modern mobile browsers
+Offline support	Recommended
+
+Performance targets must be verified through testing.
+
+22. Testing Requirements
+22.1 Puzzle Generation
+Test	Expected Result
+Generate puzzle	Valid 3×3 board
+Check digits	Solution contains 1–9 once
+Check circles	All four sums correct
+Check regions	All three sums correct
+Check uniqueness	Exactly one solution
+Generate Easy	Matches Easy difficulty
+Generate Expert	Matches Expert difficulty
+Repeat seed	Same puzzle generated
+22.2 Hint System
+Test	Expected Result
+Request highlight	Useful cells highlighted
+Request explanation	Valid deduction explained
+Request candidates	Correct candidates shown
+Request reveal	Correct number inserted
+Hint with invalid entries	Contradiction reported
+Use final hint	Hint count reaches zero
+Request unavailable hint	No hint consumed
+22.3 Gameplay
+Test	Expected Result
+Enter number	Cell updated
+Enter duplicate	Warning if enabled
+Undo	Previous state restored
+Redo	Undone action restored
+Enter note	Candidate displayed
+Clear cell	Entry removed
+Complete valid puzzle	Completion screen
+Complete invalid puzzle	No completion
+Pause game	Timer stops
+Resume game	Timer continues
+Save game	State persists
+Reload game	State restored
+22.4 Edge Cases
+
+Test:
+
+No starting numbers
+Multiple possible solutions
+Impossible region sums
+Incorrect partial entries
+All cells filled incorrectly
+Hint requested on completed puzzle
+Undo after using a hint
+Restart during hint display
+Browser refresh during gameplay
+Corrupted saved game
+Repeated puzzle seeds
+Difficulty classification failures
+23. Acceptance Criteria
+
+The game is complete when:
+
+Players can select five difficulty levels.
+Every generated puzzle has exactly one solution.
+Difficulty classification is based on logical complexity.
+All four circle sums are displayed correctly.
+All three colour regions are displayed correctly.
+Players can enter and remove numbers.
+Pencil notes function correctly.
+Undo and redo work correctly.
+Invalid entries can be detected.
+The hint engine provides valid logical explanations.
+Four progressive hint levels are supported.
+Hint limits and penalties work correctly.
+Completed puzzles are automatically recognised.
+Scores are calculated correctly.
+Timer functionality works correctly.
+Daily challenges are reproducible.
+Statistics and achievements are tracked.
+Game progress persists between sessions.
+Desktop and mobile interfaces work correctly.
+Automated tests cover generation, solving, hints, and validation.
+24. Development Phases
+Phase 1: Core Puzzle
+
+Implement:
+
+3×3 board
+Cell input
+Circle sums
+Colour regions
+Validation
+Completion detection
+
+Deliverable: Playable Suko puzzle.
+
+Phase 2: Puzzle Generator
+
+Implement:
+
+Random solutions
+Region generation
+Sum calculation
+Uniqueness validation
+Puzzle solver
+
+Deliverable: Unlimited valid puzzles.
+
+Phase 3: Difficulty System
+
+Implement:
+
+Five difficulty levels
+Starting-number selection
+Logical complexity analysis
+Difficulty classification
+
+Deliverable: Difficulty-controlled puzzle generation.
+
+Phase 4: Intelligent Hints
+
+Implement:
+
+Constraint analysis
+Logical deduction engine
+Highlight hints
+Explanation hints
+Candidate hints
+Number reveals
+
+Deliverable: Complete progressive hint system.
+
+Phase 5: Gameplay Features
+
+Implement:
+
+Pencil notes
+Undo and redo
+Timer
+Mistake detection
+Scoring
+Completion animations
+
+Deliverable: Polished puzzle gameplay.
+
+Phase 6: Progression
+
+Implement:
+
+Daily challenges
+Statistics
+Achievements
+Persistent progress
+Settings
+
+Deliverable: Complete player progression system.
+
+Phase 7: Testing and Polish
+
+Implement:
+
+Automated tests
+Performance optimisation
+Mobile responsiveness
+Accessibility
+Visual improvements
+Error handling
+
+Deliverable: Production-ready puzzle game.
+
+25. Definition of Done
+
+The finished game must provide:
+
+Classic 3×3 Suko gameplay
+Four overlapping circle sums
+Three coloured regions
+Five difficulty levels
+Unlimited uniquely solvable puzzles
+Logical difficulty classification
+Four-level intelligent hint system
+Explainable hints
+Pencil notes
+Undo and redo
+Optional mistake detection
+Optional timer
+Scoring and bonuses
+Daily challenges
+Statistics and achievements
+Persistent game progress
+Responsive desktop and mobile interface
+Light and dark themes
+Automated tests
+26. Recommended Implementation
+
+Given your experience with C# and Blazor, I recommend the following architecture:
+
+Component	Technology
+Frontend	Blazor WebAssembly
+Styling	CSS
+Game state	C#
+Puzzle generator	C#
+Constraint solver	C#
+Hint engine	C#
+Difficulty analyser	C#
+Persistence	Browser LocalStorage
+Daily challenges	Deterministic seeded generator
+Automated tests	xUnit
+
+Unlike Breakout or Pac-Man, Suko does not require a real-time rendering engine. The entire game can be implemented cleanly in Blazor and C# without HTML5 Canvas.
+
+Most important technical requirement: Build the puzzle solver and logical deduction engine first. The generator, difficulty classification, mistake detection, and intelligent hints should all use the same underlying constraint model.
+
+This avoids inconsistent behaviour between puzzle generation, validation, and hints.
+
+Final objective: Deliver a modern Suko puzzle game with unlimited challenges, meaningful difficulty progression, and an intelligent hint system that teaches players how to solve puzzles rather than simply giving away answers.

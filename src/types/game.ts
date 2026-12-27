@@ -1,0 +1,170 @@
+import type { Timestamp } from 'firebase/firestore';
+
+export type GameType =
+  | 'tictactoe'
+  | 'chess'
+  | 'mastermind'
+  | 'yahtzee'
+  | 'breakout'
+  | 'pacman'
+  | 'suko'
+  | 'spaceinvaders'
+  | 'galaga'
+  | 'petch'
+  | 'bookworm'
+  | 'blockdrop';
+export type Difficulty = 'easy' | 'medium' | 'hard';
+export type RoomVisibility = 'public' | 'invite';
+export type RoomStatus = 'waiting' | 'playing' | 'finished' | 'abandoned';
+export type MatchResult = 'win' | 'loss' | 'draw';
+
+export interface GameCatalogItem {
+  id: GameType;
+  title: string;
+  subtitle: string;
+  players: string;
+  duration: string;
+  difficultyLabel: string;
+  image: string;
+  description: string;
+  rules: string[];
+  aiNote: string;
+  soloOnly?: boolean;
+}
+
+export interface PlayerStats {
+  uid: string;
+  displayName: string;
+  photoURL: string;
+  gamesPlayed: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  tttWins: number;
+  chessWins: number;
+  mastermindWins: number;
+  yahtzeeBest: number;
+  yahtzeeWins: number;
+  breakoutBest?: number;
+  pacmanBest?: number;
+  sukoBest?: number;
+  spaceInvadersBest?: number;
+  galagaBest?: number;
+  petchBest?: number;
+  bookwormBest?: number;
+  blockDropBest?: number;
+  updatedAt?: Timestamp | null;
+}
+
+export interface MatchRecord {
+  id?: string;
+  ownerId: string;
+  gameType: GameType;
+  mode: 'ai' | 'online' | 'solo';
+  difficulty: string;
+  opponentName: string;
+  result: MatchResult;
+  scoreLabel: string;
+  roomId: string;
+  createdAt?: Timestamp | null;
+}
+
+export interface TicTacToeState {
+  board: string[]; // length 9: '', 'X', 'O'
+  winningLine: number[]; // length 0 or 3
+}
+
+export interface ChessState {
+  fen: string;
+  lastFrom: string;
+  lastTo: string;
+  moves: string[]; // SAN notation
+  drawOfferBy: string;
+}
+
+export type PegColor = 'ruby' | 'sapphire' | 'amber' | 'jade' | 'ivory' | 'plum';
+
+export interface MastermindGuess {
+  pegs: PegColor[];
+  exact: number;
+  partial: number;
+  scored: boolean;
+}
+
+export interface MastermindState {
+  guesses: MastermindGuess[];
+  revealedSecret: string[]; // empty until game ends
+  maxTurns: number;
+}
+
+export type YahtzeeCategory =
+  | 'ones'
+  | 'twos'
+  | 'threes'
+  | 'fours'
+  | 'fives'
+  | 'sixes'
+  | 'threeOfKind'
+  | 'fourOfKind'
+  | 'fullHouse'
+  | 'smallStraight'
+  | 'largeStraight'
+  | 'yahtzee'
+  | 'chance';
+
+export interface YahtzeeSeat {
+  uid: string;
+  name: string;
+  scores: Partial<Record<YahtzeeCategory, number>>;
+  yahtzeeBonus: number;
+  isAi?: boolean;
+}
+
+export interface YahtzeeState {
+  dice: number[]; // length 5
+  held: boolean[]; // length 5
+  rollsLeft: number; // 0..3
+  hostScores: Partial<Record<YahtzeeCategory, number>>;
+  guestScores: Partial<Record<YahtzeeCategory, number>>;
+  hostYahtzeeBonus: number;
+  guestYahtzeeBonus: number;
+  turnStarted: boolean;
+  seats?: YahtzeeSeat[];
+  participantIds?: string[];
+  maxPlayers?: number;
+}
+
+export type AnyRoomState = TicTacToeState | ChessState | MastermindState | YahtzeeState;
+
+export interface GameRoom<TState = AnyRoomState> {
+  id: string;
+  gameType: GameType;
+  visibility: RoomVisibility;
+  status: RoomStatus;
+  hostId: string;
+  hostName: string;
+  guestId: string;
+  guestName: string;
+  turnUid: string;
+  winnerId: string; // '', 'draw', hostId, or guestId
+  winReason: string;
+  state: TState;
+  moveCount: number;
+  rematchRoomId: string;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export type ActiveSession =
+  | {
+      kind: 'ai';
+      gameType: GameType;
+      difficulty: Difficulty;
+      mastermindRole?: 'codebreaker' | 'codemaker';
+      yahtzeePlayers?: number;
+    }
+  | {
+      kind: 'room';
+      roomId: string;
+      gameType: GameType;
+    };

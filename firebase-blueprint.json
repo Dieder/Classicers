@@ -1,0 +1,325 @@
+{
+  "entities": {
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account profile containing PII (email), strictly accessible only by the owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "createdAt", "updatedAt"]
+    },
+    "PlayerStats": {
+      "title": "PlayerStats",
+      "description": "Public non-PII player leaderboard statistics including board game wins and arcade high scores.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "gamesPlayed": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        },
+        "draws": {
+          "type": "integer"
+        },
+        "losses": {
+          "type": "integer"
+        },
+        "tttWins": {
+          "type": "integer"
+        },
+        "chessWins": {
+          "type": "integer"
+        },
+        "mastermindWins": {
+          "type": "integer"
+        },
+        "yahtzeeBest": {
+          "type": "integer"
+        },
+        "yahtzeeWins": {
+          "type": "integer"
+        },
+        "breakoutBest": {
+          "type": "integer"
+        },
+        "pacmanBest": {
+          "type": "integer"
+        },
+        "sukoBest": {
+          "type": "integer"
+        },
+        "spaceInvadersBest": {
+          "type": "integer"
+        },
+        "galagaBest": {
+          "type": "integer"
+        },
+        "petchBest": {
+          "type": "integer"
+        },
+        "bookwormBest": {
+          "type": "integer"
+        },
+        "blockDropBest": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "photoURL",
+        "gamesPlayed",
+        "wins",
+        "draws",
+        "losses",
+        "tttWins",
+        "chessWins",
+        "mastermindWins",
+        "yahtzeeBest",
+        "yahtzeeWins",
+        "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Completed match history record owned by a player.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameType": {
+          "type": "string",
+          "enum": ["tictactoe", "chess", "mastermind", "yahtzee", "breakout", "pacman", "suko", "spaceinvaders", "galaga", "petch", "bookworm", "blockdrop"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["ai", "online", "solo"]
+        },
+        "difficulty": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "opponentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "result": {
+          "type": "string",
+          "enum": ["win", "loss", "draw"]
+        },
+        "scoreLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "roomId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "gameType",
+        "mode",
+        "difficulty",
+        "opponentName",
+        "result",
+        "scoreLabel",
+        "roomId",
+        "createdAt"
+      ]
+    },
+    "GameRoom": {
+      "title": "GameRoom",
+      "description": "Real-time multiplayer board game room containing no PII or secret codes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameType": {
+          "type": "string",
+          "enum": ["tictactoe", "chess", "mastermind", "yahtzee"]
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "invite"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "playing", "finished", "abandoned"]
+        },
+        "hostId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "guestId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "guestName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "turnUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "winnerId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "winReason": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "state": {
+          "type": "object"
+        },
+        "moveCount": {
+          "type": "integer"
+        },
+        "rematchRoomId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "gameType",
+        "visibility",
+        "status",
+        "hostId",
+        "hostName",
+        "guestId",
+        "guestName",
+        "turnUid",
+        "winnerId",
+        "winReason",
+        "state",
+        "moveCount",
+        "rematchRoomId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomSecret": {
+      "title": "RoomSecret",
+      "description": "Protected secret code for multiplayer Mastermind rooms.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "array"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["code", "createdBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserPrivate" },
+      "description": "Private profile documents containing email address; owner-only access."
+    },
+    "/playerStats/{userId}": {
+      "schema": { "$ref": "PlayerStats" },
+      "description": "Public leaderboard stats with displayName and photoURL only (no email)."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "MatchRecord" },
+      "description": "Individual player match history records; owner-only access."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "GameRoom" },
+      "description": "Real-time multiplayer board game rooms."
+    },
+    "/rooms/{roomId}/secrets/{secretId}": {
+      "schema": { "$ref": "RoomSecret" },
+      "description": "Hidden Mastermind secret codes accessible only to the codemaker until the room finishes."
+    }
+  }
+}

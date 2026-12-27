@@ -1,0 +1,1359 @@
+Dice Masters 3D
+Volledige functionele en technische specificatie
+
+Versie: 2.0
+Type: Strategisch dobbelspel
+Platform: Web, desktop en mobiel
+Technologie: Blazor WebAssembly, C#, Three.js en WebGL
+Spelers: 1–4
+Spelduur: 15–30 minuten
+Spelmodi: Classic, Solo, Time Attack, Adventure en Daily Challenge
+
+1. Spelconcept
+
+Dice Masters 3D is een strategisch dobbelspel waarin spelers gekleurde dobbelstenen gebruiken om vijf scoregebieden in te vullen.
+
+Het spel combineert:
+
+Strategisch dobbelstenen kiezen.
+Vijf verschillende scoregebieden.
+Bonussen en kettingreacties.
+Extra dobbelsteenacties.
+Automatische hints.
+Verschillende moeilijkheidsniveaus.
+Highscores en achievements.
+Een realistische 3D-dobbelbeker.
+Fysiek geanimeerde 3D-dobbelstenen.
+
+Het belangrijkste visuele onderdeel is het dobbelen.
+
+De speler schudt een driedimensionale dobbelbeker, waarna de dobbelstenen uit de beker rollen, over de speeltafel stuiteren en uiteindelijk tot stilstand komen.
+
+De dobbelstenen blijven als interactieve 3D-objecten op tafel liggen.
+
+De speler kan vervolgens een dobbelsteen aanklikken om deze te selecteren.
+
+2. Definitieve spelregels
+2.1 Dobbelstenen
+
+Het spel bevat zes dobbelstenen.
+
+Kleur	Functie
+Geel	Number Hunt
+Blauw	Combo Builder
+Groen	Growing Path
+Oranje	Multiplier Track
+Paars	Risk & Reward
+Wit	Joker
+
+Iedere dobbelsteen heeft zes zijden met waarden 1 t/m 6.
+
+De witte dobbelsteen mag als iedere andere kleur worden gebruikt.
+
+De waarde van de witte dobbelsteen verandert niet.
+
+2.2 Spelduur
+
+Een volledig spel bestaat uit zes ronden.
+
+In iedere ronde is iedere speler eenmaal actief.
+
+Spelers	Actieve beurten per ronde	Totaal
+1	1	6
+2	2	12
+3	3	18
+4	4	24
+
+Iedere actieve beurt bevat maximaal drie reguliere worpen.
+
+3. De 3D-dobbelbeker
+3.1 Visueel ontwerp
+
+De dobbelbeker moet eruitzien als een realistische leren dobbelbeker.
+
+Eigenschappen:
+
+Donkerbruin leer.
+Subtiele leerstructuur.
+Afgeronde bovenrand.
+Donkere binnenkant.
+Realistische schaduwen.
+Zachte reflecties.
+Natuurlijke beweging.
+
+De beker staat aanvankelijk rechts van het scoreblad.
+
+Dobbelbekerstatussen
+public enum DiceCupState
+{
+    Idle,
+    PickingUp,
+    Shaking,
+    Tilting,
+    Pouring,
+    Returning,
+    Finished
+}
+
+3.2 Dobbelanimatie
+
+De volledige animatie bestaat uit zes stappen.
+
+Stap 1: Beker oppakken
+
+De beker beweegt omhoog.
+
+De dobbelstenen bevinden zich in de beker.
+
+Stap 2: Schudden
+
+De beker beweegt:
+
+Links en rechts.
+Licht omhoog en omlaag.
+Met kleine rotaties.
+
+Er klinkt een realistisch schudgeluid.
+
+Stap 3: Beker kantelen
+
+De beker draait ongeveer 110 graden.
+
+De opening wordt zichtbaar.
+
+Stap 4: Dobbelstenen uitwerpen
+
+De dobbelstenen verlaten de beker.
+
+Iedere dobbelsteen krijgt:
+
+Een startpositie.
+Een initiële snelheid.
+Een willekeurige rotatie.
+Een impuls.
+Stap 5: Rollen
+
+De dobbelstenen:
+
+Vallen op de tafel.
+Stuiteren.
+Raken elkaar.
+Rollen verder.
+Verliezen snelheid door wrijving.
+Stap 6: Tot stilstand komen
+
+Wanneer alle dobbelstenen stilliggen:
+
+Worden de bovenliggende waarden bepaald.
+Verschijnt een subtiele highlight.
+Kunnen de dobbelstenen geselecteerd worden.
+3.3 Animatieduur
+Onderdeel	Richtduur
+Oppakken	0,3 sec
+Schudden	0,8 sec
+Kantelen	0,4 sec
+Uitwerpen	0,3 sec
+Rollen	1–2 sec
+Afronden	0,2 sec
+
+De totale animatie duurt normaal ongeveer 3 seconden.
+
+De speler kan de animatie versnellen of overslaan.
+
+4. 3D Physics Engine
+
+Gebruik:
+
+Three.js voor rendering.
+Rapier voor natuurkundige simulatie.
+WebGL voor hardwareversnelde graphics.
+4.1 Dobbelsteenmodel
+
+Iedere dobbelsteen is een kubus met afgeronde hoeken.
+
+Eigenschappen:
+
+Eigenschap	Waarde
+Afmetingen	32 × 32 × 32 mm
+Massa	16 gram
+Restitutie	0,35
+Wrijving	0,6
+Materiaal	Kunststof
+Hoeken	Afgerond
+Zijden	1–6
+
+De waarden zijn voorgestelde startinstellingen voor de simulatie.
+
+4.2 Botsingen
+
+Ondersteun:
+
+Dobbelsteen tegen tafel.
+Dobbelsteen tegen dobbelsteen.
+Dobbelsteen tegen bekerrand.
+Dobbelsteen tegen tafelrand.
+
+De dobbelstenen mogen niet door elkaar of door de tafel bewegen.
+
+4.3 Resultaatbepaling
+
+Belangrijke ontwerpkeuze: de spelengine bepaalt de dobbelsteenwaarden, niet de physics-engine.
+
+Hierdoor kunnen we:
+
+Eerlijke dobbelsteenwaarden garanderen.
+Spellen reproduceren.
+Daily Challenges ondersteunen.
+Multiplayer synchroniseren.
+Automatische tests uitvoeren.
+Werking
+C# genereert de zes dobbelsteenwaarden.
+De waarden worden naar de 3D-engine gestuurd.
+De dobbelstenen rollen fysiek over tafel.
+Na het rollen worden ze subtiel naar de juiste eindoriëntatie gebracht.
+De zichtbare bovenzijde toont de vooraf bepaalde waarde.
+
+De eindcorrectie moet visueel natuurlijk verlopen.
+
+De speler mag niet zien dat een dobbelsteen onnatuurlijk naar een andere waarde draait.
+
+4.4 Deterministische worpen
+
+Gebruik een seedbare randomizer.
+
+public sealed record DiceRollResult(
+    int Seed,
+    IReadOnlyDictionary<DiceColor, int> Values
+);
+
+
+Voor multiplayer wordt de worp centraal bepaald.
+
+De animatie mag per apparaat verschillen, maar de uiteindelijke waarden moeten identiek zijn.
+
+5. Dobbelstenen selecteren
+
+Wanneer de dobbelstenen stilliggen, worden ze interactief.
+
+5.1 Selectie
+
+De speler kan:
+
+Een dobbelsteen aanklikken.
+Een dobbelsteen aantikken.
+Met de muis over een dobbelsteen bewegen.
+Met het toetsenbord een dobbelsteen selecteren.
+5.2 Selectieanimatie
+
+Een geselecteerde dobbelsteen:
+
+Beweegt iets omhoog.
+Krijgt een gekleurde gloed.
+Wordt eventueel vergroot.
+Toont de mogelijke scoregebieden.
+5.3 Bevestiging
+
+De speler klikt op:
+
+Gebruik dobbelsteen
+
+Daarna wordt de waarde verwerkt.
+
+5.4 Ongeldige selectie
+
+Wanneer een dobbelsteen nergens geldig gebruikt kan worden:
+
+Wordt deze visueel gedimd.
+Verschijnt een korte uitleg.
+Kan deze niet bevestigd worden.
+6. Dobbelstenen afleggen
+
+Na het selecteren van een dobbelsteen worden alle dobbelstenen met een lagere waarde afgelegd.
+
+6.1 Animatie
+
+De lagere dobbelstenen:
+
+Krijgen een korte highlight.
+Schuiven naar het aflegplateau.
+Worden daar netjes gerangschikt.
+
+Het aflegplateau bevindt zich rechts onder de dobbeltafel.
+
+6.2 Regels
+Alleen strikt lagere waarden worden afgelegd.
+Gelijke waarden blijven beschikbaar.
+Geselecteerde dobbelstenen blijven apart liggen.
+Afgelegde dobbelstenen worden niet opnieuw gegooid.
+6.3 Lucky Save
+
+Voordat lagere dobbelstenen worden afgelegd, kan de speler Lucky Save gebruiken.
+
+De beschermde dobbelsteen blijft beschikbaar voor de volgende worp.
+
+7. Definitieve beurtvolgorde
+
+Iedere actieve beurt bestaat uit maximaal drie reguliere worpen.
+
+7.1 Actieve beurt
+Activeer de dobbelbeker.
+Schud de beschikbare dobbelstenen.
+Laat de dobbelstenen rollen.
+Wacht tot ze stilliggen.
+Toon geldige keuzes.
+Gebruik eventueel Reroll.
+Selecteer één dobbelsteen.
+Kies het bijbehorende scoregebied.
+Bevestig de scoreactie.
+Verwerk directe bonussen.
+Gebruik eventueel Lucky Save.
+Verplaats lagere dobbelstenen naar het aflegplateau.
+Herhaal indien mogelijk.
+Verplaats resterende dobbelstenen naar het aflegplateau.
+Verwerk de Extra Die-bonusfase.
+Laat passieve spelers hun acties uitvoeren.
+Sluit de actieve beurt af.
+7.2 Vroegtijdig stoppen
+
+De speler mag vrijwillig stoppen.
+
+Alle resterende dobbelstenen gaan naar het aflegplateau.
+
+7.3 Geen geldige dobbelsteen
+
+Wanneer geen enkele dobbelsteen geldig verwerkt kan worden:
+
+Mag de speler een Reroll gebruiken.
+Anders eindigt de actieve beurt.
+Alle resterende dobbelstenen worden afgelegd.
+8. Scoregebied Geel: Number Hunt
+8.1 Scoreblad
+Rij	Vak 1	Vak 2	Vak 3	Vak 4
+A	1	2	3	4
+B	2	3	4	5
+C	3	4	5	6
+8.2 Regels
+
+Een gele dobbelsteen mag precies één leeg vakje met dezelfde waarde afstrepen.
+
+De speler kiest zelf welk passend vakje.
+
+8.3 Scoring
+Prestatie	Punten
+Volledige rij	10
+Volledige kolom	15
+Volledig geel gebied	+50
+
+De volledige score van een rij of kolom wordt slechts eenmaal toegekend.
+
+8.4 Bonussen
+Prestatie	Bonus
+Rij A	+1 Reroll
+Rij B	+1 Extra Die
+Rij C	Gratis groen
+Kolom 1	+1 Lucky Save
+Kolom 2	Gratis oranje 3
+Kolom 3	+1 Reroll
+Kolom 4	Gratis paars 1
+9. Scoregebied Blauw: Combo Builder
+
+Het blauwe gebied bestaat uit vijf combinaties.
+
+9.1 Combinaties
+Combinatie	Vereiste	Score
+Pair	2 gelijke waarden	10
+Three of a Kind	3 gelijke waarden	25
+Four of a Kind	4 gelijke waarden	50
+Small Straight	3 opeenvolgende waarden	20
+Large Straight	4 opeenvolgende waarden	40
+9.2 Invullen
+
+Bij iedere blauwe dobbelsteen kiest de speler één combinatie.
+
+De waarde wordt toegevoegd aan de gekozen combinatie.
+
+9.3 Geldigheid
+
+Een waarde mag alleen worden toegevoegd wanneer de combinatie nog geldig voltooid kan worden.
+
+Pair
+4, 4
+
+Three of a Kind
+2, 2, 2
+
+Four of a Kind
+6, 6, 6, 6
+
+Small Straight
+2, 3, 4
+
+Large Straight
+1, 2, 3, 4
+
+
+Voor straten mag de speler waarden in willekeurige volgorde verzamelen.
+
+9.4 Gedeeltelijke combinaties
+
+Gedeeltelijke combinaties leveren geen punten op.
+
+Alleen volledig afgeronde combinaties scoren.
+
+9.5 Combinaties vergrendelen
+
+Wanneer een combinatie voltooid is:
+
+Wordt de score toegekend.
+Wordt de combinatie vergrendeld.
+Kan de speler geen waarden meer toevoegen.
+9.6 Bonussen
+Combinatie	Bonus
+Pair	+1 Reroll
+Three of a Kind	Gratis geel
+Four of a Kind	+1 Extra Die
+Small Straight	Gratis groen
+Large Straight	Gratis oranje 6
+9.7 Blauwe Combo Bonus
+
+Wanneer twee blauwe combinaties binnen dezelfde actieve beurt worden voltooid:
+
++20 punten
+
+Deze bonus wordt maximaal eenmaal per actieve beurt toegekend.
+
+Voltooiingen tijdens de aansluitende Extra Die-fase tellen mee voor deze bonus. Passieve acties niet.
+
+10. Scoregebied Groen: Growing Path
+10.1 Scoreblad
+
+Het groene gebied bevat tien opeenvolgende vakjes.
+
+10.2 Regels
+
+Iedere nieuwe waarde moet hoger zijn dan de vorige.
+
+Voorbeeld:
+
+1 → 2 → 4 → 6
+
+
+Na een 6 mag de speler opnieuw beginnen met een waarde van 1 t/m 5.
+
+Voorbeeld:
+
+2 → 4 → 6 → 1 → 3 → 5 → 6 → 2
+
+
+Er is geen maximumaantal resets.
+
+10.3 Equal Step
+
+Een Equal Step staat toe dat één nieuwe waarde gelijk is aan de vorige.
+
+Voorbeeld:
+
+2 → 3 → 3 → 5
+
+
+De bonus wordt na gebruik verwijderd.
+
+Equal Step mag niet worden gebruikt om twee zessen achter elkaar te plaatsen.
+
+10.4 Scoring
+Bereikte positie	Punten
+1–2	0
+3–4	10
+5–6	25
+7–8	45
+9	60
+10	80
+
+Alleen de hoogste bereikte score telt.
+
+10.5 Bonussen
+Positie	Bonus
+3	Gratis geel
+5	+1 Reroll
+7	Gratis oranje 4
+9	+1 Equal Step
+10	+1 Extra Die
+11. Scoregebied Oranje: Multiplier Track
+11.1 Scoreblad
+
+Het oranje gebied bevat acht vakjes.
+
+Vak	Multiplier
+1	×1
+2	×1
+3	×2
+4	×2
+5	×3
+6	×3
+7	×4
+8	×5
+11.2 Regels
+
+Iedere oranje dobbelsteen wordt in het eerstvolgende lege vakje geplaatst.
+
+Vakjes mogen niet worden overgeslagen.
+
+11.3 Score
+Score = DiceValue × Multiplier
+
+
+Voorbeeld:
+
+Vak 5
+Waarde 6
+Multiplier 3
+
+Score = 18
+
+
+De oranje totaalscore is de som van alle ingevulde vakjes.
+
+11.4 Bonussen
+Vak	Bonus
+2	+1 Reroll
+4	Gratis geel
+6	+1 Lucky Save
+8	+1 Extra Die
+12. Scoregebied Paars: Risk & Reward
+12.1 Scoreblad
+
+Het paarse gebied bevat zes vakjes.
+
+12.2 Regels
+
+Iedere nieuwe waarde moet hoger zijn dan de vorige.
+
+Na een 6 mag opnieuw worden begonnen met een waarde van 1 t/m 5.
+
+Voorbeeld:
+
+2 → 4 → 6 → 1 → 3 → 5
+
+
+Een 6 mag niet direct gevolgd worden door een andere 6.
+
+12.3 Score
+
+De paarse score is de som van alle ingevulde waarden.
+
+Wanneer alle zes vakjes gevuld zijn:
+
++30 punten
+
+12.4 Bonussen
+Vak	Bonus
+2	Gratis geel
+4	+1 Reroll
+6	+1 Extra Die
+13. Bonusacties
+
+Het spel bevat vier soorten verbruikbare acties.
+
+Bonus	Effect	Maximumvoorraad
+Lucky Save	Bescherm één lagere dobbelsteen	3
+Reroll	Gooi beschikbare dobbelstenen opnieuw	3
+Extra Die	Gebruik extra dobbelsteen van plateau	3
+Equal Step	Sta gelijke groene waarde toe	1
+13.1 Lucky Save
+
+Gebruik:
+
+Na dobbelsteenkeuze.
+Vóór het afleggen.
+Alleen tijdens de eigen actieve beurt.
+13.2 Reroll
+
+Gebruik:
+
+Vóór het selecteren van een dobbelsteen.
+Alleen op nog beschikbare dobbelstenen.
+Verbruikt geen reguliere worp.
+13.3 Extra Die
+
+Gebruik:
+
+Tijdens de bonusfase na reguliere dobbelsteenkeuzes.
+Tijdens de bonusfase na een passieve keuze.
+
+De speler kiest een dobbelsteen van het aflegplateau.
+
+Deze wordt verwerkt zonder nieuwe aflegactie.
+
+13.4 Equal Step
+
+Gebruik uitsluitend in het groene scoregebied.
+
+De bonus wordt direct verbruikt.
+
+14. Gratis scoreacties
+
+Bonussen kunnen gratis scoreacties activeren.
+
+14.1 Gratis geel
+
+Kies één leeg geel vakje.
+
+De speler mag iedere beschikbare waarde kiezen.
+
+14.2 Gratis groen
+
+Vul het eerstvolgende groene vakje.
+
+De speler kiest een geldige waarde van 1 t/m 6.
+
+14.3 Gratis oranje
+
+Vul de aangegeven waarde in het eerstvolgende oranje vakje.
+
+14.4 Gratis paars
+
+Vul de aangegeven waarde in het eerstvolgende paarse vakje.
+
+14.5 Onbruikbare bonus
+
+Wanneer een gratis actie niet geldig uitgevoerd kan worden:
+
+Vervalt de actie.
+Worden geen punten toegekend.
+Wordt geen vervangende bonus gegeven.
+15. Kettingreacties
+
+Een van de belangrijkste onderdelen van Dice Masters.
+
+15.1 Definitie
+
+Een kettingreactie ontstaat wanneer een scoreactie één of meer gratis scoreacties activeert.
+
+15.2 Voorbeeld
+Gele rij wordt voltooid.
+Speler ontvangt gratis groen.
+Groen bereikt een bonuspositie.
+Speler ontvangt gratis oranje.
+Oranje voltooit een bonusvak.
+Speler ontvangt gratis geel.
+
+Dit is een ketting van drie gratis scoreacties.
+
+15.3 Kettinglengte
+
+Alleen daadwerkelijk uitgevoerde gratis scoreacties tellen mee.
+
+Voorraadbonussen zoals Reroll en Lucky Save tellen niet mee.
+
+15.4 Kettingscore
+Kettinglengte	Bonus
+1	0
+2	10
+3	25
+4	50
+5+	100
+
+De kettingbonus wordt eenmaal per ketting toegekend.
+
+15.5 Bonusverwerking
+
+Gebruik een FIFO-queue.
+
+Queue<BonusAction> bonusQueue = new();
+
+
+Verwerking:
+
+Voeg nieuwe bonussen toe.
+Verwerk de eerste bonus.
+Pas eventuele scorewijzigingen toe.
+Detecteer nieuwe bonussen.
+Voeg deze achteraan toe.
+Herhaal totdat de queue leeg is.
+15.6 Bonusactivatie
+
+Iedere scorebladbonus heeft een unieke ID.
+
+Een scorebladbonus mag maximaal eenmaal per spel activeren.
+
+16. Rondebonussen
+
+Iedere speler ontvangt aan het begin van een ronde een bonus.
+
+Ronde	Bonus
+1	+1 Reroll
+2	+1 Lucky Save
+3	Gratis geel
+4	+1 Extra Die
+5	+1 Reroll
+6	Gratis oranje 6
+
+Rondebonussen worden volledig verwerkt voordat de eerste actieve speler gooit.
+
+17. Passieve spelers
+
+Wanneer de actieve speler klaar is, mogen andere spelers een dobbelsteen van het aflegplateau gebruiken.
+
+17.1 Regels
+Iedere passieve speler kiest maximaal één dobbelsteen.
+Meerdere spelers mogen dezelfde dobbelsteen kiezen.
+De gekozen waarde moet geldig verwerkt kunnen worden.
+Bonussen worden normaal geactiveerd.
+Lucky Save en Reroll zijn niet toegestaan.
+17.2 Extra Die
+
+Na de passieve keuze mag de speler beschikbare Extra Die-bonussen gebruiken.
+
+17.3 Afhandeling
+
+Iedere speler heeft een onafhankelijk scoreblad.
+
+De keuzes van passieve spelers beïnvloeden elkaar niet.
+
+18. Solo Mode
+
+Solo Mode bestaat uit zes ronden.
+
+Iedere ronde bevat:
+
+Eén actieve beurt.
+Drie gesimuleerde passieve kansen.
+18.1 Gesimuleerde passieve kansen
+
+Voor iedere passieve kans genereert de engine een afzonderlijk dobbelsteenaanbod.
+
+Algoritme
+Genereer zes dobbelsteenwaarden.
+Simuleer een actieve beurt met een vaste, deterministische strategie.
+Plaats afgelegde dobbelstenen op het plateau.
+Laat de speler één geldige dobbelsteen kiezen.
+Verwerk de scoreactie en bonussen.
+18.2 Simulatiestrategie
+
+De virtuele speler:
+
+Kiest bij voorkeur een geldige dobbelsteen met de laagste waarde.
+Bij gelijke waarden kiest hij de vaste kleurvolgorde geel, blauw, groen, oranje, paars, wit.
+Herhaalt dit maximaal drie worpen.
+Gebruikt geen bonusacties.
+
+De virtuele speler gebruikt een eigen leeg scoreblad voor de geldigheidscontrole.
+
+Iedere gesimuleerde beurt begint met een nieuw virtueel scoreblad.
+
+Deze strategie is bewust eenvoudig en reproduceerbaar.
+
+18.3 Solo leaderboard
+
+Soloscores worden apart bijgehouden.
+
+19. Time Attack
+19.1 Starttijd
+300 seconden
+
+19.2 Timer
+
+De timer loopt alleen wanneer de speler een beslissing moet nemen.
+
+De timer pauzeert tijdens:
+
+Dobbelanimaties.
+Automatische bonusverwerking.
+Scoreanimaties.
+Pauze.
+19.3 Tijd verdienen
+Actie	Extra tijd
+Gele rij voltooid	+5 sec
+Blauwe combinatie voltooid	+5 sec
+Groene mijlpaal bereikt	+3 sec
+Kettingreactie van 3+	+10 sec
+
+Maximale resterende tijd:
+
+300 seconden
+
+20. Automatische hints
+20.1 Hintniveaus
+Niveau	Gedrag
+Uit	Geen hints
+Subtiel	Interessante dobbelsteen markeren
+Normaal	Geldige scoregebieden tonen
+Uitgebreid	Score en bonussen voorspellen
+Automatisch	Beste keuze adviseren
+20.2 Hinttimers
+Inactiviteit	Hint
+10 sec	Markeer dobbelsteen
+15 sec	Toon geldige scoregebieden
+20 sec	Toon directe score
+30 sec	Toon strategisch advies
+20.3 Hint Engine
+
+De Hint Engine beoordeelt:
+
+Directe punten.
+Nieuwe bonussen.
+Kettingreacties.
+Resterende dobbelstenen.
+Toekomstige mogelijkheden.
+
+Een hint mag uitsluitend een geldige zet voorstellen.
+
+20.4 Geen hints tijdens animaties
+
+Tijdens het rollen van dobbelstenen worden geen hints getoond.
+
+De hinttimer start zodra de dobbelstenen stilliggen.
+
+21. 3D Gebruikersinterface
+21.1 Hoofdscherm
+
+De interface bestaat uit drie hoofdgebieden.
+
+Links: Scoreblad
+
+Toon:
+
+Geel
+Blauw
+Groen
+Oranje
+Paars
+
+Alle gebieden zijn interactief.
+
+Midden: Dobbeltafel
+
+Toon:
+
+3D-dobbelbeker.
+3D-dobbelstenen.
+Geselecteerde dobbelstenen.
+Aflegplateau.
+Rechts: Spelinformatie
+
+Toon:
+
+Spelernaam.
+Ronde.
+Huidige worp.
+Score.
+Beschikbare bonussen.
+Hintknop.
+Pauzeknop.
+21.2 Responsive layout
+Desktop
+
+Scoreblad links, dobbeltafel midden, informatie rechts.
+
+Tablet
+
+Scoreblad boven, dobbeltafel onder.
+
+Mobiel
+Dobbeltafel boven.
+Scoreblad eronder.
+Bonusknoppen onderaan.
+Grote aanraakvlakken.
+
+De dobbelstenen moeten ook op kleine schermen goed selecteerbaar blijven.
+
+22. 3D Animaties en effecten
+22.1 Dobbelstenen
+
+Ondersteun:
+
+Rollen.
+Stuiteren.
+Roteren.
+Botsen.
+Selectie.
+Highlight.
+Verplaatsen naar aflegplateau.
+22.2 Bonusanimaties
+
+Wanneer een bonus wordt geactiveerd:
+
+Licht het betreffende scoregebied op.
+Verschijnt een korte scorepopup.
+Wordt de bonus visueel toegevoegd.
+Verschijnt bij kettingreacties een oplopende indicator.
+22.3 Kettingreacties
+
+Toon bijvoorbeeld:
+
+CHAIN ×3
+
+Bij grote kettingen:
+
+Extra lichteffecten.
+Confettideeltjes.
+Kort succesgeluid.
+22.4 Instellingen
+
+De speler kan instellen:
+
+Animatiesnelheid.
+Geluid.
+Schaduwen.
+Grafische kwaliteit.
+Verminderde beweging.
+Dobbelanimatie overslaan.
+23. Audio
+23.1 Geluidseffecten
+Gebeurtenis	Geluid
+Beker oppakken	Leerbeweging
+Beker schudden	Dobbelstenen in beker
+Dobbelstenen vallen	Harde tikken
+Dobbelstenen rollen	Rollend geluid
+Dobbelsteen selecteren	Klik
+Bonus geactiveerd	Beloning
+Kettingreactie	Oplopende tonen
+Ongeldige actie	Foutgeluid
+Ronde voltooid	Korte jingle
+Spel voltooid	Overwinningsgeluid
+24. Technische architectuur
+24.1 Technologie
+Onderdeel	Technologie
+Frontend	Blazor WebAssembly
+Spelregels	C#
+3D-rendering	Three.js
+Physics	Rapier
+3D-animaties	JavaScript
+Scoreblad	Blazor
+Dobbelsteenlogica	C#
+Randomizer	C#
+Hints	C#
+Persistentie	LocalStorage
+Tests	xUnit en Vitest
+24.2 Projectstructuur
+DiceMasters/
+|
++-- DiceMasters.Web/
+|   +-- Components/
+|   |   +-- DiceTable.razor
+|   |   +-- DiceCup.razor
+|   |   +-- ScoreSheet.razor
+|   |   +-- YellowArea.razor
+|   |   +-- BlueArea.razor
+|   |   +-- GreenArea.razor
+|   |   +-- OrangeArea.razor
+|   |   +-- PurpleArea.razor
+|   |   +-- BonusPanel.razor
+|   |   +-- HintPanel.razor
+|   |
+|   +-- Pages/
+|   |   +-- Game.razor
+|   |   +-- MainMenu.razor
+|   |   +-- Statistics.razor
+|   |
+|   +-- wwwroot/
+|       +-- js/
+|       |   +-- diceScene.js
+|       |   +-- diceCup.js
+|       |   +-- dicePhysics.js
+|       |   +-- diceAnimations.js
+|       |   +-- diceSelection.js
+|       |
+|       +-- assets/
+|           +-- models/
+|           +-- textures/
+|           +-- sounds/
+|
++-- DiceMasters.Core/
+|   +-- Models/
+|   |   +-- Die.cs
+|   |   +-- DiceRoll.cs
+|   |   +-- GameSession.cs
+|   |   +-- ScoreSheet.cs
+|   |   +-- BonusAction.cs
+|   |
+|   +-- Services/
+|       +-- GameRulesEngine.cs
+|       +-- DiceEngine.cs
+|       +-- ScoreEngine.cs
+|       +-- BonusEngine.cs
+|       +-- HintEngine.cs
+|       +-- SoloSimulationEngine.cs
+|
++-- DiceMasters.Tests/
+    +-- DiceEngineTests.cs
+    +-- GameRulesTests.cs
+    +-- ScoreTests.cs
+    +-- BonusTests.cs
+    +-- HintTests.cs
+
+25. Communicatie tussen C# en 3D
+25.1 Nieuwe worp
+
+C# bepaalt de waarden.
+
+public sealed record DiceRoll(
+    Guid RollId,
+    IReadOnlyList<DieResult> Dice
+);
+
+public sealed record DieResult(
+    Guid DieId,
+    DiceColor Color,
+    int Value
+);
+
+25.2 JavaScript-rendering
+
+Blazor roept de 3D-engine aan:
+
+await diceScene.rollDice({
+    dice: [
+        { id: "yellow", value: 2 },
+        { id: "blue", value: 5 },
+        { id: "green", value: 3 },
+        { id: "orange", value: 6 },
+        { id: "purple", value: 1 },
+        { id: "white", value: 4 }
+    ]
+});
+
+
+De 3D-engine:
+
+Start de bekeranimatie.
+Laat de dobbelstenen rollen.
+Brengt ze naar hun eindoriëntatie.
+Activeert selectie.
+Meldt dat de animatie voltooid is.
+25.3 Dobbelsteen selecteren
+
+JavaScript meldt:
+
+{
+    event: "DIE_SELECTED",
+    dieId: "blue"
+}
+
+
+C# controleert vervolgens of de selectie geldig is.
+
+De JavaScript-engine mag nooit zelfstandig de score wijzigen.
+
+26. Definitieve spelstatus
+public enum GamePhase
+{
+    MainMenu,
+    RoundStart,
+    ReadyToRoll,
+    Rolling,
+    SelectingDie,
+    SelectingScoreArea,
+    ProcessingScore,
+    ProcessingBonuses,
+    SelectingLuckySave,
+    DiscardingDice,
+    ExtraDiePhase,
+    PassivePlayerPhase,
+    RoundComplete,
+    GameComplete
+}
+
+
+Alle acties zijn uitsluitend toegestaan in de juiste fase.
+
+27. Persistentie
+
+Bewaar:
+
+Spelers.
+Huidige ronde.
+Actieve speler.
+Dobbelsteenwaarden.
+Beschikbare dobbelstenen.
+Aflegplateau.
+Scorebladen.
+Bonusvoorraden.
+Geactiveerde bonussen.
+Scores.
+Randomizerstatus.
+Spelinstellingen.
+
+De 3D-posities van dobbelstenen hoeven niet opgeslagen te worden.
+
+Bij hervatten kunnen de dobbelstenen direct in een nette eindpositie worden weergegeven.
+
+28. Testplan
+28.1 Dobbelstenen
+Test	Verwacht resultaat
+Nieuwe worp	Waarden 1–6
+Zes dobbelstenen	Alle kleuren aanwezig
+Zelfde seed	Zelfde waarden
+Dobbelsteen selecteren	Correcte ID
+Lagere dobbelstenen	Correct afgelegd
+Gelijke waarde	Blijft beschikbaar
+28.2 3D
+Test	Verwacht resultaat
+Beker schudden	Animatie
+Dobbelstenen uitwerpen	Zes objecten
+Dobbelstenen botsen	Correcte physics
+Dobbelstenen stoppen	Stabiele eindpositie
+Eindwaarde	Komt overeen met C#
+Animatie overslaan	Correct resultaat
+Mobiele weergave	Geen clipping
+Browser verliest focus	Animatie veilig onderbroken
+28.3 Scoregebieden
+Test	Verwacht resultaat
+Geel invullen	Passend vakje
+Blauwe combinatie	Correct gevalideerd
+Groen invullen	Oplopende reeks
+Groen na 6	Reset toegestaan
+Oranje invullen	Correcte multiplier
+Paars invullen	Correcte volgorde
+Wit gebruiken	Geldige kleurkeuze
+28.4 Bonussen
+Test	Verwacht resultaat
+Lucky Save	Dobbelsteen beschermd
+Reroll	Nieuwe waarden
+Extra Die	Extra scoreactie
+Gratis geel	Vakje gevuld
+Bonusketting	Correct verwerkt
+Bonus opnieuw geactiveerd	Geblokkeerd
+Maximumvoorraad bereikt	Extra bonus vervalt
+28.5 Multiplayer
+Test	Verwacht resultaat
+Actieve speler klaar	Passieve fase
+Twee passieve spelers kiezen dezelfde dobbelsteen	Beide toegestaan
+Alle passieve spelers klaar	Volgende actieve speler
+Zes ronden voltooid	Game Complete
+Gelijke score	Tie-breakregels
+29. Implementatieplan
+Fase 1: Spelengine
+
+Implementeer:
+
+Dobbelsteenmodel.
+Randomizer.
+Game State Machine.
+Actieve beurt.
+Aflegplateau.
+Passieve spelers.
+
+Resultaat: Werkende spelregels zonder 3D.
+
+Fase 2: Scoreblad
+
+Implementeer:
+
+Geel.
+Blauw.
+Groen.
+Oranje.
+Paars.
+Scoreberekening.
+
+Resultaat: Volledig speelbaar basisspel.
+
+Fase 3: Bonussen
+
+Implementeer:
+
+Lucky Save.
+Reroll.
+Extra Die.
+Equal Step.
+Gratis scoreacties.
+Bonus Queue.
+Kettingreacties.
+
+Resultaat: Complete strategische gameplay.
+
+Fase 4: 3D-dobbelstenen
+
+Implementeer:
+
+Three.js-scene.
+3D-dobbelstenen.
+Materialen.
+Verlichting.
+Physics.
+Botsingen.
+Eindoriëntatie.
+
+Resultaat: Realistisch rollende dobbelstenen.
+
+Fase 5: 3D-dobbelbeker
+
+Implementeer:
+
+Bekermodel.
+Schudanimatie.
+Kantelanimatie.
+Uitwerpmechaniek.
+Geluid.
+Selectieanimaties.
+
+Resultaat: Complete 3D-dobbelervaring.
+
+Fase 6: Hints
+
+Implementeer:
+
+Geldige zetten zoeken.
+Scorevoorspelling.
+Bonusvoorspelling.
+Automatische hints.
+Strategisch advies.
+
+Resultaat: Slim hintsysteem.
+
+Fase 7: Spelmodi
+
+Implementeer:
+
+Solo.
+Classic.
+Time Attack.
+Daily Challenge.
+Adventure.
+
+Resultaat: Alle spelmodi.
+
+Fase 8: Multiplayer
+
+Implementeer:
+
+Lokale multiplayer.
+Spelerwisseling.
+Passieve acties.
+Scorevergelijking.
+
+Resultaat: Volledig lokaal multiplayer-spel.
+
+Fase 9: Afwerking
+
+Implementeer:
+
+Geluid.
+Animaties.
+Responsive interface.
+Highscores.
+Statistieken.
+Achievements.
+Instellingen.
+Fase 10: Testen
+
+Implementeer:
+
+Unit tests.
+Integratietests.
+3D-tests.
+Performance-tests.
+Mobiele tests.
+Foutafhandeling.
+30. Aanvullende regels voor foutloze implementatie
+
+Om de spelengine volledig deterministisch te maken, gelden nog enkele technische afspraken.
+
+30.1 Transacties
+
+Iedere scoreactie wordt atomair uitgevoerd.
+
+Bij een ongeldige actie blijft de volledige spelstatus ongewijzigd.
+
+30.2 Bonuskeuzes
+
+Wanneer een bonus een keuze vereist, pauzeert de bonusverwerking totdat de speler de keuze bevestigt.
+
+30.3 Ongebruikte bonussen
+
+Na de laatste beurt worden alle beschikbare Extra Die-acties aangeboden zolang het aflegplateau geldige keuzes bevat.
+
+Daarna vervallen ongebruikte voorraadbonussen.
+
+30.4 Rondebonussen
+
+Een rondebonus wordt maximaal eenmaal per speler per ronde toegekend.
+
+30.5 Blauwe combinaties
+
+Een gedeeltelijke combinatie blijft tot het einde van het spel bestaan.
+
+De combinatie levert alleen punten op wanneer deze volledig is afgerond.
+
+30.6 Bonusketens
+
+Een ketting begint bij een reguliere scoreactie en eindigt wanneer alle daaruit voortgekomen directe gratis scoreacties zijn verwerkt.
+
+Een voorraadbonus die later handmatig wordt gebruikt, begint een nieuwe actie en telt niet automatisch mee in de oorspronkelijke ketting.
+
+30.7 Dobbelanimaties
+
+Een animatiefout mag nooit een dobbelsteenwaarde of score veranderen.
+
+Als de 3D-engine faalt, toont het spel de dobbelstenen in een eenvoudige 2D-weergave.
+
+30.8 Herstarten
+
+Bij het opnieuw starten van een spel worden:
+
+Alle scorebladen gereset.
+Alle dobbelstenen opnieuw geïnitialiseerd.
+Alle bonussen gereset.
+De randomizer opnieuw ingesteld.
+De 3D-scene opgeschoond.
+31. Definition of Done
+
+Dice Masters 3D is gereed wanneer:
+
+Alle zes dobbelstenen functioneren.
+De dobbelstenen realistisch uit een 3D-beker rollen.
+De eindwaarden overeenkomen met de C#-spelengine.
+Dobbelstenen met muis en touch geselecteerd kunnen worden.
+Alle vijf scoregebieden correct functioneren.
+De actieve beurt maximaal drie worpen bevat.
+Lagere dobbelstenen correct worden afgelegd.
+Passieve spelers correct kunnen kiezen.
+Alle bonusacties werken.
+Kettingreacties correct worden verwerkt.
+Solo Mode volledig werkt.
+Time Attack volledig werkt.
+Automatische hints geldige keuzes voorstellen.
+De eindscore correct wordt berekend.
+Highscores worden opgeslagen.
+Spelstatus kan worden hervat.
+De 3D-weergave op desktop en mobiel functioneert.
+De game terugvalt op 2D wanneer WebGL niet beschikbaar is.
+Alle kritieke geautomatiseerde tests slagen.
+32. Mijn belangrijkste aanbeveling
+
+Ik zou de ontwikkeling nadrukkelijk in twee onafhankelijke onderdelen splitsen.
+
+A. C# Game Engine
+
+Deze is volledig verantwoordelijk voor:
+
+Dobbelsteenwaarden.
+Spelregels.
+Geldige keuzes.
+Scoreberekening.
+Bonussen.
+Kettingreacties.
+Spelverloop.
+Highscores.
+B. 3D Dice Engine
+
+Deze is uitsluitend verantwoordelijk voor:
+
+De dobbelbeker.
+Het rollen van dobbelstenen.
+Physics.
+Animaties.
+Visuele effecten.
+Geluiden.
+Dobbelsteenselectie.
+
+De 3D-engine bepaalt nooit de speluitkomst.
+
+Dat is essentieel voor betrouwbaarheid, multiplayer, reproduceerbare spellen en automatische tests.
+
+Eindresultaat
+
+Een modern strategisch dobbelspel waarin spelers niet simpelweg op een knop drukken om willekeurige getallen te krijgen, maar daadwerkelijk een 3D-dobbelbeker zien schudden en de dobbelstenen realistisch over tafel zien rollen.
+
+In combinatie met de vijf scoregebieden, slimme bonussen, kettingreacties en automatische hints ontstaat een aantrekkelijk digitaal dobbelspel dat zowel op desktop als mobiel goed speelbaar is.

@@ -1,0 +1,1501 @@
+Space Invaders Game: Full Functional Specification
+
+Version: 1.0
+Game Type: 2D Arcade Shooter
+Genre: Fixed Shooter / Action / Retro Arcade
+Platforms: Web, Desktop, Mobile
+Game Mode: Single Player
+Working Title: Space Invaders
+
+1. Game Overview
+1.1 Description
+
+Space Invaders is a classic arcade-style shooting game in which the player controls a spaceship positioned at the bottom of the screen.
+
+Rows of alien invaders move horizontally across the screen, gradually descending toward the player.
+
+The objective is to destroy all enemies before they reach the bottom of the playfield or eliminate the player's remaining lives.
+
+The proposed game combines classic arcade gameplay with modern features:
+
+Smooth spaceship movement
+Multiple enemy types
+Enemy formations
+Progressive difficulty
+Destructible defensive shields
+Different projectile types
+Power-ups
+Bonus UFOs
+Boss encounters
+Scoring and high scores
+Multiple difficulty levels
+Particle effects and animations
+Sound effects and background music
+Desktop and mobile controls
+1.2 Core Gameplay Loop
+Player starts a new game.
+The spaceship appears at the bottom of the screen.
+A formation of alien invaders appears near the top.
+Enemies move horizontally across the playfield.
+The formation reverses direction when reaching a boundary.
+Enemies descend after changing direction.
+Player moves horizontally and fires projectiles.
+Projectiles destroy or damage enemies.
+Enemies occasionally fire projectiles toward the player.
+Defensive shields absorb incoming and outgoing shots.
+Destroyed enemies award points.
+Bonus UFOs occasionally cross the screen.
+Power-ups may appear.
+When all enemies are destroyed, the wave is completed.
+The next wave begins with increased difficulty.
+The game ends when all player lives are lost or enemies reach the invasion boundary.
+2. Game Modes and Difficulty
+2.1 Game Modes
+
+The game supports three modes.
+
+Mode	Description
+Classic	Traditional Space Invaders gameplay
+Arcade	Adds power-ups, enemy variations, and boss battles
+Endless	Unlimited waves with increasing difficulty
+Classic Mode
+
+Features:
+
+Standard enemy formations
+Single-shot weapon
+Destructible shields
+Bonus UFOs
+Progressive enemy speed
+No power-ups or boss encounters
+Arcade Mode
+
+Features:
+
+Multiple weapons
+Power-ups
+Different alien types
+Boss encounters
+Special enemy attacks
+Visual effects
+Endless Mode
+
+Features:
+
+Unlimited waves
+Increasing enemy speed
+Increasing attack frequency
+More complex formations
+High-score competition
+2.2 Difficulty Levels
+Difficulty	Enemy Speed	Enemy Fire Rate	Player Lives	Power-Ups
+Beginner	70%	50%	5	Frequent
+Easy	85%	75%	4	Common
+Normal	100%	100%	3	Standard
+Hard	125%	140%	3	Rare
+Expert	150%	180%	2	Very rare
+
+Percentages are multipliers applied to the standard gameplay configuration.
+
+Difficulty is selected before starting a game.
+
+3. Game Screen
+3.1 Layout
+
+The screen contains:
+
+Element	Description
+Header	Score, high score, lives, wave, pause
+Enemy Area	Moving alien formations
+UFO Lane	Area above the enemy formation
+Combat Area	Projectiles and enemy movement
+Shields	Defensive structures
+Player Area	Spaceship movement
+Bottom Boundary	Enemy invasion limit
+Background	Animated starfield
+3.2 Logical Resolution
+
+Recommended resolution:
+
+Width: 960 pixels
+Height: 720 pixels
+
+Aspect ratio: 4:3
+
+
+The game must scale responsively while preserving logical coordinates.
+
+Recommended gameplay boundaries:
+
+Top: 70
+Bottom: 680
+Left: 30
+Right: 930
+
+3.3 Visual Style
+
+Use a modern retro-arcade appearance.
+
+Recommended design:
+
+Dark space background
+Pixel-art-inspired enemies
+Bright green player spaceship
+Coloured alien rows
+Glowing projectiles
+Animated explosions
+Subtle starfield movement
+Retro arcade typography
+
+Visual effects should enhance the game without reducing readability.
+
+4. Player Spaceship
+4.1 Description
+
+The player controls a spaceship that moves horizontally along the bottom of the screen.
+
+The spaceship can fire projectiles upward.
+
+4.2 Properties
+Property	Default
+Width	48 pixels
+Height	32 pixels
+Movement speed	350 pixels/second
+Starting position	Bottom centre
+Starting lives	3
+Starting weapon	Standard laser
+Colour	Green
+Movement	Horizontal only
+4.3 Controls
+Keyboard
+Key	Action
+Left Arrow	Move left
+Right Arrow	Move right
+A	Move left
+D	Move right
+Space	Fire
+P	Pause
+Escape	Pause/resume
+Enter	Start game
+Mouse
+
+Optional mouse controls:
+
+Move mouse horizontally to position spaceship.
+Left-click to fire.
+Hold left mouse button for continuous firing when the weapon supports it.
+Touch
+
+Mobile controls:
+
+Drag horizontally to move.
+Tap or hold the Fire button.
+Optional automatic firing.
+4.4 Movement Rules
+
+The spaceship:
+
+Moves horizontally.
+Cannot move outside the playfield.
+Stops when no movement input is active.
+Can move and fire simultaneously.
+Cannot move vertically.
+
+Movement must be frame-rate independent.
+
+4.5 Player Damage
+
+When an enemy projectile hits the spaceship:
+
+Apply one point of damage.
+Remove one life unless protected.
+Play the hit animation.
+Activate temporary invulnerability.
+Resume gameplay.
+
+Default invulnerability duration:
+
+2 seconds
+
+
+During invulnerability, the spaceship flashes.
+
+Further collisions do not cause damage until invulnerability expires.
+
+5. Player Weapons
+5.1 Standard Laser
+
+The standard weapon fires a single projectile vertically upward.
+
+Property	Default
+Projectile width	4 pixels
+Projectile height	16 pixels
+Projectile speed	600 pixels/second
+Damage	1
+Fire cooldown	350 milliseconds
+Maximum active shots	2
+5.2 Weapon Types
+
+Arcade Mode introduces additional weapons.
+
+Weapon	Description	Duration
+Standard Laser	Single vertical projectile	Permanent
+Rapid Fire	Faster firing	15 seconds
+Double Shot	Two parallel projectiles	15 seconds
+Triple Shot	Three spread projectiles	12 seconds
+Piercing Laser	Passes through multiple enemies	10 seconds
+Plasma Shot	Larger projectile with increased damage	12 seconds
+5.3 Firing Mechanics
+
+When the player presses Fire:
+
+Check whether the weapon cooldown has expired.
+Check the active projectile limit.
+Create the appropriate projectile.
+Position it at the weapon muzzle.
+Apply its velocity.
+Play the firing sound.
+Reset the cooldown.
+
+Holding Fire should repeatedly shoot according to the active weapon's cooldown.
+
+5.4 Projectile Removal
+
+Remove a projectile when:
+
+It leaves the playfield.
+It hits an enemy.
+It hits a shield.
+It collides with another projectile, if projectile interception is enabled.
+
+Piercing projectiles remain active until their penetration limit is reached.
+
+6. Enemy System
+6.1 Description
+
+Alien invaders appear in organised formations.
+
+Each enemy has:
+
+Type
+Position
+Health
+Movement state
+Score value
+Animation
+Firing capabilities
+6.2 Enemy Types
+Basic Invader
+Health: 1
+Score: 10
+Standard movement
+Standard projectile
+Scout Invader
+Health: 1
+Score: 20
+Smaller appearance
+Faster movement
+Increased firing probability
+Armoured Invader
+Health: 2
+Score: 30
+Requires multiple hits
+Changes appearance after damage
+Elite Invader
+Health: 3
+Score: 50
+Fires more frequently
+Can fire special projectiles
+Kamikaze Invader
+
+Arcade Mode only.
+
+Health: 1
+Score: 40
+Occasionally leaves formation
+Moves toward the player
+Causes damage on collision
+6.3 Enemy Formation
+
+Default formation:
+
+Rows: 5
+Columns: 11
+Total enemies: 55
+
+
+Recommended row composition:
+
+Row	Enemy Type	Count
+1	Scout	11
+2	Basic	11
+3	Basic	11
+4	Basic	11
+5	Armoured	11
+
+For Classic Mode, all enemies have one hit point and use classic row-based scoring.
+
+6.4 Formation Movement
+
+The formation moves horizontally as a group.
+
+When its outermost living enemy reaches a horizontal boundary:
+
+Stop horizontal movement.
+Move the formation downward.
+Reverse horizontal direction.
+Continue movement.
+
+Default descent:
+
+20 pixels
+
+
+The formation must not move beyond the playfield boundaries.
+
+6.5 Enemy Speed Progression
+
+Enemies become faster as their numbers decrease.
+
+Suggested formula:
+
+speedMultiplier =
+    1 + (1 - remainingEnemies / initialEnemies) * 1.5
+
+
+Actual movement speed:
+
+enemySpeed =
+    baseEnemySpeed
+    * speedMultiplier
+    * difficultyMultiplier
+
+
+The maximum speed must be capped to preserve playability.
+
+7. Enemy Firing System
+7.1 Description
+
+Enemies periodically fire projectiles downward.
+
+7.2 Firing Rules
+Only living enemies may fire.
+Enemies should generally fire from the lowest occupied position in their column.
+Firing intervals vary with difficulty.
+Multiple enemy projectiles may exist simultaneously.
+Projectiles are removed when leaving the playfield.
+7.3 Projectile Types
+Type	Behaviour
+Standard	Moves vertically downward
+Fast	Moves downward at increased speed
+Aimed	Travels toward player's position at firing time
+Spread	Fires three projectiles at different angles
+
+Classic Mode uses standard projectiles.
+
+7.4 Fire Rate
+
+Suggested base firing interval:
+
+1.5 seconds
+
+
+Apply the selected difficulty multiplier.
+
+Higher waves may reduce the interval.
+
+7.5 Fairness Rules
+
+The game should avoid unavoidable attacks.
+
+Recommended constraints:
+
+Limit simultaneous enemy projectiles.
+Prevent excessive overlapping attacks.
+Ensure projectiles are visually distinguishable.
+Avoid spawning projectiles directly on the player.
+8. Defensive Shields
+8.1 Description
+
+Defensive shields protect the player from enemy projectiles.
+
+The player can also damage shields with their own shots.
+
+8.2 Shield Configuration
+
+Default:
+
+Number of shields: 4
+
+
+Each shield is positioned above the player.
+
+8.3 Destructible Structure
+
+Shields should use a destructible pixel or tile representation.
+
+Recommended implementation:
+
+Shield width: 90 pixels
+Shield height: 50 pixels
+Damage tile size: 5 pixels
+
+
+Each projectile removes or damages a small section of the shield.
+
+8.4 Shield Collision
+
+When a projectile hits a shield:
+
+Determine the collision location.
+Apply damage to the corresponding shield tiles.
+Remove the projectile unless it has piercing behaviour.
+Update the shield appearance.
+Play a shield impact effect.
+8.5 Shield Reset
+
+Shields are restored at the beginning of each wave.
+
+Optional difficulty modifier:
+
+Beginner: Full shields
+Easy: Full shields
+Normal: Full shields
+Hard: Reduced shield durability
+Expert: Reduced shield durability
+9. Bonus UFO System
+9.1 Description
+
+A bonus UFO occasionally travels horizontally across the top of the playfield.
+
+Destroying it awards bonus points.
+
+9.2 Properties
+Property	Default
+Width	60 pixels
+Height	24 pixels
+Speed	150 pixels/second
+Health	1
+Spawn interval	20–35 seconds
+Movement	Horizontal
+9.3 Behaviour
+UFO spawns outside the left or right boundary.
+It travels across the screen.
+Player may shoot it.
+If destroyed, award bonus points.
+If it exits the screen, remove it.
+9.4 Bonus Scores
+
+Possible rewards:
+
+50
+100
+150
+300
+
+
+The score should be selected according to a defined bonus rule.
+
+10. Power-Up System
+
+Power-ups are available in Arcade and Endless modes.
+
+10.1 Power-Up Types
+Power-Up	Effect	Duration
+Rapid Fire	Reduces weapon cooldown	15 seconds
+Double Shot	Fires two projectiles	15 seconds
+Triple Shot	Fires three projectiles	12 seconds
+Shield	Blocks one hit	Until consumed
+Extra Life	Adds one life	Instant
+Slow Enemies	Reduces enemy movement speed	10 seconds
+Piercing Laser	Projectiles pass through enemies	10 seconds
+Score Multiplier	Doubles points earned	15 seconds
+10.2 Power-Up Spawning
+
+Suggested probability:
+
+10% chance after destroying an eligible enemy
+
+
+To avoid excessive drops, apply a cooldown between power-up spawns.
+
+10.3 Collection
+
+Power-ups fall vertically.
+
+When the player touches one:
+
+Remove the power-up.
+Activate its effect.
+Play a collection sound.
+Display an activation notification.
+Update the active power-up indicator.
+10.4 Stacking Rules
+Collecting the same timed power-up refreshes its duration.
+Weapon upgrades replace the current temporary weapon.
+Shield protection has a maximum of one charge.
+Extra lives are applied immediately.
+Score multipliers do not stack.
+11. Boss Battles
+
+Boss battles are available in Arcade Mode.
+
+11.1 Boss Frequency
+
+A boss appears every five waves.
+
+Example:
+
+Wave 5
+Wave 10
+Wave 15
+Wave 20
+
+11.2 Boss Properties
+Property	Default
+Health	30
+Width	180 pixels
+Height	90 pixels
+Movement	Horizontal
+Attack patterns	Multiple
+Score	2,000
+
+Boss health and attack complexity increase with progression.
+
+11.3 Boss Attack Patterns
+Pattern 1: Standard Barrage
+
+Boss fires several downward projectiles.
+
+Pattern 2: Spread Attack
+
+Boss fires projectiles in a fan-shaped pattern.
+
+Pattern 3: Aimed Attack
+
+Boss fires toward the player's current position.
+
+Pattern 4: Summon Invaders
+
+Boss creates a small group of additional enemies.
+
+11.4 Boss Phases
+
+Boss behaviour changes based on remaining health.
+
+Health	Phase
+100–66%	Phase 1
+65–33%	Phase 2
+32–0%	Phase 3
+
+Later phases increase attack frequency or introduce new patterns.
+
+11.5 Boss Victory
+
+When the boss reaches zero health:
+
+Stop boss attacks.
+Play the destruction animation.
+Award points.
+Clear remaining hostile projectiles.
+Display Wave Complete.
+Load the next wave.
+12. Scoring System
+12.1 Base Scores
+Enemy	Points
+Basic Invader	10
+Scout Invader	20
+Armoured Invader	30
+Kamikaze Invader	40
+Elite Invader	50
+Bonus UFO	50–300
+Boss	2,000
+12.2 Combo System
+
+Arcade Mode supports combos.
+
+Destroying enemies consecutively without missing a shot increases the combo multiplier.
+
+Consecutive Hits	Multiplier
+1–4	1x
+5–9	1.5x
+10–19	2x
+20+	3x
+
+The combo resets when a player projectile leaves the screen without hitting an enemy.
+
+12.3 Wave Completion Bonus
+
+Suggested formula:
+
+WaveBonus =
+    500
+    + (waveNumber * 100)
+    + (remainingLives * 200)
+
+12.4 High Scores
+
+Store the ten highest scores.
+
+Each entry contains:
+
+Player name
+Score
+Wave reached
+Difficulty
+Game mode
+Date achieved
+
+High scores should be tracked separately for each game mode.
+
+13. Lives System
+13.1 Starting Lives
+
+Default:
+
+3 lives
+
+
+Difficulty settings may modify this value.
+
+13.2 Losing a Life
+
+A life is lost when an enemy projectile hits an unprotected player.
+
+After losing a life:
+
+Stop player movement.
+Play explosion animation.
+Remove one life.
+Temporarily disable player input.
+Respawn the spaceship.
+Activate invulnerability.
+Resume gameplay.
+13.3 Extra Lives
+
+Extra lives can be obtained through power-ups.
+
+Maximum lives:
+
+5
+
+13.4 Game Over Conditions
+
+Game Over occurs when:
+
+Player lives reach zero.
+An enemy reaches the invasion boundary.
+A kamikaze enemy reaches the invasion boundary, if configured to count as an invasion.
+14. Wave System
+14.1 Wave Configuration
+
+Each wave defines:
+
+Enemy formation
+Enemy types
+Enemy speed
+Firing frequency
+Projectile speed
+Power-up probability
+Boss availability
+Background theme
+14.2 Wave Progression
+Waves	Difficulty
+1–3	Introductory
+4–6	Increasing speed
+7–10	More aggressive enemies
+11–15	Advanced formations
+16–20	High difficulty
+21+	Endless progression
+14.3 Wave Completion
+
+A standard wave is completed when all required enemies have been destroyed.
+
+The bonus UFO does not count toward wave completion.
+
+When a wave ends:
+
+Stop enemy movement.
+Remove remaining projectiles.
+Calculate the wave bonus.
+Display Wave Complete.
+Restore shields.
+Spawn the next enemy formation.
+Begin the next wave.
+15. Game States
+
+The game must use explicit states.
+
+MAIN_MENU
+MODE_SELECTION
+DIFFICULTY_SELECTION
+READY
+PLAYING
+PAUSED
+PLAYER_HIT
+WAVE_COMPLETE
+BOSS_BATTLE
+GAME_OVER
+
+15.1 State Transitions
+From	Event	To
+MAIN_MENU	Start Game	MODE_SELECTION
+MODE_SELECTION	Select Mode	DIFFICULTY_SELECTION
+DIFFICULTY_SELECTION	Start	READY
+READY	Countdown complete	PLAYING
+PLAYING	Pause	PAUSED
+PAUSED	Resume	PLAYING
+PLAYING	Player hit	PLAYER_HIT
+PLAYER_HIT	Lives remain	PLAYING
+PLAYER_HIT	No lives	GAME_OVER
+PLAYING	Wave cleared	WAVE_COMPLETE
+WAVE_COMPLETE	Standard wave	PLAYING
+WAVE_COMPLETE	Boss wave	BOSS_BATTLE
+BOSS_BATTLE	Boss defeated	WAVE_COMPLETE
+PLAYING	Invasion boundary reached	GAME_OVER
+16. User Interface
+16.1 Main Menu
+
+The main menu contains:
+
+Game title
+Start Game
+High Scores
+How to Play
+Settings
+16.2 Mode Selection
+
+Display:
+
+Classic
+Arcade
+Endless
+
+Each mode includes a short description.
+
+16.3 Difficulty Selection
+
+Display:
+
+Beginner
+Easy
+Normal
+Hard
+Expert
+
+Show the effects of the selected difficulty.
+
+16.4 Gameplay HUD
+
+Display:
+
+Current score
+High score
+Current wave
+Remaining lives
+Active weapon
+Active power-ups
+Pause button
+16.5 Pause Menu
+
+Options:
+
+Resume
+Restart Game
+Settings
+Main Menu
+
+All gameplay timers and animations must pause.
+
+16.6 Game Over Screen
+
+Display:
+
+Game Over
+Final score
+Wave reached
+Enemies destroyed
+Accuracy percentage
+New high-score notification
+Play Again
+Main Menu
+17. Animation System
+17.1 Player Animation
+
+The spaceship should support:
+
+Idle animation
+Movement animation
+Firing effect
+Damage animation
+Explosion animation
+Invulnerability flashing
+17.2 Enemy Animation
+
+Enemies should have at least two animation frames.
+
+Animation speed may increase as the formation accelerates.
+
+17.3 Explosion Effects
+
+Destroyed enemies produce:
+
+Brief explosion
+Particle fragments
+Score popup
+Optional glow effect
+17.4 Background
+
+The background should include:
+
+Animated stars
+Subtle parallax movement
+Optional nebula effects
+Different themes for later waves
+17.5 Reduced Motion
+
+Players must be able to disable:
+
+Screen shake
+Excessive particles
+Background movement
+Flashing effects
+18. Audio System
+18.1 Sound Effects
+Event	Sound
+Player fires	Laser
+Enemy fires	Enemy shot
+Enemy destroyed	Explosion
+Player hit	Damage
+Shield hit	Impact
+UFO appears	UFO sound
+UFO destroyed	Bonus sound
+Power-up collected	Pickup
+Boss appears	Warning
+Boss defeated	Large explosion
+Wave completed	Success
+Game Over	Failure
+18.2 Background Music
+
+Recommended:
+
+Retro electronic arcade music
+Looping gameplay soundtrack
+More intense music during boss encounters
+Optional menu soundtrack
+18.3 Audio Settings
+
+Support:
+
+Master volume
+Music volume
+Sound effects volume
+Mute all
+
+Settings must persist between sessions.
+
+19. Physics and Collision Detection
+19.1 Simulation
+
+Recommended fixed timestep:
+
+1 / 120 seconds
+
+
+Rendering should target 60 FPS.
+
+19.2 Movement
+
+Position updates use elapsed time.
+
+positionX += velocityX * deltaTime
+
+positionY += velocityY * deltaTime
+
+19.3 Collision Types
+
+The game must detect:
+
+Player projectile versus enemy
+Player projectile versus UFO
+Player projectile versus boss
+Player projectile versus shield
+Enemy projectile versus player
+Enemy projectile versus shield
+Kamikaze enemy versus player
+Power-up versus player
+19.4 Collision Accuracy
+
+Use axis-aligned bounding boxes for most entities.
+
+For fast projectiles, use swept collision detection to prevent tunnelling.
+
+19.5 Collision Resolution
+
+When a projectile collides:
+
+Determine the earliest collision.
+Apply damage.
+Trigger collision effects.
+Remove or update the projectile.
+Update entity health.
+Award points if an enemy is destroyed.
+Check for wave completion or Game Over.
+
+Each projectile must not damage the same target multiple times during a single collision event.
+
+20. Technical Architecture
+
+The game should separate gameplay logic, rendering, input, audio, and persistence.
+
+20.1 Core Components
+GameEngine
+
+Responsibilities:
+
+Main game loop
+Game state management
+Starting and restarting games
+Wave progression
+Game Over handling
+PlayerController
+
+Responsibilities:
+
+Input handling
+Player movement
+Firing
+Damage handling
+Invulnerability
+WeaponManager
+
+Responsibilities:
+
+Weapon configuration
+Fire cooldowns
+Projectile creation
+Weapon upgrades
+Active weapon effects
+EnemyManager
+
+Responsibilities:
+
+Enemy spawning
+Formation movement
+Enemy damage
+Enemy destruction
+Enemy firing
+FormationController
+
+Responsibilities:
+
+Formation boundaries
+Direction changes
+Descent
+Movement speed
+Formation layout
+ProjectileManager
+
+Responsibilities:
+
+Projectile movement
+Projectile lifecycle
+Collision queries
+Projectile removal
+ShieldManager
+
+Responsibilities:
+
+Shield creation
+Damage representation
+Shield collisions
+Shield restoration
+PowerUpManager
+
+Responsibilities:
+
+Power-up spawning
+Collection
+Effect activation
+Effect expiration
+BossManager
+
+Responsibilities:
+
+Boss spawning
+Boss phases
+Attack patterns
+Boss health
+Boss defeat
+WaveManager
+
+Responsibilities:
+
+Wave definitions
+Difficulty progression
+Enemy configuration
+Wave completion
+ScoreManager
+
+Responsibilities:
+
+Score calculation
+Combo tracking
+Wave bonuses
+High scores
+Accuracy statistics
+AudioManager
+
+Responsibilities:
+
+Sound playback
+Background music
+Volume control
+UIManager
+
+Responsibilities:
+
+Menus
+HUD
+Notifications
+Overlays
+Settings
+StorageManager
+
+Responsibilities:
+
+High-score persistence
+Settings persistence
+Player statistics
+21. Data Models
+21.1 Player
+{
+  "id": "player",
+  "x": 480,
+  "y": 650,
+  "width": 48,
+  "height": 32,
+  "speed": 350,
+  "lives": 3,
+  "weapon": "STANDARD",
+  "invulnerable": false,
+  "invulnerabilityTimer": 0
+}
+
+21.2 Enemy
+{
+  "id": "enemy-001",
+  "type": "BASIC",
+  "x": 150,
+  "y": 120,
+  "width": 40,
+  "height": 30,
+  "health": 1,
+  "maxHealth": 1,
+  "score": 10,
+  "alive": true,
+  "animationFrame": 0
+}
+
+21.3 Projectile
+{
+  "id": "projectile-001",
+  "owner": "PLAYER",
+  "type": "STANDARD",
+  "x": 480,
+  "y": 620,
+  "velocityX": 0,
+  "velocityY": -600,
+  "width": 4,
+  "height": 16,
+  "damage": 1,
+  "active": true
+}
+
+21.4 Power-Up
+{
+  "id": "powerup-001",
+  "type": "RAPID_FIRE",
+  "x": 300,
+  "y": 250,
+  "velocityY": 120,
+  "duration": 15,
+  "active": true
+}
+
+21.5 Wave
+{
+  "waveNumber": 1,
+  "formation": {
+    "rows": 5,
+    "columns": 11,
+    "horizontalSpacing": 15,
+    "verticalSpacing": 12
+  },
+  "enemySpeed": 40,
+  "enemyFireInterval": 1.5,
+  "enemyProjectileSpeed": 220,
+  "powerUpDropChance": 0.1,
+  "bossWave": false
+}
+
+21.6 Game State
+{
+  "state": "PLAYING",
+  "mode": "ARCADE",
+  "difficulty": "NORMAL",
+  "score": 12500,
+  "highScore": 25000,
+  "wave": 6,
+  "lives": 3,
+  "enemiesRemaining": 28,
+  "shotsFired": 150,
+  "shotsHit": 95,
+  "activePowerUps": [],
+  "player": {},
+  "enemies": [],
+  "projectiles": [],
+  "shields": []
+}
+
+22. Persistence
+
+Save:
+
+High scores
+Player settings
+Total games played
+Highest wave reached
+Total enemies destroyed
+Total UFOs destroyed
+Total bosses defeated
+Total shots fired
+Total successful hits
+Total playtime
+
+For the initial browser version, use local storage.
+
+Saved data must be validated before use.
+
+23. Accessibility
+
+The game should support:
+
+Keyboard controls
+Touch controls
+Adjustable volume
+High-contrast visuals
+Reduced motion
+Configurable control sensitivity
+Visible menu focus
+Pause functionality
+
+Enemy types should be distinguishable by shape or pattern as well as colour.
+
+24. Performance Requirements
+Requirement	Target
+Rendering	60 FPS
+Physics simulation	120 updates/second
+Input latency	As low as practical
+Desktop support	Modern browsers
+Mobile support	Modern mobile browsers
+Screen scaling	Responsive
+Active entities	At least 200
+Loading time	Under 3 seconds on typical broadband
+
+The game should remain responsive when multiple projectiles and explosions are active.
+
+25. Error Handling
+
+The game must handle:
+
+Browser resizing
+Loss of browser focus
+Interrupted touch input
+Audio playback restrictions
+Invalid wave definitions
+Corrupted saved settings
+Storage failures
+Rendering interruptions
+Excessive projectile counts
+Unexpected entity removal
+
+When browser focus is lost, gameplay should automatically pause.
+
+26. Testing Requirements
+26.1 Player Tests
+Test	Expected Result
+Press Left	Player moves left
+Press Right	Player moves right
+Hold Fire	Weapon fires according to cooldown
+Reach boundary	Player stops
+Enemy projectile hits player	Life decreases
+Player invulnerable	Additional hits ignored
+Lose final life	Game Over
+26.2 Enemy Tests
+Test	Expected Result
+Formation moves	All enemies move together
+Formation reaches boundary	Direction reverses
+Formation reverses	Enemies descend
+Enemy hit	Health decreases
+Enemy health reaches zero	Enemy destroyed
+Enemy destroyed	Score increases
+Final enemy destroyed	Wave completes
+Enemy reaches bottom	Game Over
+26.3 Projectile Tests
+Test	Expected Result
+Player fires	Projectile created
+Projectile hits enemy	Damage applied
+Projectile hits shield	Shield damaged
+Projectile exits screen	Projectile removed
+Piercing projectile hits enemies	Multiple targets damaged
+Fire cooldown active	No additional shot
+26.4 Power-Up Tests
+Test	Expected Result
+Collect Rapid Fire	Fire rate increases
+Collect Double Shot	Two projectiles fired
+Collect Shield	One hit blocked
+Collect Extra Life	Lives increase
+Power-up expires	Default behaviour restored
+Collect duplicate power-up	Duration refreshed
+26.5 Boss Tests
+Test	Expected Result
+Boss wave begins	Boss appears
+Boss receives damage	Health decreases
+Boss reaches phase threshold	Attack pattern changes
+Boss defeated	Bonus awarded
+Boss defeated	Next wave becomes available
+26.6 Edge Cases
+
+Test:
+
+Multiple projectiles hitting one enemy simultaneously
+Last enemy destroyed while its projectile remains active
+Player hit during wave completion
+UFO destroyed while leaving screen
+Shield destroyed by simultaneous shots
+Power-up collected during player damage
+Boss defeated during projectile collision
+Pausing during an explosion
+Restarting during a boss encounter
+Browser resizing during gameplay
+Maximum projectile count reached
+27. Acceptance Criteria
+
+The game is considered complete when:
+
+Players can select a game mode.
+Players can select a difficulty.
+The spaceship moves smoothly.
+The player can fire projectiles.
+Weapon cooldowns function correctly.
+Enemy formations move correctly.
+Enemy formations reverse and descend.
+Enemy firing works correctly.
+Projectile collisions are accurate.
+Enemies can be damaged and destroyed.
+Defensive shields are destructible.
+Bonus UFOs appear and award points.
+Power-ups work in Arcade and Endless modes.
+Boss encounters work in Arcade Mode.
+Lives and invulnerability function correctly.
+Scores and combos are calculated correctly.
+Waves progress automatically.
+Difficulty increases appropriately.
+Game Over conditions work correctly.
+High scores persist between sessions.
+Settings persist between sessions.
+Desktop and mobile controls work correctly.
+Audio and visual effects work correctly.
+Automated tests cover core gameplay mechanics.
+28. Recommended Development Phases
+Phase 1: Core Gameplay
+
+Implement:
+
+Game loop
+Player movement
+Player firing
+Enemy formation
+Enemy movement
+Projectile collisions
+Basic scoring
+Lives
+Game Over
+
+Deliverable: Playable classic-style Space Invaders game.
+
+Phase 2: Classic Arcade Features
+
+Implement:
+
+Defensive shields
+Enemy firing
+Bonus UFOs
+Wave progression
+Increasing difficulty
+High scores
+
+Deliverable: Complete Classic Mode.
+
+Phase 3: Advanced Enemies and Weapons
+
+Implement:
+
+Additional enemy types
+Weapon upgrades
+Power-ups
+Special projectiles
+Combo scoring
+
+Deliverable: Expanded Arcade Mode.
+
+Phase 4: Boss Battles
+
+Implement:
+
+Boss entities
+Boss health
+Attack patterns
+Boss phases
+Boss rewards
+
+Deliverable: Complete boss encounter system.
+
+Phase 5: Visual and Audio Polish
+
+Implement:
+
+Enemy animations
+Explosions
+Particle effects
+Background animation
+Sound effects
+Music
+Menu transitions
+
+Deliverable: Polished arcade presentation.
+
+Phase 6: Persistence and Settings
+
+Implement:
+
+High scores
+Player statistics
+Audio settings
+Accessibility settings
+Local storage
+
+Deliverable: Persistent player experience.
+
+Phase 7: Testing and Optimization
+
+Implement:
+
+Automated tests
+Collision edge-case handling
+Performance optimization
+Mobile control improvements
+Responsive layout testing
+Bug fixes
+
+Deliverable: Production-ready game.
+
+29. Definition of Done
+
+The final game must include:
+
+Fully playable spaceship
+Horizontal player movement
+Responsive firing controls
+Multiple game modes
+Five difficulty levels
+Moving enemy formations
+Progressive enemy speed
+Multiple enemy types
+Enemy projectiles
+Destructible defensive shields
+Bonus UFOs
+Power-ups
+Multiple weapons
+Boss battles
+Scoring and combo mechanics
+Lives and invulnerability
+Unlimited wave progression
+High-score tracking
+Visual effects and animations
+Sound effects and music
+Desktop keyboard controls
+Mobile touch controls
+Responsive game layout
+Persistent settings
+Automated gameplay tests
+30. Recommended Technical Implementation
+
+For your C#/.NET background, I recommend the following architecture:
+
+Component	Technology
+Application	Blazor WebAssembly
+Game rendering	HTML5 Canvas
+Game loop	JavaScript
+Physics and collisions	JavaScript
+Input handling	JavaScript
+Game configuration	JSON
+Menus and HUD	Blazor
+Settings	LocalStorage
+High scores	LocalStorage
+Automated tests	Vitest / xUnit
+Recommended Architecture
+
+JavaScript Game Engine
+
+Runs the real-time game loop.
+Updates entity positions.
+Handles collisions.
+Manages projectiles and enemies.
+Renders the game using Canvas.
+
+Blazor Application
+
+Displays menus.
+Manages settings.
+Displays statistics.
+Handles high scores.
+Provides the surrounding application interface.
+
+Communication
+
+JavaScript communicates with Blazor when significant events occur:
+
+Game started
+Score updated
+Wave completed
+Player lost a life
+Game Over
+
+Avoid calling Blazor on every rendering frame.
+
+Important Implementation Considerations
+Use a fixed timestep for physics.
+Keep rendering independent of simulation updates.
+Use object pooling for frequently created projectiles and particles.
+Separate enemy formation movement from individual enemy behaviour.
+Store waves and difficulty settings as configuration.
+Keep Classic Mode mechanics separate from Arcade Mode enhancements.
+Make gameplay deterministic where practical to support automated testing.
+Use original graphics, sounds, and branding for public distribution unless the necessary rights have been obtained.
+Final Objective
+
+Create a modern Space Invaders-inspired arcade game that combines the simplicity of the original fixed-shooter concept with:
+
+Smooth, responsive controls
+Progressive difficulty
+Multiple game modes
+Destructible shields
+Intelligent enemy formations
+Exciting power-ups
+Challenging boss battles
+High-score competition
+Modern visual effects
+
+The result should feel like a classic arcade game while offering enough variety, challenge, and progression to keep players engaged.

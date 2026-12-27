@@ -1,0 +1,1332 @@
+Pac-Man Game: Full Game Specification
+
+Version: 1.0
+Game Type: 2D Arcade
+Genre: Maze Chase / Action / Casual
+Platforms: Web, Desktop, Mobile
+Game Mode: Single Player
+Working Title: Pac-Man
+
+1. Game Overview
+1.1 Description
+
+Pac-Man is a classic arcade-style maze game in which the player controls a yellow, circular character navigating a maze filled with pellets, power pellets, bonus fruits, and enemy ghosts.
+
+The objective is to collect all pellets while avoiding ghosts.
+
+Collecting a power pellet temporarily allows Pac-Man to chase and eat ghosts.
+
+The game features:
+
+Maze-based movement
+Four ghosts with distinct behaviors
+Normal pellets and power pellets
+Bonus fruits
+Score and combo mechanics
+Multiple lives
+Increasing difficulty
+Level progression
+Sound effects and animations
+High-score tracking
+
+The goal is to create a modern, polished interpretation of the classic arcade experience while preserving its recognizable gameplay.
+
+1.2 Core Gameplay Loop
+Player starts a new game.
+Pac-Man appears at the designated starting position.
+Four ghosts spawn inside or near the ghost house.
+Player navigates through the maze.
+Pac-Man automatically eats pellets when passing over them.
+Ghosts chase, intercept, or patrol the maze.
+Player avoids collisions with dangerous ghosts.
+Power pellets temporarily make ghosts vulnerable.
+Player can eat vulnerable ghosts for bonus points.
+Bonus fruits occasionally appear.
+When all required pellets are collected, the level is completed.
+The next level begins with increased difficulty.
+The game ends when all lives are lost.
+2. Game Screen
+2.1 Layout
+
+The game consists of the following elements:
+
+Element	Description
+Header	Displays score, high score, level, and pause button
+Maze	Grid-based playfield containing walls and corridors
+Pac-Man	Player-controlled character
+Ghosts	Four enemies with different AI behaviors
+Pellets	Small collectible dots
+Power Pellets	Large pellets that temporarily weaken ghosts
+Bonus Fruit	Temporary collectible for bonus points
+Ghost House	Central area where ghosts spawn
+Tunnels	Connect opposite sides of the maze
+Footer	Displays remaining lives and collected fruit indicators
+2.2 Logical Resolution
+
+Recommended logical resolution:
+
+Maze width: 28 tiles
+Maze height: 31 tiles
+Tile size: 24 pixels
+
+Maze pixel width: 672
+Maze pixel height: 744
+
+
+The game should scale to fit the available screen without changing gameplay coordinates.
+
+Maintain the maze's aspect ratio.
+
+2.3 Visual Style
+
+The default theme should resemble a classic neon arcade game.
+
+Recommended appearance:
+
+Black background
+Bright blue maze walls
+Yellow Pac-Man
+Four brightly colored ghosts
+White or pale-yellow pellets
+Large flashing power pellets
+Animated bonus fruits
+Retro arcade typography
+Smooth movement animations
+
+Optional modern effects:
+
+Subtle glow
+Particle effects
+Smooth transitions
+Animated backgrounds
+Screen shake
+Score popups
+
+Visual effects must not interfere with gameplay readability.
+
+3. Player Character
+3.1 Description
+
+Pac-Man is a yellow circular character with an animated mouth.
+
+The character continuously moves through maze corridors in one of four directions.
+
+3.2 Properties
+Property	Default
+Color	Yellow
+Radius	10 pixels
+Starting speed	90 pixels/second
+Movement	Four directions
+Starting lives	3
+Starting position	Defined by level
+Animation	Opening and closing mouth
+Collision	Circular hitbox
+3.3 Movement Controls
+Keyboard
+Key	Action
+Arrow Up	Move up
+Arrow Down	Move down
+Arrow Left	Move left
+Arrow Right	Move right
+W	Move up
+S	Move down
+A	Move left
+D	Move right
+P	Pause
+Escape	Pause/resume
+Enter	Start game
+Mobile
+
+Support:
+
+Swipe up
+Swipe down
+Swipe left
+Swipe right
+
+Optional on-screen directional controls should be available.
+
+3.4 Movement Rules
+
+Pac-Man:
+
+Moves continuously in the current direction.
+Cannot pass through walls.
+Can change direction at intersections.
+Can reverse direction immediately.
+Stops when encountering a wall if no valid direction is available.
+Can travel through designated tunnels.
+3.5 Input Buffering
+
+The game must support buffered directional input.
+
+Example:
+
+Pac-Man is moving right.
+Player presses Up before reaching an intersection.
+The requested direction is stored.
+Pac-Man continues moving right.
+At the first valid upward intersection, Pac-Man turns upward.
+
+The latest requested direction replaces the previous buffered direction.
+
+This prevents the player from needing perfectly timed input.
+
+3.6 Grid Alignment
+
+Movement is based on a logical tile grid.
+
+Pac-Man should turn only when sufficiently aligned with the center of a valid corridor tile.
+
+Recommended turning tolerance:
+
+3 pixels
+
+
+When a turn is accepted, the character should snap smoothly to the corridor centerline.
+
+4. Maze System
+4.1 Description
+
+Each level contains a maze consisting of walls, corridors, pellets, power pellets, tunnels, and a ghost house.
+
+4.2 Tile Types
+Tile	Symbol	Description
+Wall	#	Blocks movement
+Empty	Space	Walkable corridor
+Pellet	.	Collectible dot
+Power Pellet	o	Temporarily weakens ghosts
+Ghost Door	-	Ghost-only passage
+Pac-Man Spawn	P	Player starting position
+Ghost Spawn	G	Ghost starting position
+Fruit Spawn	F	Bonus fruit position
+Tunnel	T	Connects maze boundaries
+4.3 Maze Representation
+
+Mazes should be stored as data rather than hardcoded rendering instructions.
+
+Example:
+
+{
+  "id": 1,
+  "name": "Classic Maze",
+  "width": 28,
+  "height": 31,
+  "tileSize": 24,
+  "layout": [
+    "############################",
+    "#............##............#",
+    "#.####.#####.##.#####.####.#",
+    "#o####.#####.##.#####.####o#"
+  ]
+}
+
+
+The example shows only the first four rows. Production levels must contain exactly 31 rows of 28 characters.
+
+4.4 Maze Validation
+
+Before loading a level, validate that:
+
+Every row has the correct number of tiles.
+Pac-Man has exactly one starting position.
+Required ghost spawn positions exist.
+The maze contains collectible pellets.
+All required pellets are reachable.
+Tunnels have valid destinations.
+Ghosts can exit the ghost house.
+The level can be completed.
+
+Invalid level definitions must not crash the game.
+
+4.5 Tunnel Mechanics
+
+Certain corridors connect opposite sides of the maze.
+
+When Pac-Man exits the left tunnel:
+
+positionX = rightTunnelEntrance
+
+
+When exiting the right tunnel:
+
+positionX = leftTunnelEntrance
+
+
+Ghosts may also use tunnels.
+
+Tunnel transitions should appear visually seamless.
+
+5. Pellet System
+5.1 Normal Pellets
+
+Normal pellets are small dots positioned in walkable maze corridors.
+
+Properties:
+
+Property	Value
+Radius	2 pixels
+Score	10 points
+Collectible	Yes
+Respawn	At next level
+Animation	None
+
+When Pac-Man touches a pellet:
+
+Remove the pellet.
+Add 10 points.
+Play the pellet collection sound.
+Update the remaining pellet count.
+Check for level completion.
+5.2 Power Pellets
+
+Power pellets are larger collectibles.
+
+Properties:
+
+Property	Value
+Radius	6 pixels
+Score	50 points
+Effect	Frightened Ghost Mode
+Default duration	8 seconds
+Animation	Pulsating
+
+When collected:
+
+Remove the power pellet.
+Award 50 points.
+Activate frightened mode for eligible ghosts.
+Change their appearance.
+Reverse their direction where allowed.
+Start the frightened-mode timer.
+5.3 Level Completion
+
+A level is completed when all normal and power pellets have been collected.
+
+Bonus fruits do not count toward level completion.
+
+Ghosts do not need to be defeated.
+
+6. Ghost System
+6.1 Description
+
+The game contains four ghosts.
+
+Each ghost has a unique color, personality, and targeting strategy.
+
+Ghost	Color	Behavior
+Blinky	Red	Directly chases Pac-Man
+Pinky	Pink	Attempts to intercept Pac-Man
+Inky	Cyan	Uses Pac-Man and Blinky positions
+Clyde	Orange	Alternates between chasing and retreating
+6.2 Ghost Properties
+
+Each ghost contains:
+
+Unique identifier
+Name
+Color
+Position
+Direction
+Movement speed
+Current state
+Target tile
+Spawn position
+Scatter target
+Release conditions
+Animation state
+6.3 Ghost States
+
+Ghosts can exist in the following states:
+
+IN_HOUSE
+LEAVING_HOUSE
+CHASE
+SCATTER
+FRIGHTENED
+EATEN
+RETURNING_HOME
+
+IN_HOUSE
+
+Ghost waits inside the ghost house.
+
+LEAVING_HOUSE
+
+Ghost travels through the ghost-house exit.
+
+CHASE
+
+Ghost follows its individual targeting algorithm.
+
+SCATTER
+
+Ghost targets a designated corner of the maze.
+
+FRIGHTENED
+
+Ghost becomes vulnerable and moves less predictably.
+
+EATEN
+
+Ghost has been eaten by Pac-Man.
+
+RETURNING_HOME
+
+Only the ghost's eyes remain visible as it travels back to the ghost house.
+
+Once it returns, it regenerates and re-enters normal gameplay.
+
+7. Ghost Artificial Intelligence
+7.1 General Movement Rules
+
+Ghosts:
+
+Move continuously through valid corridors.
+Choose directions at intersections.
+Cannot move through walls.
+Normally cannot reverse direction unless a state transition permits it.
+Use tile-based path selection.
+Have individual target tiles.
+
+At intersections, a ghost evaluates available directions and selects the next tile that best matches its targeting strategy.
+
+For the proposed classic-style implementation, use squared Euclidean distance:
+
+distance =
+    (targetX - nextX)^2 +
+    (targetY - nextY)^2
+
+
+The direction producing the shortest distance is selected.
+
+Tie-breaking priority:
+
+Up
+Left
+Down
+Right
+7.2 Blinky: Direct Chase
+
+Blinky targets Pac-Man's current tile.
+
+target = pacman.currentTile
+
+
+Behavior:
+
+Pursues Pac-Man directly.
+Becomes increasingly dangerous as the level progresses.
+May receive a speed increase when few pellets remain.
+7.3 Pinky: Ambush
+
+Pinky targets a position four tiles ahead of Pac-Man.
+
+target =
+    pacman.position +
+    pacman.direction * 4
+
+
+This encourages interception rather than direct pursuit.
+
+7.4 Inky: Unpredictable Chase
+
+Inky uses both Pac-Man's position and Blinky's position.
+
+Algorithm:
+
+Determine a tile two spaces ahead of Pac-Man.
+Calculate the vector from Blinky to that tile.
+Double the vector.
+Use the resulting position as Inky's target.
+ahead = pacman.position + pacman.direction * 2
+
+vector = ahead - blinky.position
+
+target = ahead + vector
+
+7.5 Clyde: Chase and Retreat
+
+Clyde behaves differently depending on distance.
+
+If Clyde is more than eight tiles away:
+
+target = pacman.position
+
+
+Otherwise:
+
+target = clyde.scatterCorner
+
+
+This produces alternating pursuit and retreat behavior.
+
+8. Ghost Mode Scheduling
+8.1 Chase and Scatter
+
+Ghosts alternate between chase and scatter modes.
+
+Suggested schedule for early levels:
+
+Phase	Mode	Duration
+1	Scatter	7 seconds
+2	Chase	20 seconds
+3	Scatter	7 seconds
+4	Chase	20 seconds
+5	Scatter	5 seconds
+6	Chase	20 seconds
+7	Scatter	5 seconds
+8	Chase	Until level completion
+
+Later levels may use shorter scatter periods.
+
+8.2 Scatter Targets
+
+Each ghost has a designated target near a maze corner.
+
+Ghost	Target
+Blinky	Upper-right
+Pinky	Upper-left
+Inky	Lower-right
+Clyde	Lower-left
+8.3 Frightened Mode
+
+When Pac-Man collects a power pellet:
+
+Eligible ghosts enter frightened mode.
+Ghosts turn blue.
+Ghost movement becomes less predictable.
+Ghost speed decreases.
+Pac-Man can eat ghosts.
+Ghosts flash shortly before frightened mode expires.
+
+Suggested duration:
+
+Level 1: 8 seconds
+Level 2: 7 seconds
+Level 3: 6 seconds
+Level 4: 5 seconds
+Level 5+: 4 seconds
+
+
+For the initial implementation, frightened mode should remain available on every level.
+
+9. Ghost Collision Mechanics
+9.1 Normal Ghost Collision
+
+When Pac-Man collides with a ghost in CHASE or SCATTER mode:
+
+Stop gameplay.
+Play the death animation.
+Remove one life.
+Reset Pac-Man and ghost positions.
+Preserve collected pellets.
+Resume gameplay if lives remain.
+
+If no lives remain, transition to Game Over.
+
+9.2 Frightened Ghost Collision
+
+When Pac-Man touches a frightened ghost:
+
+The ghost is eaten.
+Pac-Man receives bonus points.
+The ghost changes to the EATEN state.
+The ghost returns to the ghost house.
+The ghost eventually respawns.
+9.3 Ghost Combo Scoring
+
+Ghosts eaten during the same frightened-mode sequence award increasing points.
+
+Ghost Eaten	Points
+First	200
+Second	400
+Third	800
+Fourth	1,600
+
+Collecting another power pellet starts a new frightened timer but does not reset the ghost-eating combo until the frightened sequence ends.
+
+10. Bonus Fruit System
+10.1 Description
+
+Bonus fruits appear periodically during a level.
+
+They provide additional scoring opportunities.
+
+10.2 Fruit Types
+Fruit	Score
+Cherry	100
+Strawberry	300
+Orange	500
+Apple	700
+Melon	1,000
+Galaxian	2,000
+Bell	3,000
+Key	5,000
+10.3 Spawn Conditions
+
+Recommended behavior:
+
+First fruit appears after approximately 30% of pellets are collected.
+Second fruit appears after approximately 70% of pellets are collected.
+Fruit remains visible for 10 seconds.
+Uncollected fruit disappears after the timer expires.
+
+Only one fruit may be active at a time.
+
+10.4 Collection
+
+When Pac-Man touches a fruit:
+
+Remove the fruit.
+Award the corresponding points.
+Display a score popup.
+Play a collection sound.
+11. Scoring System
+11.1 Score Values
+Action	Points
+Normal pellet	10
+Power pellet	50
+First frightened ghost	200
+Second frightened ghost	400
+Third frightened ghost	800
+Fourth frightened ghost	1,600
+Bonus fruit	100–5,000
+11.2 Extra Lives
+
+The player starts with three lives.
+
+Award one additional life when the player first reaches:
+
+10,000 points
+
+
+For the initial version, this extra life is awarded only once per game.
+
+Maximum lives:
+
+5
+
+11.3 High Scores
+
+Maintain a leaderboard containing the ten highest scores.
+
+Each entry contains:
+
+Player name
+Score
+Level reached
+Date achieved
+
+High scores must persist between sessions.
+
+12. Lives and Death
+12.1 Starting Lives
+3 lives
+
+12.2 Death Sequence
+
+When Pac-Man collides with a dangerous ghost:
+
+Freeze movement.
+Play the death sound.
+Animate Pac-Man disappearing.
+Decrease remaining lives.
+Reset character positions.
+Preserve collected pellets and current score.
+Start the next life.
+12.3 Game Over
+
+When no lives remain:
+
+Stop gameplay.
+Display Game Over.
+Show final score.
+Show highest level reached.
+Check high-score qualification.
+Offer Restart and Main Menu options.
+13. Level System
+13.1 Level Structure
+
+Each level defines:
+
+Maze layout
+Pac-Man starting position
+Ghost starting positions
+Pellet placement
+Power pellet placement
+Fruit type
+Ghost speed
+Pac-Man speed
+Frightened-mode duration
+Ghost release schedule
+13.2 Level Progression
+
+The game should support unlimited levels.
+
+The first level uses the classic maze.
+
+Later levels increase difficulty through:
+
+Faster ghosts
+Shorter frightened-mode duration
+Faster ghost release
+More challenging chase behavior
+
+Optional alternate mazes can be introduced after predefined milestones.
+
+13.3 Difficulty Configuration
+Level	Pac-Man Speed	Ghost Speed	Frightened Duration
+1	90 px/s	80 px/s	8 s
+2	95 px/s	85 px/s	7 s
+3	100 px/s	90 px/s	6 s
+4	105 px/s	95 px/s	5 s
+5+	110 px/s	100–120 px/s	4 s
+
+These are proposed gameplay balancing values, not requirements for exact historical arcade emulation.
+
+13.4 Level Completion
+
+When all pellets are collected:
+
+Freeze movement.
+Play the level completion sound.
+Flash maze walls.
+Display Level Complete.
+Increase the level number.
+Load the next level.
+Reset Pac-Man and ghosts.
+Restore pellets.
+Preserve score and lives.
+14. Game States
+
+The game must use explicit states.
+
+MAIN_MENU
+READY
+PLAYING
+PAUSED
+DYING
+LIFE_LOST
+LEVEL_COMPLETE
+GAME_OVER
+
+14.1 State Transitions
+From	Event	To
+MAIN_MENU	Start	READY
+READY	Start countdown finishes	PLAYING
+PLAYING	Pause	PAUSED
+PAUSED	Resume	PLAYING
+PLAYING	Dangerous ghost collision	DYING
+DYING	Death animation finishes	LIFE_LOST
+LIFE_LOST	Lives remain	READY
+LIFE_LOST	No lives remain	GAME_OVER
+PLAYING	All pellets collected	LEVEL_COMPLETE
+LEVEL_COMPLETE	Next level loaded	READY
+GAME_OVER	Restart	READY
+GAME_OVER	Main Menu	MAIN_MENU
+15. User Interface
+15.1 Main Menu
+
+The main menu contains:
+
+Game title
+Start Game
+High Scores
+How to Play
+Settings
+15.2 Gameplay HUD
+
+Display:
+
+Current score
+High score
+Current level
+Remaining lives
+Pause button
+15.3 Pause Menu
+
+Options:
+
+Resume
+Restart Game
+Settings
+Main Menu
+
+All gameplay timers must pause.
+
+15.4 Game Over Screen
+
+Display:
+
+Game Over
+Final score
+Level reached
+High-score notification
+Play Again
+Main Menu
+16. Animation System
+16.1 Pac-Man Animation
+
+Pac-Man's mouth opens and closes continuously while moving.
+
+Suggested animation:
+
+Mouth angle: 5° to 45°
+Animation frequency: 8 cycles/second
+
+
+Pac-Man rotates according to movement direction.
+
+16.2 Ghost Animation
+
+Ghosts should have:
+
+Animated lower body
+Moving eyes
+Direction-dependent pupils
+Frightened appearance
+Flashing warning appearance
+Eyes-only returning-home appearance
+16.3 Death Animation
+
+When Pac-Man loses a life:
+
+Movement stops.
+Mouth opens progressively.
+Character shrinks or disappears.
+Death sound plays.
+
+Suggested duration:
+
+1.5 seconds
+
+16.4 Maze Animation
+
+After level completion:
+
+Maze walls flash.
+Characters disappear temporarily.
+The next level loads.
+17. Audio System
+17.1 Sound Effects
+Event	Sound
+Game start	Intro melody
+Pellet collection	Alternating waka sounds
+Power pellet	Power-up activation
+Ghost frightened	Frightened loop
+Ghost eaten	Ghost capture
+Fruit collected	Bonus sound
+Pac-Man death	Death melody
+Level complete	Completion sound
+Game Over	Game-over sound
+17.2 Audio Settings
+
+Support:
+
+Master volume
+Sound effects volume
+Music volume
+Mute all
+
+Audio settings must persist between sessions.
+
+18. Physics and Collision Detection
+18.1 Movement System
+
+Use a fixed simulation timestep:
+
+1 / 120 seconds
+
+
+Movement calculation:
+
+positionX += directionX * speed * deltaTime
+
+positionY += directionY * speed * deltaTime
+
+18.2 Wall Collision
+
+Before moving into a tile:
+
+Calculate the intended movement.
+Check whether the destination is walkable.
+Prevent movement into blocked tiles.
+Maintain alignment with the corridor center.
+18.3 Ghost Collision
+
+Use circular collision detection.
+
+distanceSquared =
+    (pacmanX - ghostX)^2 +
+    (pacmanY - ghostY)^2
+
+
+Collision occurs when:
+
+distanceSquared <
+    (pacmanRadius + ghostRadius)^2
+
+
+Ghosts in EATEN or RETURNING_HOME states do not damage Pac-Man.
+
+18.4 Pellet Collision
+
+Pellets are collected when Pac-Man enters their tile and passes sufficiently close to its center.
+
+A pellet can only be collected once.
+
+19. Technical Architecture
+
+The implementation should separate game logic, rendering, input, audio, and persistence.
+
+19.1 Core Components
+GameEngine
+
+Responsibilities:
+
+Main game loop
+Game state management
+Level progression
+Starting and restarting games
+Coordinating subsystems
+MazeManager
+
+Responsibilities:
+
+Loading maze definitions
+Tile validation
+Wall collision queries
+Tunnel handling
+Pellet tracking
+PacmanController
+
+Responsibilities:
+
+Player input
+Movement
+Direction buffering
+Animation state
+Pellet collection
+GhostManager
+
+Responsibilities:
+
+Ghost creation
+Ghost movement
+State transitions
+Ghost release scheduling
+Frightened-mode management
+GhostAI
+
+Responsibilities:
+
+Target selection
+Intersection decisions
+Chase behavior
+Scatter behavior
+Frightened movement
+CollisionManager
+
+Responsibilities:
+
+Player-wall collisions
+Player-ghost collisions
+Pellet collection
+Fruit collection
+ScoreManager
+
+Responsibilities:
+
+Score calculation
+Ghost combo scoring
+Extra lives
+High scores
+LevelManager
+
+Responsibilities:
+
+Level definitions
+Difficulty scaling
+Level completion
+Loading new levels
+AudioManager
+
+Responsibilities:
+
+Sound playback
+Audio state
+Volume settings
+UIManager
+
+Responsibilities:
+
+Menus
+HUD
+Overlays
+Notifications
+StorageManager
+
+Responsibilities:
+
+Settings persistence
+High-score persistence
+Player statistics
+20. Data Models
+20.1 Pac-Man
+{
+  "id": "pacman",
+  "x": 336,
+  "y": 552,
+  "radius": 10,
+  "direction": "LEFT",
+  "requestedDirection": "UP",
+  "speed": 90,
+  "alive": true,
+  "animationFrame": 0
+}
+
+20.2 Ghost
+{
+  "id": "blinky",
+  "name": "Blinky",
+  "color": "#FF0000",
+  "x": 336,
+  "y": 336,
+  "direction": "LEFT",
+  "speed": 80,
+  "state": "CHASE",
+  "targetTile": {
+    "x": 14,
+    "y": 23
+  },
+  "scatterTarget": {
+    "x": 25,
+    "y": 0
+  }
+}
+
+20.3 Pellet
+{
+  "id": "pellet-001",
+  "tileX": 5,
+  "tileY": 8,
+  "type": "NORMAL",
+  "score": 10,
+  "collected": false
+}
+
+20.4 Power Pellet
+{
+  "id": "power-001",
+  "tileX": 1,
+  "tileY": 3,
+  "type": "POWER",
+  "score": 50,
+  "collected": false
+}
+
+20.5 Fruit
+{
+  "id": "fruit-001",
+  "type": "CHERRY",
+  "x": 336,
+  "y": 420,
+  "score": 100,
+  "remainingTime": 10,
+  "active": true
+}
+
+20.6 Game State
+{
+  "state": "PLAYING",
+  "score": 12500,
+  "highScore": 25000,
+  "lives": 3,
+  "level": 4,
+  "remainingPellets": 85,
+  "frightenedTimer": 0,
+  "ghostCombo": 0,
+  "pacman": {},
+  "ghosts": [],
+  "fruit": null
+}
+
+21. Persistence
+
+The game should save:
+
+High scores
+Player settings
+Highest level reached
+Total games played
+Total pellets collected
+Total ghosts eaten
+Total fruits collected
+
+For a browser-based implementation, use local storage.
+
+Saved data must be validated when loaded.
+
+22. Performance Requirements
+Requirement	Target
+Rendering	60 FPS
+Simulation	120 updates/second
+Input response	Immediate
+Desktop	Modern browsers
+Mobile	Modern mobile browsers
+Screen scaling	Responsive
+Memory usage	Minimal allocations during gameplay
+
+The game must maintain consistent movement speeds regardless of rendering frame rate.
+
+23. Accessibility
+
+The game should support:
+
+Keyboard navigation
+Touch controls
+High-contrast mode
+Reduced motion
+Adjustable audio
+Visible menu focus
+Color-independent ghost identification
+Pause functionality
+
+Ghosts should be distinguishable by more than color alone when accessibility mode is enabled.
+
+24. Error Handling
+
+The game must handle:
+
+Invalid maze definitions
+Missing spawn positions
+Unreachable pellets
+Browser window resizing
+Loss of browser focus
+Interrupted touch gestures
+Audio playback restrictions
+Storage failures
+Corrupted saved settings
+Unexpected rendering errors
+
+The game should automatically pause when the browser loses focus.
+
+25. Testing Requirements
+25.1 Player Movement
+Test	Expected Result
+Press Left	Pac-Man moves left
+Press Right	Pac-Man moves right
+Press Up	Pac-Man moves up
+Press Down	Pac-Man moves down
+Move into wall	Movement stops
+Press direction before intersection	Turn is buffered
+Reach valid intersection	Buffered turn executes
+Enter tunnel	Pac-Man exits opposite tunnel
+25.2 Pellet Collection
+Test	Expected Result
+Collect normal pellet	Score increases by 10
+Collect power pellet	Score increases by 50
+Collect power pellet	Ghosts become frightened
+Collect final pellet	Level completes
+Revisit collected pellet	No additional points
+25.3 Ghost Behavior
+Test	Expected Result
+Blinky enters chase	Targets Pac-Man
+Pinky enters chase	Targets ahead of Pac-Man
+Inky enters chase	Uses Blinky and Pac-Man positions
+Clyde approaches Pac-Man	Retreats when close
+Scatter activates	Ghosts target corners
+Frightened activates	Ghosts become vulnerable
+Frightened expires	Ghosts return to normal
+Ghost eaten	Ghost returns home
+Ghost respawns	Ghost becomes active again
+25.4 Collision Tests
+Test	Expected Result
+Touch normal ghost	Lose one life
+Touch frightened ghost	Eat ghost
+Touch returning ghost	No damage
+Lose final life	Game Over
+Collect fruit	Receive bonus points
+25.5 Edge Cases
+
+Test:
+
+Pac-Man and ghost crossing between simulation frames
+Multiple ghosts colliding with Pac-Man simultaneously
+Power pellet collected during a ghost collision
+Frightened mode expiring during a collision
+Ghost returning home while frightened mode activates
+Ghost-house exit becoming blocked
+Tunnel traversal during a ghost chase
+Final pellet collected during a collision
+Pausing while frightened mode is active
+Restarting during the death animation
+Invalid or disconnected maze corridors
+Browser resizing during gameplay
+26. Acceptance Criteria
+
+The game is complete when:
+
+The player can start, pause, resume, restart, and end a game.
+Pac-Man moves smoothly through the maze.
+Direction buffering works correctly.
+Wall collisions prevent invalid movement.
+Tunnels function correctly.
+Normal pellets can be collected.
+Power pellets activate frightened mode.
+All four ghosts have distinct AI behaviors.
+Chase and scatter modes work correctly.
+Frightened ghosts can be eaten.
+Eaten ghosts return to the ghost house.
+Ghost collisions correctly remove lives.
+Bonus fruits spawn and can be collected.
+Scores are calculated correctly.
+Extra lives are awarded correctly.
+Levels progress automatically.
+Difficulty increases across levels.
+Game Over works correctly.
+High scores persist between sessions.
+Settings persist between sessions.
+Desktop and mobile controls work correctly.
+Audio and animations function correctly.
+The game remains playable at different screen sizes.
+Automated tests cover the core gameplay mechanics.
+27. Recommended Development Phases
+Phase 1: Core Gameplay
+
+Implement:
+
+Game loop
+Maze rendering
+Pac-Man movement
+Wall collision
+Direction buffering
+Pellet collection
+Basic scoring
+
+Deliverable: Playable maze with collectible pellets.
+
+Phase 2: Ghosts
+
+Implement:
+
+Four ghosts
+Ghost movement
+Ghost-house behavior
+Chase mode
+Scatter mode
+Individual targeting algorithms
+Player-ghost collisions
+
+Deliverable: Fully playable maze-chase game.
+
+Phase 3: Power Pellets
+
+Implement:
+
+Power pellets
+Frightened mode
+Ghost-eating mechanics
+Ghost combo scoring
+Returning-home behavior
+Ghost regeneration
+
+Deliverable: Complete core Pac-Man gameplay.
+
+Phase 4: Levels and Progression
+
+Implement:
+
+Level definitions
+Level completion
+Difficulty progression
+Bonus fruits
+Extra lives
+Game Over
+
+Deliverable: Complete arcade gameplay loop.
+
+Phase 5: Visual and Audio Polish
+
+Implement:
+
+Character animations
+Ghost animations
+Sound effects
+Music
+Score popups
+Level transitions
+Modern visual effects
+
+Deliverable: Polished arcade presentation.
+
+Phase 6: Persistence and Settings
+
+Implement:
+
+High scores
+Local storage
+Audio settings
+Accessibility settings
+Player statistics
+
+Deliverable: Persistent player experience.
+
+Phase 7: Testing and Optimization
+
+Implement:
+
+Automated tests
+Collision edge-case handling
+Performance optimization
+Mobile control improvements
+Responsive layout testing
+Bug fixes
+
+Deliverable: Production-ready game.
+
+28. Definition of Done
+
+The final game must include:
+
+Fully playable Pac-Man character
+Grid-based maze navigation
+Smooth directional movement
+Input buffering
+Wall and tunnel mechanics
+Normal pellets
+Power pellets
+Four ghosts with distinct AI
+Chase and scatter modes
+Frightened ghost mechanics
+Ghost-eating combo scoring
+Bonus fruits
+Score and high-score tracking
+Lives and death animations
+Unlimited level progression
+Increasing difficulty
+Sound effects
+Character animations
+Desktop keyboard controls
+Mobile touch controls
+Responsive game layout
+Persistent settings
+Automated gameplay tests
+
+Final objective: Create a complete, polished, classic-style Pac-Man game that captures the original maze-chase experience while offering smooth modern controls, responsive rendering, intelligent ghost behavior, and progressively challenging gameplay.
+
+Implementation recommendation
+
+For your C#/.NET background, I recommend:
+
+Blazor: Menus, HUD, settings, and overall application.
+HTML5 Canvas: Maze, characters, pellets, and animations.
+JavaScript: Rendering loop, input processing, and real-time gameplay.
+C#: Optional shared game models, level definitions, persistence, and leaderboard services.
+LocalStorage: High scores and settings.
+JSON: Maze layouts, level configuration, and ghost parameters.
+
+For the first implementation, keep the real-time simulation entirely within JavaScript to avoid unnecessary communication between JavaScript and Blazor on every frame.
+
+Note: This specification describes a Pac-Man-inspired game rather than an exact reproduction of every original arcade rule. For public distribution, use original artwork, audio, branding, and character designs unless you have the appropriate rights.

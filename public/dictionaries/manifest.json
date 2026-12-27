@@ -1,0 +1,77 @@
+{
+  "en": {
+    "code": "en",
+    "name": "English",
+    "source": "LibreOffice Dictionaries — en (en_US / en_GB)",
+    "wordCount": 125988,
+    "sizeKb": 1176,
+    "sample": [
+      "AARGH",
+      "ABACA",
+      "ABACI",
+      "ABACK",
+      "ABACS",
+      "ABAFT"
+    ]
+  },
+  "fr": {
+    "code": "fr",
+    "name": "Français",
+    "source": "LibreOffice Dictionaries — fr_FR",
+    "wordCount": 57021,
+    "sizeKb": 531,
+    "sample": [
+      "ABACA",
+      "ABAYA",
+      "ABCES",
+      "ABIES",
+      "ABIME",
+      "ABLOC"
+    ]
+  },
+  "nl": {
+    "code": "nl",
+    "name": "Nederlands",
+    "source": "LibreOffice Dictionaries — nl_NL",
+    "wordCount": 93639,
+    "sizeKb": 894,
+    "sample": [
+      "AAGJE",
+      "AAIEN",
+      "AARDE",
+      "AARDS",
+      "ABAJA",
+      "ABCES"
+    ]
+  },
+  "de": {
+    "code": "de",
+    "name": "Deutsch",
+    "source": "LibreOffice Dictionaries — de (de_DE)",
+    "wordCount": 93626,
+    "sizeKb": 938,
+    "sample": [
+      "AALEN",
+      "AARAU",
+      "AARON",
+      "AASEE",
+      "ABART",
+      "ABBAT"
+    ]
+  },
+  "es": {
+    "code": "es",
+    "name": "Español",
+    "source": "LibreOffice Dictionaries — es (es_ES)",
+    "wordCount": 50058,
+    "sizeKb": 449,
+    "sample": [
+      "ABABA",
+      "ABACA",
+      "ABACO",
+      "ABADA",
+      "ABADI",
+      "ABAJO"
+    ]
+  }
+}

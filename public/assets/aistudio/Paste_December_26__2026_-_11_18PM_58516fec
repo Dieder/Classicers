@@ -1,0 +1,1573 @@
+Galaga Game: Full Functional Specification
+
+Version: 1.0
+Game Type: 2D Arcade Shooter
+Genre: Fixed Shooter / Action / Retro Arcade
+Platforms: Web, Desktop, Mobile
+Game Mode: Single Player
+Working Title: Galaga
+
+1. Game Overview
+1.1 Description
+
+Galaga is a classic arcade shooting game originally released by Namco in 1981.
+
+The player controls a spaceship at the bottom of the screen, shooting waves of alien enemies that enter in formations and perform diving attacks.
+
+Unlike Space Invaders, Galaga introduces more dynamic enemy movement, coordinated attack patterns, bonus stages, and a distinctive tractor-beam mechanic that allows enemies to capture the player's spaceship. Rescuing the captured ship creates a dual fighter with increased firepower.
+
+This specification describes a modern Galaga-inspired implementation that preserves the classic mechanics while adding optional enhancements.
+
+Main Features
+Horizontal spaceship movement
+Continuous shooting
+Animated enemy formations
+Curved enemy flight paths
+Diving attacks
+Multiple alien types
+Coordinated enemy attacks
+Boss enemies
+Tractor-beam capture
+Captured spaceship rescue
+Dual-fighter mode
+Challenging bonus stages
+Progressive difficulty
+Scoring and high scores
+Multiple lives
+Optional power-ups
+Sound effects and animations
+Desktop and mobile controls
+1.2 Core Gameplay Loop
+Player starts a game.
+The spaceship appears at the bottom.
+Enemies enter the screen in animated formations.
+Enemies settle into formation positions.
+Some enemies leave the formation to attack.
+Player shoots enemies while avoiding collisions and projectiles.
+Boss enemies occasionally attempt to capture the spaceship.
+The player can rescue a captured spaceship.
+Rescued ships combine into a dual fighter.
+Destroying all enemies completes the stage.
+Special challenging stages provide bonus points.
+Enemy speed and aggression increase over time.
+The game ends when the player has no remaining ships.
+2. Game Modes
+
+The game supports three modes.
+
+Mode	Description
+Classic	Gameplay inspired by the original Galaga
+Arcade	Enhanced gameplay with additional weapons and enemies
+Endless	Unlimited waves with progressive difficulty
+2.1 Classic Mode
+
+Classic Mode prioritises the original arcade experience.
+
+Features:
+
+Standard enemy formations
+Three enemy classes
+Diving attacks
+Tractor-beam capture
+Dual-fighter rescue
+Challenging stages
+Classic scoring
+No modern power-ups
+No additional boss battles
+2.2 Arcade Mode
+
+Arcade Mode introduces:
+
+Additional enemy types
+Special weapons
+Power-ups
+More complex formations
+Boss encounters
+Enhanced visual effects
+Combo scoring
+2.3 Endless Mode
+
+Endless Mode features:
+
+Unlimited stages
+Increasing enemy speed
+Increasing attack frequency
+Randomised formations
+High-score competition
+Optional modern power-ups
+3. Difficulty System
+3.1 Difficulty Levels
+Difficulty	Enemy Speed	Attack Frequency	Starting Lives
+Beginner	70%	60%	5
+Easy	85%	80%	4
+Normal	100%	100%	3
+Hard	125%	140%	3
+Expert	150%	180%	2
+
+These percentages are proposed balancing multipliers.
+
+3.2 Difficulty Modifiers
+
+Difficulty affects:
+
+Enemy movement speed
+Diving frequency
+Projectile speed
+Enemy firing frequency
+Formation complexity
+Tractor-beam frequency
+Starting lives
+
+Difficulty must not make enemy attacks impossible to avoid.
+
+4. Game Screen
+4.1 Logical Resolution
+
+Recommended logical resolution:
+
+Width: 768 pixels
+Height: 896 pixels
+Aspect ratio: 6:7
+
+
+The portrait-oriented playfield provides sufficient vertical space for diving attacks.
+
+The game must scale responsively.
+
+4.2 Screen Layout
+Area	Description
+Header	Score, high score, stage, pause
+Enemy Entry Area	Enemies enter from top and sides
+Formation Area	Enemies settle into organised rows
+Combat Area	Diving attacks and projectiles
+Player Area	Spaceship movement
+Footer	Lives and stage indicators
+4.3 Visual Style
+
+Recommended design:
+
+Black space background
+Animated stars
+Colourful pixel-art enemies
+Bright player spaceship
+Glowing projectiles
+Smooth curved flight paths
+Retro arcade typography
+Explosion animations
+Subtle particle effects
+
+The default appearance should resemble a polished 1980s arcade game.
+
+5. Player Spaceship
+5.1 Description
+
+The player controls a spaceship positioned near the bottom of the screen.
+
+Movement is restricted to the horizontal axis.
+
+5.2 Properties
+Property	Default
+Width	40 pixels
+Height	32 pixels
+Movement speed	350 pixels/second
+Starting lives	3
+Movement	Horizontal
+Weapon	Standard laser
+Projectile speed	650 pixels/second
+Colour	White / Blue
+5.3 Controls
+Keyboard
+Key	Action
+Left Arrow	Move left
+Right Arrow	Move right
+A	Move left
+D	Move right
+Space	Fire
+Enter	Start
+P	Pause
+Escape	Pause/resume
+Mouse
+
+Optional controls:
+
+Mouse movement controls horizontal position.
+Left mouse button fires.
+Holding the button enables repeated firing.
+Mobile
+
+Support:
+
+Dragging horizontally
+On-screen left/right buttons
+Fire button
+Optional automatic firing
+5.4 Movement Rules
+
+The spaceship:
+
+Moves horizontally.
+Cannot leave the playfield.
+Stops when movement input ends.
+Can move and shoot simultaneously.
+Cannot move vertically.
+
+Movement must be frame-rate independent.
+
+6. Player Weapons
+6.1 Standard Laser
+
+The default weapon fires projectiles vertically upward.
+
+Property	Default
+Projectile width	4 pixels
+Projectile height	14 pixels
+Projectile speed	650 px/s
+Damage	1
+Maximum active shots	2
+Fire cooldown	180 ms
+
+Classic Mode should enforce the active-shot limit.
+
+6.2 Continuous Firing
+
+Holding the Fire button automatically fires when:
+
+The cooldown has expired.
+The active-shot limit has not been reached.
+The spaceship is not captured or destroyed.
+6.3 Dual Fighter Weapon
+
+When the player rescues a captured spaceship, the two ships combine.
+
+Dual Fighter:
+
+Has two weapon positions.
+Fires two projectiles simultaneously.
+Has a wider collision area.
+Can have up to four active projectiles.
+Moves as a single unit.
+
+The increased firepower is balanced by the larger hitbox.
+
+7. Enemy System
+7.1 Enemy Types
+
+Classic Mode includes three primary enemy types.
+
+Enemy	Appearance	Health	Base Score
+Bee	Blue / Yellow	1	50
+Butterfly	Red / White	1	80
+Boss Galaga	Green / Blue	2	150
+
+These are proposed base values for the new game. Classic Galaga also awards different scores depending on enemy behaviour and whether enemies are destroyed while diving.
+
+7.2 Bee
+
+The Bee is the most common enemy.
+
+Behaviour:
+
+Enters in curved flight paths.
+Settles into lower formation rows.
+Occasionally performs diving attacks.
+Can fire projectiles.
+Returns to formation if it survives.
+7.3 Butterfly
+
+Butterflies are more aggressive enemies.
+
+Behaviour:
+
+Enter in curved formations.
+Occupy middle formation rows.
+Perform wider diving patterns.
+May attack in coordinated groups.
+Fire projectiles while diving.
+7.4 Boss Galaga
+
+Boss Galaga is a stronger enemy.
+
+Properties:
+
+Two hit points
+Occupies the upper formation
+Performs diving attacks
+Can use a tractor beam
+Can capture the player's spaceship
+Can carry a captured spaceship
+
+The boss must visibly change appearance after receiving its first hit.
+
+8. Enemy Formation System
+8.1 Standard Formation
+
+The classic-inspired formation contains:
+
+4 Boss Galaga
+16 Butterflies
+20 Bees
+
+Total:
+
+40 enemies
+
+This matches the classic formation structure.
+
+8.2 Formation Layout
+Rows	Enemy Type	Count
+1	Boss Galaga	4
+2–3	Butterfly	16
+4–5	Bee	20
+8.3 Formation Entry
+
+Enemies must not simply appear in their final positions.
+
+Instead:
+
+Enemies spawn outside the visible playfield.
+Groups enter along curved paths.
+Enemies perform loops or sweeping movements.
+Enemies gradually settle into assigned formation slots.
+Remaining groups continue entering.
+Once assembled, the formation begins coordinated movement.
+
+The player may shoot enemies during entry.
+
+8.4 Formation Movement
+
+Once assembled, the formation moves gently from side to side.
+
+Recommended:
+
+Horizontal movement range: 40 pixels
+Movement period: 3 seconds
+
+
+Individual enemies retain their assigned formation slots.
+
+8.5 Formation Slot Management
+
+Each enemy has:
+
+Formation row
+Formation column
+Home position
+Current position
+Entry path
+Attack state
+
+When an enemy leaves formation, its slot remains reserved.
+
+If it survives its attack, it returns to the slot.
+
+9. Enemy Flight Paths
+9.1 Description
+
+Curved flight paths are one of the most important features of Galaga.
+
+Enemies should move smoothly rather than following simple straight lines.
+
+9.2 Path Types
+
+Support:
+
+Entry curve
+Circular loop
+S-shaped dive
+Direct dive
+Wide sweeping attack
+Return-to-formation curve
+9.3 Bezier Curves
+
+Use cubic Bezier curves to define flight paths.
+
+B(t)=(1−t)3P0+3(1−t)2tP1+3(1−t)t2P2+t3P3B(t)=(1-t)^3P_0+3(1-t)^2tP_1+3(1-t)t^2P_2+t^3P_3
+
+Where:
+
+P0P_0: Starting position
+P1P_1: First control point
+P2P_2: Second control point
+P3P_3: Destination
+tt: Progress from 0 to 1
+9.4 Path Requirements
+
+The path system must support:
+
+Smooth movement
+Configurable speed
+Rotation along the flight direction
+Reusable path templates
+Mirrored paths
+Grouped enemy movement
+Dynamic return destinations
+
+Enemies should rotate visually to follow their movement direction.
+
+10. Diving Attack System
+10.1 Description
+
+Enemies periodically leave the formation to attack the player.
+
+10.2 Attack Sequence
+Select an eligible enemy.
+Mark its formation slot as temporarily vacant.
+Assign an attack path.
+Move the enemy along the path.
+Fire projectiles when configured.
+Check for collisions.
+Return the enemy to formation if it survives.
+10.3 Attack Groups
+
+Support:
+
+Single enemy
+Two-enemy group
+Three-enemy group
+
+Group attacks should use coordinated but slightly offset paths.
+
+10.4 Attack Frequency
+
+Suggested defaults:
+
+Difficulty	Attack Interval
+Beginner	4 seconds
+Easy	3 seconds
+Normal	2.5 seconds
+Hard	1.8 seconds
+Expert	1.2 seconds
+
+The attack scheduler should limit simultaneous attackers.
+
+10.5 Dynamic Targeting
+
+Some diving attacks may target the player's current position.
+
+To keep attacks fair:
+
+Calculate the target when the dive begins.
+Avoid continuously correcting toward the player.
+Provide visible movement cues.
+Maintain escape routes.
+11. Enemy Projectiles
+11.1 Projectile Types
+Type	Behaviour
+Standard	Moves vertically downward
+Aimed	Targets player position when fired
+Spread	Multiple projectiles at different angles
+Fast	Increased projectile speed
+
+Classic Mode primarily uses standard projectiles.
+
+11.2 Properties
+Property	Default
+Speed	250 pixels/second
+Damage	1
+Width	5 pixels
+Height	12 pixels
+11.3 Firing Rules
+Only active enemies may fire.
+Diving enemies have higher firing probability.
+Projectiles are removed outside the playfield.
+Firing frequency scales with difficulty.
+Simultaneous enemy projectiles must be capped.
+12. Tractor-Beam Capture System
+
+This is a mandatory feature and one of the defining mechanics of Galaga.
+
+12.1 Description
+
+Boss Galaga can deploy a tractor beam that captures the player's spaceship.
+
+The original game allows the player to rescue a captured fighter by destroying its captor during a dive, creating a dual fighter.
+
+12.2 Capture Sequence
+Boss Galaga leaves formation.
+It moves toward a designated capture position.
+The boss stops temporarily.
+A tractor beam appears beneath it.
+The beam expands toward the player.
+If the player enters the beam, capture begins.
+Player movement and firing are disabled.
+The spaceship is pulled upward.
+The boss returns to formation carrying the ship.
+The captured ship changes colour.
+One reserve life is consumed.
+A replacement spaceship appears if lives remain.
+12.3 Tractor-Beam Properties
+Property	Default
+Beam duration	4 seconds
+Beam width	80 pixels
+Capture animation	1.5 seconds
+Colour	Blue / Cyan
+Visual effect	Animated energy beam
+12.4 Capture Conditions
+
+Capture can occur only when:
+
+The boss is alive.
+The boss is performing a capture attack.
+The player is not invulnerable.
+The player enters the active beam.
+The player has a capturable single fighter.
+
+A dual fighter cannot be captured in the initial implementation.
+
+12.5 Captured Ship State
+
+A captured ship:
+
+Is attached to its captor.
+Does not fire.
+Cannot be controlled.
+Moves with the boss.
+Remains visually distinguishable.
+Can potentially be rescued.
+13. Captured Fighter Rescue
+13.1 Description
+
+A captured fighter can be rescued by destroying the boss carrying it.
+
+13.2 Rescue Conditions
+
+The player must destroy the captor while it is performing a diving attack.
+
+The captured fighter must survive.
+
+13.3 Rescue Sequence
+Boss carrying the captured fighter leaves formation.
+Player shoots the boss.
+Boss health reaches zero.
+Boss is destroyed.
+Captured fighter is released.
+Released fighter moves toward the player.
+The two ships combine.
+Dual Fighter Mode activates.
+13.4 Rescue Failure
+
+If the player shoots the captured fighter:
+
+The captured fighter is destroyed.
+Rescue becomes impossible.
+The boss may remain active.
+
+If the captor is destroyed in formation, the game should not automatically grant a dual fighter.
+
+This preserves the risk-reward mechanic of the classic game.
+
+14. Dual Fighter System
+14.1 Description
+
+The Dual Fighter consists of two spaceships connected horizontally.
+
+14.2 Properties
+Property	Default
+Combined width	80 pixels
+Movement speed	350 pixels/second
+Weapons	2
+Maximum active projectiles	4
+Firepower	Double
+Collision area	Wider
+14.3 Firing
+
+Both ships fire simultaneously.
+
+Left projectile:
+    playerX - 20
+
+Right projectile:
+    playerX + 20
+
+14.4 Damage
+
+When a dual fighter is hit:
+
+One ship is destroyed.
+The player returns to single-fighter mode.
+The surviving ship remains controllable.
+Temporary invulnerability activates.
+
+The two fighters share movement controls.
+
+15. Challenging Stages
+15.1 Description
+
+Challenging Stages are special bonus rounds focused on shooting accuracy.
+
+Enemies fly through predefined patterns without attacking the player.
+
+The original game includes challenging stages in which enemies fly through the screen without firing.
+
+15.2 Frequency
+
+Classic-inspired progression:
+
+Stage 3
+Stage 7
+Stage 11
+Stage 15
+Stage 19
+...
+
+15.3 Rules
+
+During a challenging stage:
+
+Enemies follow predefined paths.
+Enemies do not fire.
+Enemies do not intentionally collide with the player.
+Each destroyed enemy awards points.
+Missed enemies leave the screen.
+The stage ends after all groups have passed.
+15.4 Enemy Groups
+
+Recommended:
+
+5 groups
+8 enemies per group
+40 enemies total
+
+15.5 Scoring
+Achievement	Bonus
+Enemy destroyed	100
+Complete group destroyed	1,000
+All 40 destroyed	10,000
+
+These values are proposed balancing settings for the new implementation.
+
+15.6 Results Screen
+
+Display:
+
+Enemies destroyed
+Total enemies
+Hit percentage
+Group bonuses
+Perfect completion bonus
+Total stage score
+16. Additional Enemy Types
+
+Arcade Mode introduces optional enemies.
+
+16.1 Armoured Alien
+Requires three hits.
+Uses wider diving patterns.
+Awards additional points.
+16.2 Fast Alien
+Moves faster.
+Has one hit point.
+Performs rapid attacks.
+16.3 Splitter Alien
+Splits into two smaller enemies when destroyed.
+Smaller enemies continue attacking.
+All resulting enemies must be defeated.
+16.4 Shielded Alien
+Temporarily blocks incoming projectiles.
+Shield activates periodically.
+Must be attacked when vulnerable.
+
+These enemies must not appear in Classic Mode.
+
+17. Power-Up System
+
+Power-ups are available in Arcade and Endless modes.
+
+17.1 Power-Up Types
+Power-Up	Effect	Duration
+Rapid Fire	Faster shooting	15 seconds
+Triple Shot	Three projectiles	12 seconds
+Shield	Blocks one hit	Until consumed
+Slow Motion	Slows enemies	10 seconds
+Extra Life	Adds one life	Instant
+Score Multiplier	Doubles points	15 seconds
+Piercing Laser	Penetrates enemies	10 seconds
+17.2 Spawn Rules
+
+Suggested probability:
+
+8% chance after destroying an eligible enemy
+
+17.3 Collection
+
+Power-ups fall downward.
+
+The player collects them by touching them.
+
+17.4 Stacking
+Repeated timed effects refresh their duration.
+Weapon power-ups replace existing temporary weapons.
+Shield charges do not stack.
+Extra lives apply immediately.
+Maximum lives: 5.
+18. Scoring System
+18.1 Classic Scoring
+
+The scoring system should distinguish between enemies destroyed in formation and during attacks.
+
+Suggested values:
+
+Enemy	Formation	Diving
+Bee	50	100
+Butterfly	80	160
+Boss Galaga	150	400
+Boss with escorts	150	Up to 1,600
+
+The higher rewards encourage players to shoot enemies during dangerous diving attacks.
+
+18.2 Combo System
+
+Arcade Mode supports combos.
+
+Consecutive Hits	Multiplier
+1–4	1x
+5–9	1.5x
+10–19	2x
+20+	3x
+
+The combo resets when a player projectile misses.
+
+18.3 Extra Lives
+
+Suggested thresholds:
+
+20,000 points
+70,000 points
+Every additional 70,000 points
+
+
+Maximum lives:
+
+5
+
+18.4 High Scores
+
+Maintain separate leaderboards for:
+
+Classic Mode
+Arcade Mode
+Endless Mode
+
+Each high-score entry contains:
+
+Player name
+Score
+Stage reached
+Difficulty
+Date achieved
+Shooting accuracy
+19. Stage Progression
+19.1 Stage Types
+Stage	Type
+1	Standard
+2	Standard
+3	Challenging
+4	Standard
+5	Standard
+6	Standard
+7	Challenging
+
+Continue this pattern.
+
+19.2 Difficulty Progression
+
+As stages increase:
+
+Enemy movement becomes faster.
+Diving attacks become more frequent.
+Enemy projectiles become faster.
+Attack formations become more complex.
+Boss capture attempts become more frequent.
+19.3 Stage Completion
+
+A standard stage completes when all enemies are destroyed.
+
+A challenging stage completes when all enemy groups have finished their flight paths.
+
+After completion:
+
+Stop gameplay.
+Remove remaining projectiles.
+Calculate bonuses.
+Display Stage Complete.
+Increase stage number.
+Load the next stage.
+Preserve score and lives.
+20. Game States
+
+The game must implement explicit states.
+
+MAIN_MENU
+MODE_SELECTION
+DIFFICULTY_SELECTION
+READY
+PLAYING
+PAUSED
+PLAYER_DYING
+PLAYER_CAPTURED
+CAPTURED_FIGHTER_ACTIVE
+FIGHTER_RESCUE
+DUAL_FIGHTER
+STAGE_COMPLETE
+CHALLENGING_STAGE
+GAME_OVER
+
+20.1 State Management
+
+The implementation should distinguish between:
+
+Global game state
+
+Menu
+Playing
+Paused
+Stage Complete
+Game Over
+
+Player state
+
+Single Fighter
+Capturing
+Captured
+Dual Fighter
+Dying
+Invulnerable
+
+Enemy state
+
+Entering
+In Formation
+Diving
+Returning
+Capturing
+Carrying Fighter
+Destroyed
+
+This prevents complex gameplay mechanics from creating invalid global state transitions.
+
+21. User Interface
+21.1 Main Menu
+
+Contains:
+
+Start Game
+Game Mode
+Difficulty
+High Scores
+How to Play
+Settings
+21.2 Gameplay HUD
+
+Displays:
+
+Score
+High score
+Stage
+Remaining lives
+Current weapon
+Active power-ups
+Pause button
+21.3 Pause Menu
+
+Contains:
+
+Resume
+Restart
+Settings
+Main Menu
+
+All gameplay timers must pause.
+
+21.4 Game Over Screen
+
+Displays:
+
+Final score
+Stage reached
+Enemies destroyed
+Shooting accuracy
+Captured fighters rescued
+New high-score notification
+Play Again
+Main Menu
+22. Animation System
+22.1 Player Animations
+
+Support:
+
+Idle
+Firing
+Hit
+Explosion
+Capture
+Rescue
+Dual-fighter formation
+22.2 Enemy Animations
+
+Support:
+
+Wing movement
+Rotation during flight
+Damage effects
+Explosion
+Tractor-beam activation
+Captured-fighter carrying
+22.3 Flight Animation
+
+Enemies should rotate according to their movement direction.
+
+Suggested calculation:
+
+rotation = atan2(velocityY, velocityX)
+
+
+Apply a sprite orientation offset so the enemy faces its direction of travel.
+
+22.4 Visual Effects
+
+Include:
+
+Animated starfield
+Laser trails
+Explosion particles
+Score popups
+Tractor-beam glow
+Rescue effects
+Stage transitions
+23. Audio System
+23.1 Sound Effects
+Event	Sound
+Player fires	Laser
+Enemy destroyed	Explosion
+Enemy dives	Diving sound
+Player hit	Explosion
+Tractor beam activates	Energy sound
+Player captured	Capture sound
+Fighter rescued	Rescue melody
+Dual fighter activated	Power-up sound
+Challenging stage starts	Bonus-stage melody
+Perfect challenging stage	Victory sound
+Stage complete	Success
+Game Over	Failure
+23.2 Audio Settings
+
+Support:
+
+Master volume
+Music volume
+Sound effects volume
+Mute all
+
+Settings must persist.
+
+24. Physics and Collision Detection
+24.1 Simulation
+
+Recommended fixed timestep:
+
+1 / 120 seconds
+
+
+Rendering target:
+
+60 FPS
+
+24.2 Collision Types
+
+Detect:
+
+Player projectile versus enemy
+Player projectile versus boss
+Player projectile versus captured fighter
+Enemy projectile versus player
+Diving enemy versus player
+Tractor beam versus player
+Power-up versus player
+24.3 Collision Rules
+
+A projectile must only apply damage once per collision.
+
+Destroyed enemies must immediately stop participating in collisions.
+
+24.4 Continuous Collision Detection
+
+Fast projectiles should use swept collision detection.
+
+This prevents projectiles from passing through enemies between frames.
+
+24.5 Flight Path Updates
+
+Enemy positions should be calculated from elapsed path progress.
+
+pathProgress += deltaTime / pathDuration
+
+position = EvaluateBezier(pathProgress)
+
+
+Use consistent simulation timing to avoid frame-rate-dependent behaviour.
+
+25. Technical Architecture
+25.1 Core Components
+GameEngine
+
+Responsibilities:
+
+Game loop
+State management
+Stage progression
+Game initialization
+Game Over handling
+PlayerController
+
+Responsibilities:
+
+Player movement
+Input handling
+Firing
+Damage
+Capture state
+Dual-fighter state
+EnemyManager
+
+Responsibilities:
+
+Enemy spawning
+Enemy updates
+Enemy destruction
+Enemy state management
+FormationManager
+
+Responsibilities:
+
+Formation layouts
+Entry scheduling
+Formation movement
+Slot assignments
+Returning enemies
+FlightPathEngine
+
+Responsibilities:
+
+Bezier path evaluation
+Path templates
+Enemy rotation
+Path transitions
+Coordinated flight groups
+AttackScheduler
+
+Responsibilities:
+
+Select attacking enemies
+Schedule diving attacks
+Limit simultaneous attackers
+Schedule tractor-beam attacks
+ProjectileManager
+
+Responsibilities:
+
+Projectile creation
+Movement
+Collision handling
+Projectile removal
+CaptureManager
+
+Responsibilities:
+
+Tractor-beam activation
+Fighter capture
+Captured-fighter tracking
+Rescue mechanics
+Dual-fighter activation
+StageManager
+
+Responsibilities:
+
+Stage definitions
+Enemy configurations
+Difficulty progression
+Challenging stages
+Stage completion
+ScoreManager
+
+Responsibilities:
+
+Score calculation
+Bonus scoring
+Extra lives
+High scores
+Accuracy tracking
+AudioManager
+
+Responsibilities:
+
+Sound playback
+Background music
+Volume settings
+UIManager
+
+Responsibilities:
+
+Menus
+HUD
+Notifications
+Overlays
+StorageManager
+
+Responsibilities:
+
+High scores
+Settings
+Player statistics
+26. Data Models
+26.1 Player
+{
+  "id": "player",
+  "x": 384,
+  "y": 820,
+  "width": 40,
+  "height": 32,
+  "speed": 350,
+  "lives": 3,
+  "state": "SINGLE",
+  "weapon": "STANDARD",
+  "invulnerable": false,
+  "capturedFighterId": null
+}
+
+26.2 Enemy
+{
+  "id": "enemy-001",
+  "type": "BEE",
+  "x": 200,
+  "y": 150,
+  "health": 1,
+  "maxHealth": 1,
+  "state": "FORMATION",
+  "formationRow": 4,
+  "formationColumn": 3,
+  "pathId": null,
+  "pathProgress": 0,
+  "rotation": 0,
+  "carryingFighterId": null
+}
+
+26.3 Boss
+{
+  "id": "boss-001",
+  "type": "BOSS_GALAGA",
+  "x": 384,
+  "y": 120,
+  "health": 2,
+  "state": "FORMATION",
+  "tractorBeamAvailable": true,
+  "tractorBeamActive": false,
+  "carryingFighterId": null
+}
+
+26.4 Projectile
+{
+  "id": "projectile-001",
+  "owner": "PLAYER",
+  "x": 384,
+  "y": 780,
+  "velocityX": 0,
+  "velocityY": -650,
+  "damage": 1,
+  "active": true
+}
+
+26.5 Flight Path
+{
+  "id": "dive-001",
+  "type": "BEZIER",
+  "duration": 2.5,
+  "controlPoints": [
+    { "x": 300, "y": 150 },
+    { "x": 500, "y": 250 },
+    { "x": 150, "y": 500 },
+    { "x": 400, "y": 900 }
+  ]
+}
+
+26.6 Stage
+{
+  "stageNumber": 1,
+  "type": "STANDARD",
+  "formation": "CLASSIC",
+  "enemySpeedMultiplier": 1.0,
+  "attackInterval": 2.5,
+  "projectileSpeed": 250,
+  "tractorBeamEnabled": true,
+  "challengingStage": false
+}
+
+26.7 Game State
+{
+  "state": "PLAYING",
+  "mode": "CLASSIC",
+  "difficulty": "NORMAL",
+  "score": 12500,
+  "highScore": 25000,
+  "stage": 6,
+  "lives": 3,
+  "enemiesRemaining": 18,
+  "shotsFired": 150,
+  "shotsHit": 95,
+  "fightersCaptured": 1,
+  "fightersRescued": 1,
+  "dualFighterActive": true,
+  "player": {},
+  "enemies": [],
+  "projectiles": []
+}
+
+27. Persistence
+
+Save:
+
+High scores
+Player settings
+Total games played
+Highest stage reached
+Total enemies destroyed
+Total shots fired
+Total successful hits
+Total fighters captured
+Total fighters rescued
+Total challenging stages completed
+Perfect challenging stages
+
+Use browser local storage for the initial implementation.
+
+28. Accessibility
+
+The game should support:
+
+Keyboard controls
+Touch controls
+Adjustable audio
+Reduced motion
+High-contrast mode
+Configurable control sensitivity
+Visible menu focus
+Pause functionality
+
+Enemy types should be distinguishable by shape as well as colour.
+
+29. Performance Requirements
+Requirement	Target
+Rendering	60 FPS
+Physics simulation	120 updates/second
+Input response	Immediate
+Active enemies	At least 60
+Active projectiles	At least 100
+Desktop support	Modern browsers
+Mobile support	Modern mobile browsers
+Screen scaling	Responsive
+
+The game must maintain consistent movement speeds regardless of frame rate.
+
+30. Error Handling
+
+Handle:
+
+Browser resizing
+Loss of browser focus
+Interrupted touch input
+Invalid flight paths
+Missing formation slots
+Invalid stage definitions
+Audio playback restrictions
+Storage failures
+Corrupted settings
+Unexpected entity removal
+
+Automatically pause when the browser loses focus.
+
+31. Testing Requirements
+31.1 Player Tests
+Test	Expected Result
+Move left	Player moves left
+Move right	Player moves right
+Reach boundary	Player stops
+Fire	Projectile created
+Hold Fire	Repeated firing
+Player hit	Life decreases
+Final life lost	Game Over
+31.2 Enemy Tests
+Test	Expected Result
+Enemy spawns	Entry animation begins
+Entry completes	Enemy joins formation
+Enemy dives	Follows attack path
+Enemy survives	Returns to formation
+Enemy hit	Health decreases
+Enemy destroyed	Score awarded
+Final enemy destroyed	Stage completes
+31.3 Capture Tests
+Test	Expected Result
+Boss activates beam	Beam appears
+Player enters beam	Capture begins
+Capture completes	Fighter attached to boss
+Player has reserve life	Replacement fighter spawns
+Captor dives	Rescue opportunity
+Captor destroyed during dive	Fighter released
+Fighter rescued	Dual Fighter activates
+Captured fighter shot	Fighter destroyed
+Dual Fighter hit	One ship destroyed
+31.4 Challenging Stage Tests
+Test	Expected Result
+Stage begins	Bonus enemies enter
+Enemy missed	Enemy exits
+Enemy destroyed	Score increases
+Complete group destroyed	Bonus awarded
+All enemies destroyed	Perfect bonus awarded
+All groups finished	Stage completes
+31.5 Edge Cases
+
+Test:
+
+Boss destroyed during capture animation
+Player destroyed while being captured
+Captured fighter destroyed before rescue
+Captor destroyed while returning to formation
+Two bosses attempting capture simultaneously
+Dual fighter hit by multiple projectiles
+Final enemy destroyed during a dive
+Stage completion while a fighter is captured
+Enemy path interrupted by destruction
+Pausing during tractor-beam animation
+Restarting during fighter rescue
+Browser resizing during enemy entry
+32. Acceptance Criteria
+
+The game is complete when:
+
+The player can select a game mode.
+The player can select a difficulty.
+The spaceship moves horizontally.
+Continuous firing works.
+Enemies enter through animated flight paths.
+Enemies assemble into formations.
+Enemies perform diving attacks.
+Enemies return to formation after surviving.
+Enemy projectiles work correctly.
+Enemy collisions are accurate.
+Boss Galaga requires multiple hits.
+Tractor-beam capture works.
+Captured fighters remain attached to captors.
+Captured fighters can be rescued.
+Dual Fighter Mode works correctly.
+Dual Fighter damage works correctly.
+Challenging stages function correctly.
+Scoring and bonuses are correct.
+Extra lives work correctly.
+Stages progress automatically.
+Difficulty increases appropriately.
+Game Over works correctly.
+High scores persist.
+Desktop and mobile controls work.
+Audio and visual effects function.
+Automated tests cover core gameplay mechanics.
+33. Development Phases
+Phase 1: Core Shooter
+
+Implement:
+
+Game loop
+Player movement
+Shooting
+Projectiles
+Basic enemies
+Collision detection
+Lives
+Score
+
+Deliverable: Playable fixed-screen shooter.
+
+Phase 2: Formations and Flight Paths
+
+Implement:
+
+Formation layouts
+Enemy entry animations
+Bezier flight paths
+Formation movement
+Diving attacks
+Return-to-formation behaviour
+
+Deliverable: Recognisable Galaga-style gameplay.
+
+Phase 3: Tractor Beam and Dual Fighter
+
+Implement:
+
+Boss Galaga
+Tractor beam
+Player capture
+Captured-fighter tracking
+Fighter rescue
+Dual Fighter Mode
+
+Deliverable: Complete signature Galaga mechanics.
+
+Phase 4: Challenging Stages
+
+Implement:
+
+Bonus stage scheduling
+Enemy flight patterns
+Accuracy tracking
+Group bonuses
+Perfect completion bonuses
+
+Deliverable: Complete Classic Mode.
+
+Phase 5: Arcade Enhancements
+
+Implement:
+
+Additional enemies
+Power-ups
+Special weapons
+Enhanced scoring
+Endless Mode
+
+Deliverable: Expanded Arcade and Endless modes.
+
+Phase 6: Visual and Audio Polish
+
+Implement:
+
+Pixel-art animations
+Explosion effects
+Tractor-beam effects
+Starfield background
+Sound effects
+Music
+Menu transitions
+
+Deliverable: Polished arcade presentation.
+
+Phase 7: Persistence and Testing
+
+Implement:
+
+High scores
+Settings
+Statistics
+Automated tests
+Performance optimisation
+Mobile controls
+Accessibility
+
+Deliverable: Production-ready game.
+
+34. Definition of Done
+
+The final game must include:
+
+Classic fixed-screen shooting gameplay
+Smooth horizontal spaceship movement
+Continuous firing
+Animated enemy entry formations
+Curved enemy flight paths
+Coordinated diving attacks
+Three classic enemy types
+Boss Galaga enemies
+Tractor-beam capture
+Captured-fighter rescue
+Dual Fighter Mode
+Challenging bonus stages
+Progressive difficulty
+Multiple game modes
+Five difficulty settings
+Scoring and high scores
+Extra lives
+Sound effects
+Animations and explosions
+Desktop controls
+Mobile controls
+Responsive layout
+Persistent settings
+Automated gameplay tests
+35. Recommended Technical Implementation
+
+Given your C# and Blazor experience, I recommend the following architecture.
+
+Component	Technology
+Application	Blazor WebAssembly
+Game rendering	HTML5 Canvas
+Game loop	JavaScript
+Flight paths	JavaScript / Bezier curves
+Collision detection	JavaScript
+Enemy AI	JavaScript
+Menus and HUD	Blazor
+Stage configuration	JSON
+Persistence	LocalStorage
+Automated tests	Vitest / xUnit
+35.1 JavaScript Game Engine
+
+Responsibilities:
+
+Fixed-timestep game loop
+Rendering
+Player movement
+Enemy movement
+Flight path calculations
+Projectile updates
+Collision detection
+Tractor-beam mechanics
+Dual-fighter mechanics
+35.2 Blazor Application
+
+Responsibilities:
+
+Main menu
+Difficulty selection
+Game mode selection
+High scores
+Settings
+Statistics
+Game Over screen
+35.3 Communication
+
+JavaScript should notify Blazor when significant events occur:
+
+Game started
+Score changed
+Stage completed
+Player captured
+Fighter rescued
+Dual Fighter activated
+Life lost
+Game Over
+
+Avoid JavaScript-to-Blazor calls every frame.
+
+35.4 Important Implementation Guidelines
+Use a fixed physics timestep.
+Keep rendering separate from simulation.
+Use reusable Bezier flight path templates.
+Keep enemy formation slots independent of enemy positions.
+Implement capture and rescue using explicit state machines.
+Prevent invalid simultaneous capture states.
+Use object pooling for projectiles and particles.
+Store stage configurations in JSON.
+Separate Classic Mode from modern enhancements.
+Make gameplay deterministic where practical for testing.
+Final Objective
+
+Create a polished Galaga-inspired arcade game that captures the most memorable elements of the original:
+
+Sweeping enemy formations
+Fast diving attacks
+Precise shooting
+Tractor-beam capture
+Fighter rescue
+Dual-fighter firepower
+Challenging bonus stages
+High-score competition
+
+The three most important features to get right are enemy flight paths, tractor-beam capture, and dual-fighter rescue. These distinguish Galaga from a simpler Space Invaders-style shooter.
+
+For a publicly distributed game, use original artwork, audio, and branding unless you have the appropriate rights.
