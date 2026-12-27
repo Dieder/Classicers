@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { PlayerStats } from '../types/game';
+import { useI18n } from '../i18n/LanguageContext';
 
 interface LeaderboardSectionProps {
   stats: PlayerStats[];
@@ -8,6 +9,7 @@ interface LeaderboardSectionProps {
 }
 
 export function LeaderboardSection({ stats, loading, currentUid }: LeaderboardSectionProps) {
+  const { t, getGameText } = useI18n();
   const [sortMode, setSortMode] = useState<
     'wins' | 'breakout' | 'pacman' | 'suko' | 'spaceinvaders' | 'galaga' | 'petch' | 'bookworm' | 'blockdrop'
   >('wins');
@@ -36,151 +38,81 @@ export function LeaderboardSection({ stats, loading, currentUid }: LeaderboardSe
     return copy;
   }, [stats, sortMode]);
 
+  const sortOptions: { id: typeof sortMode; label: string }[] = [
+    { id: 'wins', label: t.leaderboard.overallWins },
+    { id: 'breakout', label: `Breakout ${t.leaderboard.maxScore}` },
+    { id: 'pacman', label: `Pac-Man ${t.leaderboard.maxScore}` },
+    { id: 'suko', label: `Suko ${t.leaderboard.maxScore}` },
+    { id: 'spaceinvaders', label: `Space Invaders ${t.leaderboard.maxScore}` },
+    { id: 'galaga', label: `Galaga ${t.leaderboard.maxScore}` },
+    { id: 'petch', label: `Petch ${t.leaderboard.maxScore}` },
+    { id: 'bookworm', label: `Bookworm ${t.leaderboard.maxScore}` },
+    { id: 'blockdrop', label: `Block Drop ${t.leaderboard.maxScore}` },
+  ];
+
+  const tttTitle = getGameText('tictactoe').title ?? 'Tic-Tac-Toe';
+  const chessTitle = getGameText('chess').title ?? 'Chess';
+  const yahtzeeTitle = getGameText('yahtzee').title ?? 'Dobbel zo Clever';
+  const best = t.leaderboard.bestSuffix;
+
   return (
     <section className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#DED9CD] pb-5">
         <div>
-          <h2 className="font-display text-3xl font-semibold text-[#17201C]">Leaderboard</h2>
-          <p className="text-sm text-[#4D5A54] mt-1">
-            Standings across all board games, puzzles, and arcade high scores.
-          </p>
+          <h2 className="font-display text-3xl font-semibold text-[#17201C]">
+            {t.leaderboard.title}
+          </h2>
+          <p className="text-sm text-[#4D5A54] mt-1">{t.leaderboard.subtitle}</p>
         </div>
 
         <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#E9E4D8] rounded-lg shrink-0 self-start sm:self-auto">
-          <button
-            type="button"
-            onClick={() => setSortMode('wins')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              sortMode === 'wins'
-                ? 'bg-white text-[#17201C] shadow-sm'
-                : 'text-[#4D5A54] hover:text-[#17201C]'
-            }`}
-          >
-            Overall Wins
-          </button>
-          <button
-            type="button"
-            onClick={() => setSortMode('breakout')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              sortMode === 'breakout'
-                ? 'bg-white text-[#17201C] shadow-sm'
-                : 'text-[#4D5A54] hover:text-[#17201C]'
-            }`}
-          >
-            Breakout Max Score
-          </button>
-          <button
-            type="button"
-            onClick={() => setSortMode('pacman')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              sortMode === 'pacman'
-                ? 'bg-white text-[#17201C] shadow-sm'
-                : 'text-[#4D5A54] hover:text-[#17201C]'
-            }`}
-          >
-            Pac-Man Max Score
-          </button>
-          <button
-            type="button"
-            onClick={() => setSortMode('suko')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              sortMode === 'suko'
-                ? 'bg-white text-[#17201C] shadow-sm'
-                : 'text-[#4D5A54] hover:text-[#17201C]'
-            }`}
-          >
-            Suko Max Score
-          </button>
-          <button
-            type="button"
-            onClick={() => setSortMode('spaceinvaders')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              sortMode === 'spaceinvaders'
-                ? 'bg-white text-[#17201C] shadow-sm'
-                : 'text-[#4D5A54] hover:text-[#17201C]'
-            }`}
-          >
-            Space Invaders Max Score
-          </button>
-          <button
-            type="button"
-            onClick={() => setSortMode('galaga')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              sortMode === 'galaga'
-                ? 'bg-white text-[#17201C] shadow-sm'
-                : 'text-[#4D5A54] hover:text-[#17201C]'
-            }`}
-          >
-            Galaga Max Score
-          </button>
-          <button
-            type="button"
-            onClick={() => setSortMode('petch')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              sortMode === 'petch'
-                ? 'bg-white text-[#17201C] shadow-sm'
-                : 'text-[#4D5A54] hover:text-[#17201C]'
-            }`}
-          >
-            Petch Max Score
-          </button>
-          <button
-            type="button"
-            onClick={() => setSortMode('bookworm')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              sortMode === 'bookworm'
-                ? 'bg-white text-[#17201C] shadow-sm'
-                : 'text-[#4D5A54] hover:text-[#17201C]'
-            }`}
-          >
-            Bookworm Max Score
-          </button>
-          <button
-            type="button"
-            onClick={() => setSortMode('blockdrop')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-              sortMode === 'blockdrop'
-                ? 'bg-white text-[#17201C] shadow-sm'
-                : 'text-[#4D5A54] hover:text-[#17201C]'
-            }`}
-          >
-            Block Drop Max Score
-          </button>
+          {sortOptions.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setSortMode(opt.id)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
+                sortMode === opt.id
+                  ? 'bg-white text-[#17201C] shadow-sm'
+                  : 'text-[#4D5A54] hover:text-[#17201C]'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
       </div>
 
       {loading ? (
         <div className="bg-white border border-[#D4CEC1] rounded-xl p-10 text-center text-sm text-[#5C6963]">
-          Loading standings...
+          {t.leaderboard.loading}
         </div>
       ) : sortedStats.length === 0 ? (
         <div className="bg-white border border-[#D4CEC1] rounded-xl p-10 text-center">
-          <p className="font-display text-xl text-[#17201C] mb-1">No matches recorded yet</p>
-          <p className="text-sm text-[#5C6963]">
-            Finish your first game in the parlor to claim the top spot.
-          </p>
+          <p className="font-display text-xl text-[#17201C] mb-1">{t.leaderboard.noMatches}</p>
+          <p className="text-sm text-[#5C6963]">{t.leaderboard.noMatchesDesc}</p>
         </div>
       ) : (
         <div className="bg-white border border-[#D4CEC1] rounded-xl overflow-x-auto">
           <table className="w-full text-left text-sm min-w-[1460px]">
             <thead>
               <tr className="bg-[#F9F7F2] border-b border-[#E3DDD0] text-xs font-semibold text-[#4D5A54]">
-                <th className="py-3 px-5 w-14">Rank</th>
-                <th className="py-3 px-4">Player</th>
-                <th className="py-3 px-4 text-right">Wins</th>
-                <th className="py-3 px-4 text-right">Played</th>
-                <th className="py-3 px-4 text-right">Tic-Tac-Toe</th>
-                <th className="py-3 px-4 text-right">Chess</th>
+                <th className="py-3 px-5 w-14">{t.leaderboard.rank}</th>
+                <th className="py-3 px-4">{t.leaderboard.player}</th>
+                <th className="py-3 px-4 text-right">{t.leaderboard.wins}</th>
+                <th className="py-3 px-4 text-right">{t.leaderboard.played}</th>
+                <th className="py-3 px-4 text-right">{tttTitle}</th>
+                <th className="py-3 px-4 text-right">{chessTitle}</th>
                 <th className="py-3 px-4 text-right">Mastermind</th>
-                <th className="py-3 px-4 text-right">Dobbel zo Clever</th>
-                <th className="py-3 px-4 text-right">Breakout Best</th>
-                <th className="py-3 px-4 text-right">Pac-Man Best</th>
-                <th className="py-3 px-4 text-right">Suko Best</th>
-                <th className="py-3 px-4 text-right">Space Invaders Best</th>
-                <th className="py-3 px-4 text-right">Galaga Best</th>
-                <th className="py-3 px-4 text-right">Petch Best</th>
-                <th className="py-3 px-4 text-right">Bookworm Best</th>
-                <th className="py-3 px-5 text-right">Block Drop Best</th>
+                <th className="py-3 px-4 text-right">{yahtzeeTitle}</th>
+                <th className="py-3 px-4 text-right">Breakout {best}</th>
+                <th className="py-3 px-4 text-right">Pac-Man {best}</th>
+                <th className="py-3 px-4 text-right">Suko {best}</th>
+                <th className="py-3 px-4 text-right">Space Invaders {best}</th>
+                <th className="py-3 px-4 text-right">Galaga {best}</th>
+                <th className="py-3 px-4 text-right">Petch {best}</th>
+                <th className="py-3 px-4 text-right">Bookworm {best}</th>
+                <th className="py-3 px-5 text-right">Block Drop {best}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#F0ECE2]">
@@ -210,7 +142,7 @@ export function LeaderboardSection({ stats, loading, currentUid }: LeaderboardSe
                         )}
                         <span className="font-medium text-[#17201C] truncate">
                           {row.displayName}
-                          {isMe ? ' (You)' : ''}
+                          {isMe ? ` ${t.leaderboard.you}` : ''}
                         </span>
                       </div>
                     </td>

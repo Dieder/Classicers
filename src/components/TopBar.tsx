@@ -1,6 +1,8 @@
 import { LogOut, User as UserIcon } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import type { User } from 'firebase/auth';
+import { useI18n } from '../i18n/LanguageContext';
+import { LanguageSwitcher } from './LanguageSwitcher';
 
 export type NavSection = 'games' | 'rooms' | 'leaderboard' | 'history';
 
@@ -23,6 +25,7 @@ export function TopBar({
   onSignOut,
   onBrandClick,
 }: TopBarProps) {
+  const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -37,15 +40,15 @@ export function TopBar({
   }, []);
 
   const links: { id: NavSection; label: string }[] = [
-    { id: 'games', label: 'Games' },
-    { id: 'rooms', label: 'Live Rooms' },
-    { id: 'leaderboard', label: 'Leaderboard' },
-    { id: 'history', label: 'History' },
+    { id: 'games', label: t.nav.games },
+    { id: 'rooms', label: t.nav.rooms },
+    { id: 'leaderboard', label: t.nav.leaderboard },
+    { id: 'history', label: t.nav.history },
   ];
 
   return (
     <header className="sticky top-0 z-40 bg-[#F4F2EC]/95 backdrop-blur-sm border-b border-[#DED9CD]">
-      <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-8">
         <button
           type="button"
           onClick={onBrandClick}
@@ -74,73 +77,77 @@ export function TopBar({
           })}
         </nav>
 
-        <div className="flex items-center shrink-0" ref={menuRef}>
-          {user ? (
-            <div className="relative">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <LanguageSwitcher />
+
+          <div className="flex items-center shrink-0" ref={menuRef}>
+            {user ? (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setMenuOpen((prev) => !prev)}
+                  className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#D4CEC1] bg-white hover:border-[#0F4C35]/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {user.photoURL ? (
+                    <img
+                      src={user.photoURL}
+                      alt={user.displayName ?? t.nav.playerFallback}
+                      referrerPolicy="no-referrer"
+                      className="w-6 h-6 rounded-full object-cover"
+                    />
+                  ) : (
+                    <span className="w-6 h-6 rounded-full bg-[#0F4C35] text-white flex items-center justify-center">
+                      <UserIcon className="w-3.5 h-3.5" />
+                    </span>
+                  )}
+                  <span className="hidden sm:inline text-sm font-medium text-[#17201C] max-w-[140px] truncate">
+                    {user.displayName?.split(' ')[0] || t.nav.playerFallback}
+                  </span>
+                </button>
+
+                {menuOpen && (
+                  <div className="absolute right-0 mt-2 w-56 bg-white border border-[#D4CEC1] rounded-xl shadow-lg p-2 z-50">
+                    <div className="px-3 py-2 border-b border-[#ECE8DF] mb-1">
+                      <p className="text-sm font-semibold text-[#17201C] truncate">
+                        {user.displayName || t.nav.playerFallback}
+                      </p>
+                      <p className="text-xs text-[#64706A] truncate">{user.email}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onNavigate('history');
+                      }}
+                      className="w-full text-left px-3 py-2 text-sm text-[#17201C] hover:bg-[#F4F2EC] rounded-lg transition-colors cursor-pointer"
+                    >
+                      {t.nav.matchHistory}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onSignOut();
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-sm text-[#8F2A24] hover:bg-[#FBEFEE] rounded-lg transition-colors cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4" />
+                      {t.nav.signOut}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ) : (
               <button
                 type="button"
-                onClick={() => setMenuOpen((prev) => !prev)}
-                className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg border border-[#D4CEC1] bg-white hover:border-[#0F4C35]/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                onClick={onSignIn}
+                disabled={signingIn}
+                className="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg bg-[#0F4C35] text-white hover:bg-[#0B3A28] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                {user.photoURL ? (
-                  <img
-                    src={user.photoURL}
-                    alt={user.displayName ?? 'Player'}
-                    referrerPolicy="no-referrer"
-                    className="w-6 h-6 rounded-full object-cover"
-                  />
-                ) : (
-                  <span className="w-6 h-6 rounded-full bg-[#0F4C35] text-white flex items-center justify-center">
-                    <UserIcon className="w-3.5 h-3.5" />
-                  </span>
-                )}
-                <span className="text-sm font-medium text-[#17201C] max-w-[140px] truncate">
-                  {user.displayName?.split(' ')[0] || 'Player'}
-                </span>
+                {signingIn ? t.nav.signingIn : t.nav.signIn}
               </button>
-
-              {menuOpen && (
-                <div className="absolute right-0 mt-2 w-56 bg-white border border-[#D4CEC1] rounded-xl shadow-lg p-2 z-50">
-                  <div className="px-3 py-2 border-b border-[#ECE8DF] mb-1">
-                    <p className="text-sm font-semibold text-[#17201C] truncate">
-                      {user.displayName || 'Player'}
-                    </p>
-                    <p className="text-xs text-[#64706A] truncate">{user.email}</p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onNavigate('history');
-                    }}
-                    className="w-full text-left px-3 py-2 text-sm text-[#17201C] hover:bg-[#F4F2EC] rounded-lg transition-colors cursor-pointer"
-                  >
-                    Match History
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      onSignOut();
-                    }}
-                    className="w-full flex items-center gap-2 px-3 py-2 text-sm text-[#8F2A24] hover:bg-[#FBEFEE] rounded-lg transition-colors cursor-pointer"
-                  >
-                    <LogOut className="w-4 h-4" />
-                    Sign out
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={onSignIn}
-              disabled={signingIn}
-              className="px-4 py-2 text-sm font-medium rounded-lg bg-[#0F4C35] text-white hover:bg-[#0B3A28] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {signingIn ? 'Signing in...' : 'Sign in with Google'}
-            </button>
-          )}
+            )}
+          </div>
         </div>
       </div>
 

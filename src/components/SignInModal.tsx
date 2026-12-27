@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { useI18n } from '../i18n/LanguageContext';
 
 interface SignInModalProps {
   open: boolean;
@@ -17,6 +18,7 @@ export function SignInModal({
   onSignIn,
   onClose,
 }: SignInModalProps) {
+  const { t } = useI18n();
   if (!open) return null;
 
   return (
@@ -34,7 +36,7 @@ export function SignInModal({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close sign in dialog"
+          aria-label={t.signIn.closeAria}
           className="absolute top-5 right-5 p-2 rounded-lg text-[#5C6963] hover:text-[#17201C] hover:bg-[#ECE8DF] transition-colors cursor-pointer"
         >
           <X className="w-5 h-5" />
@@ -44,11 +46,10 @@ export function SignInModal({
           id="signin-modal-title"
           className="font-display text-2xl font-semibold text-[#17201C] mb-2"
         >
-          Sign in to take a seat
+          {t.signIn.title}
         </h2>
         <p className="text-sm text-[#4D5A54] leading-relaxed mb-6">
-          {reason ||
-            'Anyone can browse the parlor and read the rules. Sign in with Google to play against AI, host a table, invite friends, and track your wins.'}
+          {reason || t.signIn.defaultReason}
         </p>
 
         {authError && (
@@ -81,11 +82,11 @@ export function SignInModal({
               d="M12.17 4.56c1.51 0 2.86.52 3.93 1.54l2.94-2.94C17.26 1.5 14.94.5 12.17.5a10.22 10.22 0 0 0-9.19 5.64L6.4 8.8c.81-2.43 3.09-4.24 5.77-4.24z"
             />
           </svg>
-          <span>{signingIn ? 'Connecting to Google...' : 'Continue with Google'}</span>
+          <span>{signingIn ? t.signIn.connecting : t.signIn.continueGoogle}</span>
         </button>
 
         <p className="mt-4 text-xs text-center text-[#64706A]">
-          Your email stays private and is never shown to other players.
+          {t.signIn.privacy}
         </p>
       </div>
     </div>

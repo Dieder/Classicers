@@ -1421,6 +1421,13 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
   }, [selectedPath]);
 
   const activeLanguageMeta = LANGUAGE_CONFIGS[settings.language];
+  const isInActiveGame =
+    gameState === 'PLAYING' ||
+    gameState === 'WORD_SELECTED' ||
+    gameState === 'ANIMATING' ||
+    gameState === 'PAUSED' ||
+    gameState === 'LEVEL_UP' ||
+    gameState === 'GENERATING';
   const burningCountOnBoard = useMemo(() => board.flat().filter((t) => t.burning).length, [board]);
   const isLowTime = isTimedMode(mode) && remainingSeconds <= 20;
 
@@ -1441,21 +1448,12 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg bg-white border border-[#D4CEC1] text-[#17201C]">
-            <BookOpen className="w-3.5 h-3.5 text-[#0F4C35]" />
-            <select
-              aria-label="Dictionary Language"
-              value={settings.language}
-              onChange={(e) => updateSetting('language', e.target.value as BookwormLanguage)}
-              className="bg-transparent focus:outline-none cursor-pointer font-medium"
-            >
-              {LANGUAGE_ORDER.map((code) => (
-                <option key={code} value={code}>
-                  {LANGUAGE_CONFIGS[code].nativeLabel} ({code.toUpperCase()})
-                </option>
-              ))}
-            </select>
-          </label>
+          {isInActiveGame && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-lg bg-[#F4F2EC] border border-[#D4CEC1] text-[#3F4B45]">
+              <BookOpen className="w-3.5 h-3.5 text-[#0F4C35]" />
+              {activeLanguageMeta.nativeLabel} ({settings.language.toUpperCase()})
+            </span>
+          )}
           <button
             type="button"
             onClick={() => setModal('highscores')}
@@ -1545,7 +1543,49 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
                 automatic progressive hints, power-ups, and 3 burning hazards.
               </p>
 
-              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              {/* Step 1: Choose Dictionary Language before starting */}
+              <div className="w-full max-w-xl bg-[#3A2E22]/90 border border-[#8C7050]/60 rounded-xl p-4 space-y-2.5">
+                <div className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-300">
+                  <BookOpen className="w-3.5 h-3.5" />
+                  1. Choose language before starting
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {LANGUAGE_ORDER.map((code) => {
+                    const cfg = LANGUAGE_CONFIGS[code];
+                    const active = settings.language === code;
+                    return (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => updateSetting('language', code)}
+                        className={`px-2.5 py-2.5 rounded-lg border text-center transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-amber-600 border-amber-300 text-white font-semibold shadow'
+                            : 'bg-[#2A2118] border-[#7A6144]/70 text-[#E2D6BE] hover:border-amber-300/70'
+                        }`}
+                      >
+                        <div className="text-xs leading-tight">{cfg.nativeLabel}</div>
+                        <div
+                          className={`text-[10px] font-mono mt-0.5 ${
+                            active ? 'text-amber-100' : 'text-[#BDAE92]'
+                          }`}
+                        >
+                          {code.toUpperCase()}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-[#D9CBB0]">
+                  {dictStatus === 'loading'
+                    ? `Loading ${activeLanguageMeta.nativeLabel} dictionary...`
+                    : dictStatus === 'ready'
+                      ? `${activeLanguageMeta.nativeLabel} · ${dictWordCount.toLocaleString()} words ready`
+                      : ''}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
                 <button
                   type="button"
                   disabled={dictStatus !== 'ready'}
@@ -2276,9 +2316,10 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
               <label className="block">
                 <div className="mb-1 font-medium">Dictionary Language (LibreOffice)</div>
                 <select
+                  disabled={isInActiveGame}
                   value={settings.language}
                   onChange={(e) => updateSetting('language', e.target.value as BookwormLanguage)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#D4CEC1] bg-white"
+                  className="w-full px-3 py-2 rounded-lg border border-[#D4CEC1] bg-white disabled:bg-[#F1EEE7] disabled:text-[#64706A] disabled:cursor-not-allowed"
                 >
                   {LANGUAGE_ORDER.map((c) => (
                     <option key={c} value={c}>
@@ -2286,6 +2327,11 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
                     </option>
                   ))}
                 </select>
+                {isInActiveGame && (
+                  <p className="text-xs text-[#64706A] mt-1">
+                    Language is locked during an active game. Return to the main menu to switch.
+                  </p>
+                )}
               </label>
               <label className="block">
                 <div className="flex justify-between mb-1">

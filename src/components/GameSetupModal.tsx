@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bot, Users, X, Lock, Globe, Shuffle } from 'lucide-react';
 import type {
   Difficulty,
@@ -7,10 +7,14 @@ import type {
   RoomVisibility,
 } from '../types/game';
 import { CODE_LENGTH, PEG_COLORS, generateRandomSecret } from '../games/mastermind/logic';
+import { useI18n } from '../i18n/LanguageContext';
 
 interface GameSetupModalProps {
   game: GameCatalogItem | null;
   initialMode?: 'ai' | 'online';
+  hostOnly?: boolean;
+  multiplayerGames?: GameCatalogItem[];
+  onSelectGame?: (game: GameCatalogItem) => void;
   creatingRoom: boolean;
   onClose: () => void;
   onStartAi: (opts: {
@@ -28,12 +32,16 @@ interface GameSetupModalProps {
 export function GameSetupModal({
   game,
   initialMode = 'ai',
+  hostOnly = false,
+  multiplayerGames,
+  onSelectGame,
   creatingRoom,
   onClose,
   onStartAi,
   onCreateOnlineRoom,
 }: GameSetupModalProps) {
-  const [mode, setMode] = useState<'ai' | 'online'>(initialMode);
+  const { t, getLocalizedGame } = useI18n();
+  const [mode, setMode] = useState<'ai' | 'online'>(hostOnly ? 'online' : initialMode);
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [mastermindRole, setMastermindRole] = useState<'codebreaker' | 'codemaker'>('codebreaker');
   const [visibility, setVisibility] = useState<RoomVisibility>('invite');
@@ -41,11 +49,23 @@ export function GameSetupModal({
   const [secretCode, setSecretCode] = useState<PegColor[]>(() => generateRandomSecret());
   const [selectedSlot, setSelectedSlot] = useState(0);
 
+  useEffect(() => {
+    setMode(hostOnly ? 'online' : initialMode);
+  }, [hostOnly, initialMode, game?.id]);
+
   if (!game) return null;
 
+  const localizedGame = getLocalizedGame(game);
+  const effectiveMode: 'ai' | 'online' = hostOnly ? 'online' : mode;
   const isMastermind = game.id === 'mastermind';
   const isYahtzee = game.id === 'yahtzee';
   const showDifficulty = game.id === 'tictactoe' || game.id === 'chess';
+
+  const difficultyLabel: Record<Difficulty, string> = {
+    easy: t.setup.easy,
+    medium: t.setup.medium,
+    hard: t.setup.hard,
+  };
 
   function handleColorPick(color: PegColor) {
     setSecretCode((prev) => {
@@ -65,13 +85,13 @@ export function GameSetupModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl bg-[#F9F7F2] border border-[#D4CEC1] rounded-2xl overflow-hidden shadow-xl"
+        className="w-full max-w-xl bg-[#F9F7F2] border border-[#D4CEC1] rounded-2xl overflow-hidden shadow-xl max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="relative h-36 bg-[#0F4C35]">
+        <div className="relative h-36 bg-[#0F4C35] shrink-0">
           <img
-            src={game.image}
-            alt={game.title}
+            src={localizedGame.image}
+            alt={localizedGame.title}
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover opacity-90"
           />
@@ -79,56 +99,90 @@ export function GameSetupModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close game setup"
+            aria-label={t.setup.closeSetup}
             className="absolute top-4 right-4 p-2 rounded-lg bg-black/40 text-white hover:bg-black/60 transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
           <div className="absolute bottom-4 left-6 right-6 text-white">
             <h2 id="setup-modal-title" className="font-display text-2xl font-semibold">
-              {game.title}
+              {hostOnly ? t.rooms.hostTable : localizedGame.title}
             </h2>
             <p className="text-xs text-white/80 mt-0.5">
-              {game.players} · {game.duration} · {game.subtitle}
+              {localizedGame.title} · {localizedGame.players} · {localizedGame.duration}
             </p>
           </div>
         </div>
 
-        <div className="p-6">
-          {/* Mode selector */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#E9E4D8] rounded-xl mb-6">
-            <button
-              type="button"
-              onClick={() => setMode('ai')}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                mode === 'ai'
-                  ? 'bg-white text-[#17201C] shadow-sm'
-                  : 'text-[#4D5A54] hover:text-[#17201C]'
-              }`}
-            >
-              <Bot className="w-4 h-4" />
-              Play vs AI
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('online')}
-              className={`flex items-center justify-center gap-2 py-2.5 px-3 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
-                mode === 'online'
-                  ? 'bg-white text-[#17201C] shadow-sm'
-                  : 'text-[#4D5A54] hover:text-[#17201C]'
-              }`}
-            >
-              <Users className="w-4 h-4" />
-              Invite a Friend
-            </button>
-          </div>
+        <div className="p-6 overflow-y-auto">
+          {hostOnly && multiplayerGames && multiplayerGames.length > 0 ? (
+            <div className="mb-5">
+              <label className="block text-sm font-medium text-[#17201C] mb-2">
+                {t.catalog.title}
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {multiplayerGames.map((candidate) => {
+                  const loc = getLocalizedGame(candidate);
+                  const selected = candidate.id === game.id;
+                  return (
+                    <button
+                      key={candidate.id}
+                      type="button"
+                      onClick={() => onSelectGame?.(candidate)}
+                      className={`p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                        selected
+                          ? 'border-[#0F4C35] bg-[#0F4C35] text-white'
+                          : 'border-[#D4CEC1] bg-white text-[#17201C] hover:border-[#0F4C35]/50'
+                      }`}
+                    >
+                      <div className="text-sm font-semibold leading-tight">{loc.title}</div>
+                      <div
+                        className={`text-xs mt-1 ${
+                          selected ? 'text-white/80' : 'text-[#5C6963]'
+                        }`}
+                      >
+                        {loc.players}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#E9E4D8] rounded-xl mb-6">
+              <button
+                type="button"
+                onClick={() => setMode('ai')}
+                className={`flex items-center justify-center gap-2 py-2.5 px-3 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  effectiveMode === 'ai'
+                    ? 'bg-white text-[#17201C] shadow-sm'
+                    : 'text-[#4D5A54] hover:text-[#17201C]'
+                }`}
+              >
+                <Bot className="w-4 h-4" />
+                {t.setup.playVsAi}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('online')}
+                className={`flex items-center justify-center gap-2 py-2.5 px-3 text-sm font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap ${
+                  effectiveMode === 'online'
+                    ? 'bg-white text-[#17201C] shadow-sm'
+                    : 'text-[#4D5A54] hover:text-[#17201C]'
+                }`}
+              >
+                <Users className="w-4 h-4" />
+                {t.setup.inviteFriend}
+              </button>
+            </div>
+          )}
 
-          {mode === 'ai' ? (
+          {effectiveMode === 'ai' ? (
             <div className="space-y-5">
               {showDifficulty && (
                 <div>
                   <label className="block text-sm font-medium text-[#17201C] mb-2">
-                    AI difficulty
+                    {t.setup.aiDifficulty}
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {(['easy', 'medium', 'hard'] as Difficulty[]).map((level) => (
@@ -136,13 +190,13 @@ export function GameSetupModal({
                         key={level}
                         type="button"
                         onClick={() => setDifficulty(level)}
-                        className={`py-2.5 px-3 rounded-lg border text-sm font-medium capitalize transition-colors cursor-pointer ${
+                        className={`py-2.5 px-3 rounded-lg border text-sm font-medium transition-colors cursor-pointer ${
                           difficulty === level
                             ? 'border-[#0F4C35] bg-[#0F4C35] text-white'
                             : 'border-[#D4CEC1] bg-white text-[#2F3B35] hover:border-[#0F4C35]/50'
                         }`}
                       >
-                        {level}
+                        {difficultyLabel[level]}
                       </button>
                     ))}
                   </div>
@@ -152,7 +206,7 @@ export function GameSetupModal({
               {isMastermind && (
                 <div>
                   <label className="block text-sm font-medium text-[#17201C] mb-2">
-                    Choose your role
+                    {t.setup.chooseRole}
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     <button
@@ -164,13 +218,13 @@ export function GameSetupModal({
                           : 'border-[#D4CEC1] bg-white text-[#17201C] hover:border-[#0F4C35]/50'
                       }`}
                     >
-                      <div className="text-sm font-semibold">Codebreaker</div>
+                      <div className="text-sm font-semibold">{t.setup.codebreaker}</div>
                       <div
                         className={`text-xs mt-0.5 ${
                           mastermindRole === 'codebreaker' ? 'text-white/80' : 'text-[#5C6963]'
                         }`}
                       >
-                        Guess the AI’s secret code
+                        {t.setup.codebreakerDesc}
                       </div>
                     </button>
                     <button
@@ -182,13 +236,13 @@ export function GameSetupModal({
                           : 'border-[#D4CEC1] bg-white text-[#17201C] hover:border-[#0F4C35]/50'
                       }`}
                     >
-                      <div className="text-sm font-semibold">Codemaker</div>
+                      <div className="text-sm font-semibold">{t.setup.codemaker}</div>
                       <div
                         className={`text-xs mt-0.5 ${
                           mastermindRole === 'codemaker' ? 'text-white/80' : 'text-[#5C6963]'
                         }`}
                       >
-                        Watch the AI crack your code
+                        {t.setup.codemakerDesc}
                       </div>
                     </button>
                   </div>
@@ -198,7 +252,7 @@ export function GameSetupModal({
               {isYahtzee && (
                 <div>
                   <label className="block text-sm font-medium text-[#17201C] mb-2">
-                    Total players (you + AI bots)
+                    {t.setup.totalPlayers}
                   </label>
                   <div className="grid grid-cols-4 gap-2">
                     {[2, 3, 4, 5].map((count) => (
@@ -219,21 +273,21 @@ export function GameSetupModal({
                 </div>
               )}
 
-              <p className="text-sm text-[#4D5A54] leading-relaxed">{game.aiNote}</p>
+              <p className="text-sm text-[#4D5A54] leading-relaxed">{localizedGame.aiNote}</p>
 
               <button
                 type="button"
                 onClick={() => onStartAi({ difficulty, mastermindRole, yahtzeePlayers })}
                 className="w-full py-3 px-5 rounded-lg bg-[#0F4C35] text-white text-sm font-semibold hover:bg-[#0B3A28] transition-colors cursor-pointer"
               >
-                Start Match vs AI
+                {t.setup.startMatchAi}
               </button>
             </div>
           ) : (
             <div className="space-y-5">
               <div>
                 <label className="block text-sm font-medium text-[#17201C] mb-2">
-                  Table visibility
+                  {t.setup.tableVisibility}
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -247,14 +301,14 @@ export function GameSetupModal({
                   >
                     <div className="flex items-center gap-1.5 text-sm font-semibold">
                       <Lock className="w-3.5 h-3.5" />
-                      Invite link only
+                      {t.setup.inviteOnly}
                     </div>
                     <div
                       className={`text-xs mt-0.5 ${
                         visibility === 'invite' ? 'text-white/80' : 'text-[#5C6963]'
                       }`}
                     >
-                      Share a private link or code
+                      {t.setup.inviteOnlyDesc}
                     </div>
                   </button>
                   <button
@@ -268,14 +322,14 @@ export function GameSetupModal({
                   >
                     <div className="flex items-center gap-1.5 text-sm font-semibold">
                       <Globe className="w-3.5 h-3.5" />
-                      Open lobby table
+                      {t.setup.openLobby}
                     </div>
                     <div
                       className={`text-xs mt-0.5 ${
                         visibility === 'public' ? 'text-white/80' : 'text-[#5C6963]'
                       }`}
                     >
-                      List under Live Rooms for others
+                      {t.setup.openLobbyDesc}
                     </div>
                   </button>
                 </div>
@@ -285,7 +339,7 @@ export function GameSetupModal({
                 <div className="pt-2 border-t border-[#E6E0D3]">
                   <div className="flex items-center justify-between mb-2">
                     <label className="text-sm font-medium text-[#17201C]">
-                      Set your secret code (stored privately)
+                      {t.setup.secretCode}
                     </label>
                     <button
                       type="button"
@@ -293,7 +347,7 @@ export function GameSetupModal({
                       className="inline-flex items-center gap-1 text-xs font-medium text-[#0F4C35] hover:underline cursor-pointer"
                     >
                       <Shuffle className="w-3.5 h-3.5" />
-                      Randomize
+                      {t.setup.randomize}
                     </button>
                   </div>
                   <div className="flex items-center gap-3 mb-3">
@@ -342,7 +396,7 @@ export function GameSetupModal({
               {isYahtzee && (
                 <div>
                   <label className="block text-sm font-medium text-[#17201C] mb-2">
-                    Max table size (2–5 players)
+                    {t.setup.maxTableSize}
                   </label>
                   <div className="grid grid-cols-4 gap-2">
                     {[2, 3, 4, 5].map((count) => (
@@ -375,7 +429,7 @@ export function GameSetupModal({
                 }
                 className="w-full py-3 px-5 rounded-lg bg-[#0F4C35] text-white text-sm font-semibold hover:bg-[#0B3A28] disabled:opacity-60 transition-colors cursor-pointer"
               >
-                {creatingRoom ? 'Creating table...' : 'Create Table & Get Invite Link'}
+                {creatingRoom ? t.setup.creatingTable : t.setup.createTable}
               </button>
             </div>
           )}

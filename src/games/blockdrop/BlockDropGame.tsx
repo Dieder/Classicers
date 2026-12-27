@@ -21,6 +21,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { recordMatchResult } from '../../lib/firestoreService';
+import { useI18n } from '../../i18n/LanguageContext';
 import { BlockDropEngine } from './engine';
 import { ADVENTURE_LEVELS, WORLD_THEMES } from './levels';
 import { buildQuickPlayConfig, isTouchDeviceLikely } from './quickPlay';
@@ -57,6 +58,7 @@ function formatClock(totalSec: number): string {
 }
 
 export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
+  const { t } = useI18n();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<BlockDropEngine | null>(null);
 
@@ -356,14 +358,14 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg bg-white border border-[#D4CEC1] text-[#17201C] hover:border-[#0F4C35] cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            Terug
+            {t.quickGame.back}
           </button>
           <div>
             <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#17201C] leading-tight">
               Block Drop Extreme
             </h1>
             <p className="text-xs text-[#4D5A54]">
-              Adventure · Classic · Slimme hints
+              {t.quickGame.adventure} · {t.quickGame.classic}
             </p>
           </div>
         </div>
@@ -373,7 +375,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
             type="button"
             onClick={() => persistSettings({ ...settings, muted: !settings.muted })}
             className="p-2 rounded-lg bg-white border border-[#D4CEC1] text-[#17201C] hover:border-[#0F4C35] cursor-pointer"
-            title={settings.muted ? 'Geluid aan' : 'Geluid uit'}
+            title={settings.muted ? t.lobbyBar.unmute : t.lobbyBar.mute}
           >
             {settings.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
@@ -381,7 +383,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
             type="button"
             onClick={() => setModal('adventure')}
             className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium rounded-lg bg-white border border-[#D4CEC1] text-[#17201C] hover:border-[#0F4C35] cursor-pointer"
-            title="Levels 1–30"
+            title={`${t.quickGame.levels} 1–30`}
           >
             <Star className="w-3.5 h-3.5 text-amber-500" />
             {totalStars}/90
@@ -393,7 +395,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
               setModal('scores');
             }}
             className="p-2 rounded-lg bg-white border border-[#D4CEC1] text-[#17201C] hover:border-[#0F4C35] cursor-pointer"
-            title="Highscores"
+            title={t.quickGame.scores}
           >
             <Award className="w-4 h-4" />
           </button>
@@ -401,7 +403,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
             type="button"
             onClick={() => setModal('stats')}
             className="p-2 rounded-lg bg-white border border-[#D4CEC1] text-[#17201C] hover:border-[#0F4C35] cursor-pointer"
-            title="Statistieken"
+            title={t.quickGame.stats}
           >
             <BarChart3 className="w-4 h-4" />
           </button>
@@ -409,7 +411,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
             type="button"
             onClick={() => setModal('settings')}
             className="p-2 rounded-lg bg-white border border-[#D4CEC1] text-[#17201C] hover:border-[#0F4C35] cursor-pointer"
-            title="Instellingen"
+            title={t.quickGame.settings}
           >
             <Settings className="w-4 h-4" />
           </button>
@@ -417,7 +419,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
             type="button"
             onClick={() => setModal('help')}
             className="p-2 rounded-lg bg-white border border-[#D4CEC1] text-[#17201C] hover:border-[#0F4C35] cursor-pointer"
-            title="Uitleg & besturing"
+            title={t.quickGame.help}
           >
             <HelpCircle className="w-4 h-4" />
           </button>
@@ -432,20 +434,26 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
             {/* Compact HUD Strip */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3 text-white">
               <div className="bg-[#0B1220] border border-white/10 rounded-lg px-3 py-1.5">
-                <div className="text-[10px] uppercase tracking-wider text-slate-400">Score</div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                  {t.quickGame.score}
+                </div>
                 <div className="font-mono text-lg font-bold tabular-nums">
                   {hud.score.toLocaleString()}
                 </div>
               </div>
               <div className="bg-[#0B1220] border border-white/10 rounded-lg px-3 py-1.5">
-                <div className="text-[10px] uppercase tracking-wider text-slate-400">Best</div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                  {t.quickGame.best}
+                </div>
                 <div className="font-mono text-lg font-bold tabular-nums text-amber-300">
                   {hud.highScore.toLocaleString()}
                 </div>
               </div>
               <div className="bg-[#0B1220] border border-white/10 rounded-lg px-3 py-1.5">
                 <div className="text-[10px] uppercase tracking-wider text-slate-400">
-                  {hud.mode === 'SPRINT' ? `Lijnen / ${SPRINT_TARGET_LINES}` : 'Lijnen · Level'}
+                  {hud.mode === 'SPRINT'
+                    ? `${t.quickGame.lines} / ${SPRINT_TARGET_LINES}`
+                    : `${t.quickGame.lines} · Level`}
                 </div>
                 <div className="font-mono text-lg font-bold tabular-nums">
                   {hud.mode === 'SPRINT'
@@ -467,8 +475,8 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                   {hud.mode === 'TIME_ATTACK' ||
                   (hud.mode === 'ADVENTURE' &&
                     !!ADVENTURE_LEVELS[hud.adventureLevelId - 1]?.timeLimitSec)
-                    ? 'Tijd over'
-                    : 'Tijd · PPS'}
+                    ? t.quickGame.timeLeft
+                    : 'PPS'}
                 </div>
                 <div
                   className={`font-mono text-lg font-bold tabular-nums ${
@@ -543,8 +551,8 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                   </h2>
                   <p className="text-xs text-slate-300 max-w-xs mb-6 leading-relaxed">
                     {isReturningPlayer
-                      ? `Ga verder bij level ${playTargetLevel}: ${playTargetLevelInfo.name}`
-                      : 'Start direct in level 1. Niveau en hints passen zich vanzelf aan.'}
+                      ? `${t.quickGame.continuePlay} — L${playTargetLevel}: ${playTargetLevelInfo.name}`
+                      : `${t.quickGame.adventure} · L1–30`}
                   </p>
 
                   <div className="flex flex-col w-full max-w-[240px] gap-2.5">
@@ -554,7 +562,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                       className="w-full inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-[#0F4C35] hover:bg-[#146546] border border-emerald-400/30 text-white text-lg font-bold tracking-wide shadow-lg cursor-pointer transition-colors"
                     >
                       <Play className="w-5 h-5 fill-current" />
-                      SPELEN
+                      {t.quickGame.play}
                     </button>
 
                     <button
@@ -562,7 +570,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                       onClick={() => startQuickPlay('CLASSIC', 1, 'NORMAL')}
                       className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-sm font-medium cursor-pointer transition-colors"
                     >
-                      Classic
+                      {t.quickGame.classic}
                     </button>
                   </div>
 
@@ -573,7 +581,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                         onClick={() => engineRef.current?.resumeSavedRun()}
                         className="text-amber-300 hover:text-amber-200 underline underline-offset-4 cursor-pointer"
                       >
-                        Verder spelen
+                        {t.quickGame.continuePlay}
                       </button>
                     )}
                     <button
@@ -582,7 +590,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                       className="inline-flex items-center gap-1 hover:text-white underline underline-offset-4 cursor-pointer"
                     >
                       <Star className="w-3.5 h-3.5 text-amber-300" />
-                      Levels (1–30)
+                      {t.quickGame.levels} (1–30)
                     </button>
                   </div>
                 </div>
@@ -597,7 +605,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                     className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#0F4C35] hover:bg-[#146546] text-white text-sm font-semibold cursor-pointer"
                   >
                     <Play className="w-4 h-4" />
-                    Hervatten
+                    {t.quickGame.resume}
                   </button>
                   <button
                     type="button"
@@ -611,14 +619,14 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                     className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-white/15 border border-white/25 text-white text-xs font-medium hover:bg-white/25 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    Opnieuw starten
+                    {t.quickGame.restart}
                   </button>
                   <button
                     type="button"
                     onClick={() => engineRef.current?.returnToMenu()}
                     className="px-5 py-2 rounded-lg bg-black/40 border border-white/20 text-slate-200 text-xs hover:bg-black/60 cursor-pointer"
                   >
-                    Hoofdmenu
+                    {t.quickGame.mainMenu}
                   </button>
                 </div>
               )}
@@ -630,10 +638,10 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                     {hud.worldComplete
                       ? 'WORLD COMPLETE!'
                       : hud.phase === 'LEVEL_CLEAR'
-                        ? `LEVEL ${hud.adventureLevelId} VOLTOOID`
+                        ? `${t.quickGame.levelComplete} (${hud.adventureLevelId})`
                         : hud.victory
-                          ? 'Gewonnen!'
-                          : 'Game Over'}
+                          ? 'Victory!'
+                          : t.quickGame.gameOver}
                   </h2>
 
                   {hud.phase === 'LEVEL_CLEAR' && (
@@ -655,12 +663,12 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                     {hud.score.toLocaleString()} pts
                   </div>
                   <p className="text-xs text-slate-300 mt-1 mb-4">
-                    {hud.lines} lijnen{hud.maxChain > 1 ? ` · Max ketting ${hud.maxChain}×` : ''}
+                    {hud.lines} {t.quickGame.lines}{hud.maxChain > 1 ? ` · Max ${hud.maxChain}×` : ''}
                   </p>
 
                   {hud.phase === 'LEVEL_CLEAR' && hud.adventureLevelId < 30 && hud.nextLevelName && (
                     <div className="text-xs text-emerald-300 mb-4 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-400/25">
-                      Volgend level: <span className="font-semibold">{hud.nextLevelName}</span>
+                      {t.quickGame.nextLevel}: <span className="font-semibold">{hud.nextLevelName}</span>
                     </div>
                   )}
 
@@ -678,8 +686,8 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                         className="w-full px-5 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold cursor-pointer"
                       >
                         {autoNextCountdown !== null && autoNextCountdown > 0
-                          ? `Volgend level (${autoNextCountdown}s)`
-                          : 'Volgend level'}
+                          ? `${t.quickGame.nextLevel} (${autoNextCountdown}s)`
+                          : t.quickGame.nextLevel}
                       </button>
                     ) : (
                       <button
@@ -694,7 +702,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                         className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[#0F4C35] hover:bg-[#146546] text-white text-sm font-bold cursor-pointer"
                       >
                         <RotateCcw className="w-4 h-4" />
-                        Opnieuw
+                        {t.quickGame.retry}
                       </button>
                     )}
 
@@ -705,7 +713,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                           onClick={() => startQuickPlay('ADVENTURE', hud.adventureLevelId)}
                           className="hover:text-white underline underline-offset-4 cursor-pointer"
                         >
-                          Opnieuw
+                          {t.quickGame.retry}
                         </button>
                       )}
                       {autoNextCountdown !== null && (
@@ -714,7 +722,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                           onClick={() => setAutoNextCountdown(null)}
                           className="hover:text-white underline underline-offset-4 cursor-pointer"
                         >
-                          Pauzeer teller
+                          {t.quickGame.pause}
                         </button>
                       )}
                       <button
@@ -725,7 +733,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                         }}
                         className="hover:text-white underline underline-offset-4 cursor-pointer"
                       >
-                        Hoofdmenu
+                        {t.quickGame.mainMenu}
                       </button>
                     </div>
                   </div>
@@ -759,7 +767,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                   ) : (
                     <Pause className="w-3.5 h-3.5" />
                   )}
-                  {hud.phase === 'PAUSED' ? 'Hervat' : 'Pauze'}
+                  {hud.phase === 'PAUSED' ? t.quickGame.resume : t.quickGame.pause}
                 </button>
                 <button
                   type="button"
@@ -963,7 +971,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-semibold text-[#17201C]">
-                  {hud.mode === 'CLASSIC' ? 'Classic' : 'Adventure'}
+                  {hud.mode === 'CLASSIC' ? t.quickGame.classic : t.quickGame.adventure}
                 </span>
                 {settings.zenMode && (
                   <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-emerald-50 text-[#0F4C35] border border-emerald-200">
@@ -972,7 +980,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                 )}
               </div>
               <span className="text-[11px] text-[#5C6963]">
-                {hud.mode === 'CLASSIC' ? 'Vaste regels' : 'Auto-niveau'}
+                {hud.mode === 'CLASSIC' ? t.quickGame.classic : t.quickGame.auto}
               </span>
             </div>
 
@@ -988,14 +996,14 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                 }
                 className="px-2.5 py-2 rounded-lg bg-[#F9F7F2] border border-[#DED9CD] hover:border-[#0F4C35] text-[#17201C] font-medium cursor-pointer"
               >
-                {hud.mode === 'CLASSIC' ? 'Naar Adventure' : 'Naar Classic'}
+                {hud.mode === 'CLASSIC' ? t.quickGame.adventure : t.quickGame.classic}
               </button>
               <button
                 type="button"
                 onClick={() => setModal('adventure')}
                 className="px-2.5 py-2 rounded-lg bg-[#F9F7F2] border border-[#DED9CD] hover:border-[#0F4C35] text-[#17201C] font-medium cursor-pointer"
               >
-                Levels (1–30)
+                {t.quickGame.levels} (1–30)
               </button>
               <button
                 type="button"
@@ -1008,7 +1016,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                 }
                 className="px-2.5 py-2 rounded-lg bg-[#F9F7F2] border border-[#DED9CD] hover:border-[#0F4C35] text-[#17201C] font-medium cursor-pointer"
               >
-                Opnieuw
+                {t.quickGame.retry}
               </button>
               <button
                 type="button"
@@ -1018,7 +1026,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                 }}
                 className="px-2.5 py-2 rounded-lg bg-[#F9F7F2] border border-[#DED9CD] hover:border-[#0F4C35] text-[#17201C] font-medium cursor-pointer"
               >
-                Hoofdmenu
+                {t.quickGame.mainMenu}
               </button>
             </div>
           </div>
@@ -1129,7 +1137,9 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
             className="w-full max-w-md bg-[#F9F7F2] border border-[#D4CEC1] rounded-2xl p-6 shadow-2xl space-y-4 max-h-[88vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="font-display text-2xl font-semibold text-[#17201C]">Instellingen</h2>
+            <h2 className="font-display text-2xl font-semibold text-[#17201C]">
+              {t.quickGame.settings}
+            </h2>
 
             <div className="space-y-3">
               <label className="block text-xs font-medium text-[#3F4B45]">
@@ -1178,13 +1188,15 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
 
             <div className="pt-2 border-t border-[#E6E0D3] space-y-3">
               <div>
-                <div className="text-xs font-medium text-[#3F4B45] mb-1.5">Besturing</div>
+                <div className="text-xs font-medium text-[#3F4B45] mb-1.5">
+                  {t.quickGame.controls}
+                </div>
                 <div className="grid grid-cols-3 gap-1.5 text-xs">
                   {(
                     [
-                      ['auto', 'Automatisch'],
-                      ['desktop', 'Toetsenbord'],
-                      ['touch', 'Touch'],
+                      ['auto', t.quickGame.auto],
+                      ['desktop', t.quickGame.keyboard],
+                      ['touch', t.quickGame.touch],
                     ] as const
                   ).map(([val, label]) => (
                     <button
@@ -1204,12 +1216,14 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
               </div>
 
               <div>
-                <div className="text-xs font-medium text-[#3F4B45] mb-1.5">Animatiesnelheid</div>
+                <div className="text-xs font-medium text-[#3F4B45] mb-1.5">
+                  {t.quickGame.animationSpeed}
+                </div>
                 <div className="grid grid-cols-2 gap-1.5 text-xs">
                   {(
                     [
-                      ['normal', 'Normaal'],
-                      ['fast', 'Snel'],
+                      ['normal', t.quickGame.normal],
+                      ['fast', t.quickGame.fast],
                     ] as const
                   ).map(([val, label]) => (
                     <button
@@ -1236,7 +1250,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                   checked={settings.showGhost}
                   onChange={(e) => persistSettings({ ...settings, showGhost: e.target.checked })}
                 />
-                Ghost Piece tonen
+                {t.quickGame.ghostPiece}
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -1246,7 +1260,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                     persistSettings({ ...settings, autoHintEnabled: e.target.checked })
                   }
                 />
-                Automatische hints inschakelen
+                {t.quickGame.autoHints}
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -1256,7 +1270,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                     persistSettings({ ...settings, autoNextLevel: e.target.checked })
                   }
                 />
-                Automatisch volgend level
+                {t.quickGame.autoNextLevel}
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -1264,7 +1278,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                   checked={settings.zenMode}
                   onChange={(e) => persistSettings({ ...settings, zenMode: e.target.checked })}
                 />
-                Ontspannen / Zen-stand (geen Game Over)
+                {t.quickGame.zenMode}
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -1274,7 +1288,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                     persistSettings({ ...settings, reducedMotion: e.target.checked })
                   }
                 />
-                Minder animatie / geen screen shake
+                {t.quickGame.reducedMotion}
               </label>
             </div>
 
@@ -1283,7 +1297,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
               onClick={() => setModal(null)}
               className="w-full py-2.5 rounded-lg bg-[#0F4C35] text-white text-sm font-semibold cursor-pointer"
             >
-              Gereed
+              {t.quickGame.done}
             </button>
           </div>
         </div>
@@ -1300,7 +1314,9 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-3">
-              <h2 className="font-display text-2xl font-semibold text-[#17201C]">Topscores</h2>
+              <h2 className="font-display text-2xl font-semibold text-[#17201C]">
+                {t.quickGame.scores}
+              </h2>
               <div className="flex gap-1.5 text-xs">
                 {(['ADVENTURE', 'CLASSIC'] as const).map((tab) => (
                   <button
@@ -1313,22 +1329,22 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
                         : 'bg-white text-[#17201C] border-[#D4CEC1]'
                     }`}
                   >
-                    {tab === 'ADVENTURE' ? 'Adventure' : 'Classic'}
+                    {tab === 'ADVENTURE' ? t.quickGame.adventure : t.quickGame.classic}
                   </button>
                 ))}
               </div>
             </div>
             {(highScores[scoresTab] ?? []).length === 0 ? (
               <p className="text-sm text-[#5C6963] py-6 text-center">
-                Nog geen scores in {scoresTab === 'ADVENTURE' ? 'Adventure' : 'Classic'}.
+                — ({scoresTab === 'ADVENTURE' ? t.quickGame.adventure : t.quickGame.classic})
               </p>
             ) : (
               <table className="w-full text-xs text-left">
                 <thead>
                   <tr className="border-b border-[#DED9CD] text-[#4D5A54]">
                     <th className="py-2">#</th>
-                    <th className="py-2">Score</th>
-                    <th className="py-2">Lijnen</th>
+                    <th className="py-2">{t.quickGame.score}</th>
+                    <th className="py-2">{t.quickGame.lines}</th>
                     <th className="py-2">Lvl</th>
                     <th className="py-2">Diff</th>
                   </tr>
@@ -1351,7 +1367,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
               onClick={() => setModal(null)}
               className="mt-4 w-full py-2 rounded-lg bg-[#0F4C35] text-white text-sm font-medium cursor-pointer"
             >
-              Sluit
+              {t.quickGame.close}
             </button>
           </div>
         </div>
@@ -1367,22 +1383,24 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
             className="w-full max-w-md bg-[#F9F7F2] border border-[#D4CEC1] rounded-2xl p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="font-display text-2xl font-semibold text-[#17201C] mb-4">Statistieken</h2>
+            <h2 className="font-display text-2xl font-semibold text-[#17201C] mb-4">
+              {t.quickGame.stats}
+            </h2>
             <div className="grid grid-cols-2 gap-2.5 text-xs">
               <div className="bg-white border border-[#DED9CD] rounded-lg p-3">
-                <div className="text-[#64706A]">Gespeelde potjes</div>
+                <div className="text-[#64706A]">{t.leaderboard.played}</div>
                 <div className="font-mono text-lg font-bold text-[#17201C]">{stats.totalGames}</div>
               </div>
               <div className="bg-white border border-[#DED9CD] rounded-lg p-3">
-                <div className="text-[#64706A]">Totaal lijnen</div>
+                <div className="text-[#64706A]">{t.quickGame.lines}</div>
                 <div className="font-mono text-lg font-bold text-[#17201C]">{stats.totalLines}</div>
               </div>
               <div className="bg-white border border-[#DED9CD] rounded-lg p-3">
-                <div className="text-[#64706A]">Explosies</div>
+                <div className="text-[#64706A]">Explosions</div>
                 <div className="font-mono text-lg font-bold text-[#17201C]">{stats.totalExplosions}</div>
               </div>
               <div className="bg-white border border-[#DED9CD] rounded-lg p-3">
-                <div className="text-[#64706A]">Beste ketting</div>
+                <div className="text-[#64706A]">{t.quickGame.best} Chain</div>
                 <div className="font-mono text-lg font-bold text-[#17201C]">{stats.bestChain}×</div>
               </div>
               <div className="bg-white border border-[#DED9CD] rounded-lg p-3">
@@ -1399,7 +1417,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
               onClick={() => setModal(null)}
               className="mt-4 w-full py-2 rounded-lg bg-[#0F4C35] text-white text-sm font-medium cursor-pointer"
             >
-              Sluit
+              {t.quickGame.close}
             </button>
           </div>
         </div>
@@ -1416,26 +1434,20 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className="font-display text-2xl font-semibold text-[#17201C]">
-              Besturing & tips
+              {t.quickGame.help}
             </h2>
             <ul className="text-xs text-[#3F4B45] space-y-1.5 list-disc pl-4 leading-relaxed">
               <li>
-                <strong>← / → (of A/D):</strong> verplaatsen · <strong>↑ / X / Z:</strong> draaien.
+                <strong>← / → (A/D):</strong> Move · <strong>↑ / X / Z:</strong> Rotate.
               </li>
               <li>
-                <strong>↓ (of S):</strong> Soft Drop · <strong>Space:</strong> Hard Drop · <strong>C:</strong> Hold.
+                <strong>↓ (S):</strong> Soft Drop · <strong>Space:</strong> Hard Drop · <strong>C:</strong> Hold.
               </li>
               <li>
-                <strong>Slimme hints:</strong> verschijnen automatisch als je even wacht (ook op te roepen met <strong>H</strong>).
+                <strong>{t.quickGame.autoHints}:</strong> Press <strong>H</strong> for a hint anytime.
               </li>
               <li>
-                <strong>Power-ups:</strong> activeren automatisch op het beste moment; alleen <strong>Wissel blok</strong> gebruik je zelf.
-              </li>
-              <li>
-                <strong>Auto-niveau:</strong> Adventure past het tempo rustig aan tussen levels; Classic gebruikt vaste regels voor eerlijke highscores.
-              </li>
-              <li>
-                <strong>Zen-stand:</strong> aan te zetten in Instellingen voor spelen zonder Game Over.
+                <strong>{t.quickGame.zenMode}:</strong> Available in {t.quickGame.settings}.
               </li>
             </ul>
             <button
@@ -1443,7 +1455,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
               onClick={() => setModal(null)}
               className="w-full py-2 rounded-lg bg-[#0F4C35] text-white text-sm font-medium cursor-pointer"
             >
-              Begrepen
+              {t.quickGame.understood}
             </button>
           </div>
         </div>

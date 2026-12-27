@@ -45,6 +45,7 @@ import {
 } from './types';
 import { fetchLeaderboard, recordMatchResult } from '../../lib/firestoreService';
 import type { PlayerStats } from '../../types/game';
+import { useI18n } from '../../i18n/LanguageContext';
 
 interface BreakoutGameProps {
   user: User;
@@ -61,6 +62,7 @@ function formatTimer(seconds: number): string {
 }
 
 export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<BreakoutEngine | null>(null);
@@ -288,14 +290,14 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-[#2F3B35] bg-white border border-[#D4CEC1] rounded-lg hover:border-[#0F4C35] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            Parlor
+            {t.nav.parlor}
           </button>
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-semibold text-[#17201C] truncate">
               Breakout Extreme
             </h1>
             <p className="text-xs text-[#5C6963] truncate">
-              {`Wereld ${hud.world}: ${hud.worldName} · Level ${hud.level}/${hud.totalLevels} (${hud.levelName})`}
+              {`${hud.worldName} · Level ${hud.level}/${hud.totalLevels} (${hud.levelName})`}
             </p>
           </div>
         </div>
@@ -304,7 +306,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
           <button
             type="button"
             onClick={() => updateSetting('muted', !settings.muted)}
-            aria-label={settings.muted ? 'Geluid aan' : 'Geluid uit'}
+            aria-label={settings.muted ? t.lobbyBar.unmute : t.lobbyBar.mute}
             className="p-2 rounded-lg bg-white border border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35] transition-colors cursor-pointer"
           >
             {settings.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -318,7 +320,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium bg-white border border-[#D4CEC1] text-[#17201C] rounded-lg hover:border-[#0F4C35] transition-colors whitespace-nowrap cursor-pointer"
           >
             <Trophy className="w-4 h-4 text-[#B58A44]" />
-            High Scores
+            {t.quickGame.scores}
           </button>
           <button
             type="button"
@@ -326,7 +328,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
               engineRef.current?.forcePause();
               setModal('settings');
             }}
-            aria-label="Instellingen"
+            aria-label={t.quickGame.settings}
             className="p-2 rounded-lg bg-white border border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35] transition-colors cursor-pointer"
           >
             <Settings className="w-4 h-4" />
@@ -436,7 +438,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white/10 hover:bg-white/20 text-xs font-medium text-white cursor-pointer"
               >
                 {hud.state === 'PAUSED' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                {hud.state === 'PAUSED' ? 'Verder' : 'Pauze'}
+                {hud.state === 'PAUSED' ? t.quickGame.resume : t.quickGame.pause}
               </button>
             )}
           </div>
@@ -579,8 +581,8 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
                     </h2>
                     <p className="text-sm text-slate-300 mt-2">
                       {isReturning
-                        ? `Ga verder bij Level ${targetLevel.id}: ${targetLevel.name}`
-                        : 'Level 1–3 Classic · Level 4–14 Adventure'}
+                        ? `${t.quickGame.continuePlay} — L${targetLevel.id}: ${targetLevel.name}`
+                        : `L1–3 ${t.quickGame.classic} · L4–${ADVENTURE_LEVELS.length} ${t.quickGame.adventure}`}
                     </p>
                   </div>
 
@@ -591,7 +593,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
                       className="w-full inline-flex items-center justify-center gap-2 py-3.5 px-6 rounded-xl bg-cyan-400 text-[#071019] text-base font-bold tracking-wide hover:bg-cyan-300 shadow-lg transition-colors cursor-pointer"
                     >
                       <Play className="w-5 h-5 fill-current" />
-                      SPELEN
+                      {t.quickGame.play}
                     </button>
 
                     <button
@@ -599,7 +601,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
                       onClick={() => engineRef.current?.openLevelSelect()}
                       className="w-full py-2.5 px-5 rounded-lg bg-white/10 border border-white/20 text-white text-sm font-medium hover:bg-white/20 transition-colors cursor-pointer"
                     >
-                      Levels (1–{ADVENTURE_LEVELS.length})
+                      {t.quickGame.levels} (1–{ADVENTURE_LEVELS.length})
                     </button>
 
                     <div className="grid grid-cols-3 gap-2">
@@ -608,26 +610,26 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
                         onClick={() => setModal('highscores')}
                         className="py-2 px-2 rounded-lg bg-white/10 text-slate-100 text-xs font-medium hover:bg-white/20 cursor-pointer"
                       >
-                        Scores
+                        {t.quickGame.scores}
                       </button>
                       <button
                         type="button"
                         onClick={() => setModal('settings')}
                         className="py-2 px-2 rounded-lg bg-white/10 text-slate-100 text-xs font-medium hover:bg-white/20 cursor-pointer"
                       >
-                        Instellingen
+                        {t.quickGame.settings}
                       </button>
                       <button
                         type="button"
                         onClick={() => setModal('howtoplay')}
                         className="py-2 px-2 rounded-lg bg-white/10 text-slate-100 text-xs font-medium hover:bg-white/20 cursor-pointer"
                       >
-                        Uitleg
+                        {t.quickGame.help}
                       </button>
                     </div>
                   </div>
                   <p className="text-xs font-mono text-amber-300">
-                    Sterren: {totalStarsEarned} / {ADVENTURE_LEVELS.length * 3}
+                    {t.quickGame.stars}: {totalStarsEarned} / {ADVENTURE_LEVELS.length * 3}
                   </p>
                 </div>
               </div>
@@ -640,10 +642,10 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
               <div className="flex items-center justify-between border-b border-white/10 pb-3">
                 <div>
                   <h2 className="font-display text-2xl font-semibold text-white">
-                    Kies een level (1–{ADVENTURE_LEVELS.length})
+                    {t.quickGame.levels} (1–{ADVENTURE_LEVELS.length})
                   </h2>
                   <p className="text-xs text-slate-300">
-                    3 Classic levels, gevolgd door Adventure (Level 4–{ADVENTURE_LEVELS.length}).
+                    L1–3 {t.quickGame.classic} · L4–{ADVENTURE_LEVELS.length} {t.quickGame.adventure}
                   </p>
                 </div>
                 <button
@@ -651,7 +653,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
                   onClick={() => engineRef.current?.quitToMenu()}
                   className="px-3 py-1.5 rounded-lg bg-white/10 text-white text-xs hover:bg-white/20 cursor-pointer"
                 >
-                  Terug
+                  {t.quickGame.back}
                 </button>
               </div>
 
@@ -733,34 +735,36 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
           {hud.state === 'PAUSED' && !modal && (
             <div className="absolute inset-0 bg-[#070A12]/78 backdrop-blur-[2px] flex items-center justify-center p-4">
               <div className="max-w-xs w-full bg-[#111827] border border-white/15 rounded-2xl p-6 text-center space-y-3">
-                <h2 className="font-display text-2xl font-semibold text-white">Gepauzeerd</h2>
+                <h2 className="font-display text-2xl font-semibold text-white">
+                  {t.quickGame.pause}
+                </h2>
                 <button
                   type="button"
                   onClick={() => engineRef.current?.togglePause()}
                   className="w-full py-2.5 rounded-lg bg-cyan-400 text-[#071019] text-sm font-semibold hover:bg-cyan-300 cursor-pointer"
                 >
-                  Verder spelen
+                  {t.quickGame.resume}
                 </button>
                 <button
                   type="button"
                   onClick={() => engineRef.current?.restartCurrentLevel()}
                   className="w-full py-2.5 rounded-lg bg-white/10 text-white text-sm font-medium hover:bg-white/20 cursor-pointer"
                 >
-                  Level herstarten
+                  {t.quickGame.restart}
                 </button>
                 <button
                   type="button"
                   onClick={() => setModal('settings')}
                   className="w-full py-2.5 rounded-lg bg-white/10 text-white text-sm font-medium hover:bg-white/20 cursor-pointer"
                 >
-                  Instellingen
+                  {t.quickGame.settings}
                 </button>
                 <button
                   type="button"
                   onClick={() => engineRef.current?.quitToMenu()}
                   className="w-full py-2.5 rounded-lg border border-white/15 text-slate-300 text-sm font-medium hover:text-white cursor-pointer"
                 >
-                  Hoofdmenu
+                  {t.quickGame.mainMenu}
                 </button>
               </div>
             </div>
@@ -772,10 +776,10 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
               <div className="max-w-sm w-full bg-[#111827] border border-emerald-400/35 rounded-2xl p-7 text-center space-y-4">
                 <h2 className="font-display text-3xl font-semibold text-emerald-300">
                   {hud.level === 3
-                    ? 'Classic Voltooid!'
+                    ? `${t.quickGame.classic} ✓`
                     : hud.level === 8
-                      ? 'Arena Voltooid!'
-                      : `Level ${hud.level} Voltooid`}
+                      ? 'Arena ✓'
+                      : `${t.quickGame.levelComplete} (${hud.level})`}
                 </h2>
                 <div className="flex items-center justify-center gap-2">
                   {[1, 2, 3].map((n) => (
@@ -792,17 +796,17 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
                 <div className="space-y-1 text-sm font-mono tabular-nums text-slate-200">
                   <p>Level bonus: +{hud.lastLevelBonus.toLocaleString()}</p>
                   <p className="text-lg font-semibold text-white">
-                    Totaal: {hud.score.toLocaleString()}
+                    {t.quickGame.score}: {hud.score.toLocaleString()}
                   </p>
                 </div>
                 {hud.level === 3 && (
                   <p className="text-xs font-semibold text-cyan-300">
-                    Adventure begint nu bij Level 4!
+                    {t.quickGame.adventure} — L4!
                   </p>
                 )}
                 {hud.level === 8 && (
                   <p className="text-xs font-semibold text-sky-300">
-                    Frozen World (Level 9–14) is nu vrijgespeeld!
+                    Frozen World (L9–14)!
                   </p>
                 )}
                 <div className="flex flex-col gap-2">
@@ -811,14 +815,14 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
                     onClick={() => engineRef.current?.nextLevel()}
                     className="w-full py-3 rounded-lg bg-cyan-400 text-[#071019] text-sm font-semibold hover:bg-cyan-300 cursor-pointer"
                   >
-                    Volgend level (L{hud.level + 1})
+                    {t.quickGame.nextLevel} (L{hud.level + 1})
                   </button>
                   <button
                     type="button"
                     onClick={() => engineRef.current?.openLevelSelect()}
                     className="w-full py-2 rounded-lg bg-white/10 text-slate-200 text-xs font-medium hover:bg-white/20 cursor-pointer"
                   >
-                    Levels (1–{ADVENTURE_LEVELS.length})
+                    {t.quickGame.levels} (1–{ADVENTURE_LEVELS.length})
                   </button>
                 </div>
               </div>
@@ -829,9 +833,11 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
           {hud.state === 'LEVEL_FAILED' && (
             <div className="absolute inset-0 bg-[#070A12]/80 backdrop-blur-[2px] flex items-center justify-center p-4">
               <div className="max-w-sm w-full bg-[#111827] border border-rose-400/35 rounded-2xl p-7 text-center space-y-4">
-                <h2 className="font-display text-3xl font-semibold text-rose-300">Tijd is op!</h2>
+                <h2 className="font-display text-3xl font-semibold text-rose-300">
+                  {t.quickGame.gameOver}
+                </h2>
                 <p className="text-sm text-slate-300">
-                  Level {hud.level}: {hud.levelName} niet binnen de tijd gehaald.
+                  Level {hud.level}: {hud.levelName}
                 </p>
                 <div className="flex flex-col gap-2 pt-1">
                   <button
@@ -840,14 +846,14 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
                     className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-lg bg-cyan-400 text-[#071019] text-sm font-semibold hover:bg-cyan-300 cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" />
-                    Opnieuw proberen
+                    {t.quickGame.retry}
                   </button>
                   <button
                     type="button"
                     onClick={() => engineRef.current?.openLevelSelect()}
                     className="w-full py-2.5 rounded-lg bg-white/10 text-white text-sm font-medium hover:bg-white/20 cursor-pointer"
                   >
-                    Level selectie
+                    {t.quickGame.levels}
                   </button>
                 </div>
               </div>
@@ -858,18 +864,19 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
           {hud.state === 'GAME_OVER' && (
             <div className="absolute inset-0 bg-[#070A12]/80 backdrop-blur-[2px] flex items-center justify-center p-4">
               <div className="max-w-sm w-full bg-[#111827] border border-rose-400/30 rounded-2xl p-7 text-center space-y-4">
-                <h2 className="font-display text-3xl font-semibold text-white">Game Over</h2>
+                <h2 className="font-display text-3xl font-semibold text-white">
+                  {t.quickGame.gameOver}
+                </h2>
                 {hud.isNewHighScore && (
                   <p className="text-sm font-semibold text-[#E9C982]">
-                    Nieuw persoonlijk record!
+                    {t.quickGame.best}!
                   </p>
                 )}
                 <div className="space-y-1 text-sm font-mono tabular-nums text-slate-300">
                   <p className="text-2xl font-semibold text-white">
                     {hud.score.toLocaleString()} pts
                   </p>
-                  <p>Level {hud.level} van {hud.totalLevels} bereikt</p>
-                  <p>Stenen vernietigd: {hud.bricksDestroyedThisRun}</p>
+                  <p>Level {hud.level} / {hud.totalLevels}</p>
                 </div>
                 <div className="flex flex-col gap-2 pt-2">
                   <button
@@ -878,14 +885,14 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
                     className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-lg bg-cyan-400 text-[#071019] text-sm font-semibold hover:bg-cyan-300 cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" />
-                    Opnieuw proberen
+                    {t.quickGame.retry}
                   </button>
                   <button
                     type="button"
                     onClick={() => engineRef.current?.quitToMenu()}
                     className="w-full py-2.5 rounded-lg bg-white/10 text-white text-sm font-medium hover:bg-white/20 cursor-pointer"
                   >
-                    Hoofdmenu
+                    {t.quickGame.mainMenu}
                   </button>
                 </div>
               </div>
@@ -897,7 +904,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
             <div className="absolute inset-0 bg-[#070A12]/82 backdrop-blur-[2px] flex items-center justify-center p-4">
               <div className="max-w-sm w-full bg-[#111827] border border-[#E9C982]/45 rounded-2xl p-7 text-center space-y-4">
                 <h2 className="font-display text-3xl font-semibold text-[#E9C982]">
-                  Alle {ADVENTURE_LEVELS.length} Levels Voltooid!
+                  {t.quickGame.levelComplete} ({ADVENTURE_LEVELS.length}/{ADVENTURE_LEVELS.length})
                 </h2>
                 <div className="flex items-center justify-center gap-2">
                   {[1, 2, 3].map((n) => (
@@ -912,9 +919,9 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
                   ))}
                 </div>
                 <div className="space-y-1 text-sm font-mono tabular-nums text-slate-200">
-                  <p>Levensbonus: +{hud.lastLifeBonus.toLocaleString()}</p>
+                  <p>+{hud.lastLifeBonus.toLocaleString()}</p>
                   <p className="text-2xl font-semibold text-white">
-                    Eindscore: {hud.score.toLocaleString()}
+                    {t.quickGame.score}: {hud.score.toLocaleString()}
                   </p>
                 </div>
                 <div className="flex flex-col gap-2 pt-2">
@@ -923,14 +930,14 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
                     onClick={() => engineRef.current?.openLevelSelect()}
                     className="w-full py-3 rounded-lg bg-[#E9C982] text-[#17201C] text-sm font-semibold hover:bg-[#DFB968] cursor-pointer"
                   >
-                    Terug naar levels
+                    {t.quickGame.levels}
                   </button>
                   <button
                     type="button"
                     onClick={() => engineRef.current?.quitToMenu()}
                     className="w-full py-2.5 rounded-lg bg-white/10 text-white text-sm font-medium hover:bg-white/20 cursor-pointer"
                   >
-                    Hoofdmenu
+                    {t.quickGame.mainMenu}
                   </button>
                 </div>
               </div>
@@ -1044,7 +1051,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
             {modal === 'settings' && (
               <div className="space-y-4">
                 <h2 className="font-display text-2xl font-semibold text-[#17201C]">
-                  Instellingen
+                  {t.quickGame.settings}
                 </h2>
 
                 <div className="space-y-3 text-sm">
@@ -1160,7 +1167,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
             {modal === 'howtoplay' && (
               <div className="space-y-4">
                 <h2 className="font-display text-2xl font-semibold text-[#17201C]">
-                  Uitleg Breakout Extreme
+                  {t.quickGame.help} — Breakout Extreme
                 </h2>
                 <ul className="text-sm text-[#2F3B35] space-y-1.5 list-disc pl-5">
                   <li><strong>14 levels in één campagne:</strong> Begin met 3 Classic levels (L1–3), gevolgd door Adventure Arena (L4–8) en Frozen World (L9–14).</li>
