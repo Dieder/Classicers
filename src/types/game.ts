@@ -1,4 +1,5 @@
 import type { Timestamp } from 'firebase/firestore';
+import type { PoolRoomState } from '../games/pool/core/types';
 
 export type GameType =
   | 'tictactoe'
@@ -14,6 +15,7 @@ export type GameType =
   | 'petch'
   | 'bookworm'
   | 'blockdrop'
+  | 'pool'
   | 'catan';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type RoomVisibility = 'public' | 'invite';
@@ -139,7 +141,7 @@ export interface YahtzeeState {
   maxPlayers?: number;
 }
 
-export type AnyRoomState = TicTacToeState | ChessState | MastermindState | YahtzeeState;
+export type AnyRoomState = TicTacToeState | ChessState | MastermindState | YahtzeeState | PoolRoomState;
 
 export interface GameRoom<TState = AnyRoomState> {
   id: string;

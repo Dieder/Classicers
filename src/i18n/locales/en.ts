@@ -381,5 +381,19 @@ export const EN: LocaleBundle = {
       ],
       aiNote: 'Includes 10 official Base & Seafarers maps, smart AI bots, and an admin-only Map Editor.',
     },
+    pool: {
+      title: '8-Ball Pool',
+      subtitle: '240 Hz physics billiards · Spin & English',
+      players: '1–2 players',
+      duration: '5–15 min',
+      difficultyLabel: 'WPA / BCA + Bar Rules',
+      description: 'Authentic 9-foot billiards with deterministic 240 Hz rigid-body physics, realistic follow/draw/English spin, rounded pocket jaws, 5 table themes, AI opponents, local pass-and-play, online tables, practice drills, and slow-motion replays.',
+      rules: [
+        'Break from behind the head string; at least 4 object balls must hit a rail or 1 must be pocketed.',
+        'The table remains open after the break. Legally pocket a Solid (1–7) or Stripe (9–15) to claim your group.',
+        'Clear your group, tap a pocket to call the 8-ball shot, and pocket it cleanly without scratching to win.',
+      ],
+      aiNote: 'Physics-simulated Easy, Medium, and Hard AI using the exact same shot engine as players.',
+    },
   },
 };

@@ -41,11 +41,11 @@ service cloud.firestore {
     }
 
     function isValidGameType(gt) {
-      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee', 'encore', 'catan', 'breakout', 'pacman', 'suko', 'spaceinvaders', 'galaga', 'petch', 'bookworm', 'blockdrop'];
+      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee', 'encore', 'catan', 'breakout', 'pacman', 'suko', 'spaceinvaders', 'galaga', 'petch', 'bookworm', 'blockdrop', 'pool'];
     }
 
     function isValidRoomGameType(gt) {
-      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee', 'encore', 'catan'];
+      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee', 'encore', 'catan', 'pool'];
     }
 
     function isRoomParticipant(room) {

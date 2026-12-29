@@ -24,6 +24,8 @@ import { PetchGame } from './games/petch/PetchGame';
 import { BookwormGame } from './games/bookworm/BookwormGame';
 import { BlockDropGame } from './games/blockdrop/BlockDropGame';
 import { CatanGame } from './games/catan/CatanGame';
+import { PoolGame } from './games/pool/ui/PoolGame';
+import type { PoolRoomState } from './games/pool/core/types';
 import { GAME_CATALOG, HERO_IMAGE, getGameById } from './data/games';
 import {
   closeExpiredRoom,
@@ -56,7 +58,7 @@ import type {
 } from './types/game';
 
 function isUnifiedLobbyGame(gameType: GameType): boolean {
-  return gameType === 'yahtzee' || gameType === 'encore' || gameType === 'catan';
+  return gameType === 'yahtzee' || gameType === 'encore' || gameType === 'catan' || gameType === 'pool';
 }
 
 function ParlorApp() {
@@ -455,10 +457,10 @@ function ParlorApp() {
   }
 
   const inGame = Boolean(session && user);
-  const isFullBleedGame = inGame && session?.gameType === 'catan';
+  const isFullBleedGame = inGame && (session?.gameType === 'catan' || session?.gameType === 'pool');
 
   return (
-    <div className={isFullBleedGame ? 'h-screen overflow-hidden flex flex-col bg-[#1E3354] text-[#17201C]' : 'min-h-screen flex flex-col bg-[#F4F2EC] text-[#17201C]'}>
+    <div className={isFullBleedGame ? 'h-screen overflow-hidden flex flex-col bg-[#0E1713] text-[#17201C]' : 'min-h-screen flex flex-col bg-[#F4F2EC] text-[#17201C]'}>
       {!inGame && (
         <TopBar
           activeSection={section}
@@ -576,6 +578,16 @@ function ParlorApp() {
               onStart={() => {
                 void startYahtzeeRoom(liveRoom).catch(() => {});
               }}
+            />
+          ) : session.gameType === 'pool' ? (
+            <PoolGame
+              user={user}
+              room={session.kind === 'room' ? (liveRoom as GameRoom<PoolRoomState>) : null}
+              openRooms={publicRooms.filter((r) => r.gameType === 'pool')}
+              onJoinRoom={(id) => void openAndJoinRoom(id)}
+              onCreateRoom={(opts) => void handleCreateDirectRoom('pool', opts)}
+              creatingRoom={creatingRoom}
+              onBack={handleLeaveGame}
             />
           ) : session.gameType === 'catan' ? (
             <CatanGame

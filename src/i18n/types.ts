@@ -224,5 +224,5 @@ export interface LocaleBundle {
     zenMode: string;
     reducedMotion: string;
   };
-  games: Record<GameType, LocalizedGameText>;
+  games: Partial<Record<GameType, LocalizedGameText>>;
 }

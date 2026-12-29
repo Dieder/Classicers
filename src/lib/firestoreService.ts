@@ -17,6 +17,7 @@ import {
 import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import { isRoomExpired, TABLE_EXPIRED_REASON } from './roomExpiry';
+import { buildInitialPoolRoomState } from '../games/pool/core/GameEngine';
 import type {
   AnyRoomState,
   GameRoom,
@@ -64,6 +65,8 @@ export function getInitialStateForGame(gameType: GameType): AnyRoomState {
         revealedSecret: [],
         maxTurns: 10,
       };
+    case 'pool':
+      return buildInitialPoolRoomState();
     case 'yahtzee':
     case 'encore':
     case 'catan':

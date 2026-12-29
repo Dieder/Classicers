@@ -100,7 +100,20 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const t = LOCALES[lang];
 
   const getGameText = useCallback(
-    (gameType: GameType): LocalizedGameText => t.games[gameType] ?? EN.games[gameType],
+    (gameType: GameType): LocalizedGameText => {
+      const localized = t.games[gameType] ?? EN.games[gameType];
+      if (localized) return localized;
+      return {
+        title: gameType.charAt(0).toUpperCase() + gameType.slice(1),
+        subtitle: '',
+        players: '1–2 Players',
+        duration: '10–20 min',
+        difficultyLabel: 'Medium',
+        description: '',
+        rules: ['', '', ''],
+        aiNote: '',
+      };
+    },
     [t],
   );
 
