@@ -317,7 +317,7 @@ export const DIFFICULTY_CONFIGS: Record<BookwormDifficulty, DifficultyConfig> = 
     hintLimit: Infinity,
     minimumWordLength: 3,
     scramblePenalty: 0,
-    greenBonusChance: 0.08,
+    greenBonusChance: 0.22,
     summary: 'Very low fire · Unlimited hints · 3+ letters · Free scramble',
   },
   EASY: {
@@ -329,7 +329,7 @@ export const DIFFICULTY_CONFIGS: Record<BookwormDifficulty, DifficultyConfig> = 
     hintLimit: 10,
     minimumWordLength: 3,
     scramblePenalty: 100,
-    greenBonusChance: 0.07,
+    greenBonusChance: 0.18,
     summary: 'Low fire · 10 hints · 3+ letters · -100 scramble',
   },
   NORMAL: {
@@ -341,7 +341,7 @@ export const DIFFICULTY_CONFIGS: Record<BookwormDifficulty, DifficultyConfig> = 
     hintLimit: 5,
     minimumWordLength: 3,
     scramblePenalty: 250,
-    greenBonusChance: 0.05,
+    greenBonusChance: 0.15,
     summary: 'Standard fire · 5 hints · 3+ letters · -250 scramble',
   },
   HARD: {
@@ -353,7 +353,7 @@ export const DIFFICULTY_CONFIGS: Record<BookwormDifficulty, DifficultyConfig> = 
     hintLimit: 3,
     minimumWordLength: 4,
     scramblePenalty: 500,
-    greenBonusChance: 0.04,
+    greenBonusChance: 0.12,
     summary: 'High fire · 3 hints · 4+ letters · -500 scramble',
   },
   EXPERT: {
@@ -365,7 +365,7 @@ export const DIFFICULTY_CONFIGS: Record<BookwormDifficulty, DifficultyConfig> = 
     hintLimit: 1,
     minimumWordLength: 4,
     scramblePenalty: 1000,
-    greenBonusChance: 0.03,
+    greenBonusChance: 0.1,
     summary: 'Very high fire · 1 hint · 4+ letters · -1,000 scramble',
   },
 };
@@ -394,7 +394,7 @@ export const MODE_META: Record<
     badge: '3 min · Recommended',
     autoHintBaseSec: 7,
     description:
-      'Race a 180s clock! Longer words reward +1s to +12s, combos multiply up to 3×, bonus words pay +500 pts & +10s, and auto-hints trigger after 7s.',
+      'Race a 180s clock! Longer words reward +1s to +12s, combos multiply up to 3×, the long bonus word pays 2× points & +10s, and auto-hints trigger after 7s.',
   },
   SURVIVAL: {
     id: 'SURVIVAL',

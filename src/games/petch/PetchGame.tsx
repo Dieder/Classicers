@@ -19,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
+import { useI18n } from '../../i18n/LanguageContext';
 import { PetchEngine } from './engine';
 import {
   loadPetchHighScores,
@@ -56,6 +57,7 @@ interface PetchGameProps {
 type ModalPanel = null | 'settings' | 'highscores' | 'howtoplay';
 
 export function PetchGame({ user, onBack }: PetchGameProps) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<PetchEngine | null>(null);
@@ -293,7 +295,7 @@ export function PetchGame({ user, onBack }: PetchGameProps) {
           className="inline-flex items-center gap-2 text-sm font-medium text-[#2F3B35] hover:text-[#0F4C35] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Parlor
+          {t.quickGame.back}
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -949,7 +951,7 @@ export function PetchGame({ user, onBack }: PetchGameProps) {
             {/* Tablehouse Cloud Leaderboard */}
             <div>
               <h4 className="text-xs font-semibold uppercase tracking-wider text-[#5C6963] mb-2">
-                Tablehouse Cloud Top 10
+                Classicers Cloud Top 10
               </h4>
               {cloudLeaders.length === 0 ? (
                 <p className="text-xs text-[#5C6963]">No cloud Petch scores yet.</p>

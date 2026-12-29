@@ -73,6 +73,7 @@ export function Clever4EverGameView({
   const [rollTrigger, setRollTrigger] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
   const [selectedDieId, setSelectedDieId] = useState<number | null>(null);
+  const [inspectPlayerIdx, setInspectPlayerIdx] = useState<number | null>(null);
   const [showToast, setShowToast] = useState(false);
   const recordedRef = useRef<number | null>(null);
 
@@ -80,6 +81,7 @@ export function Clever4EverGameView({
     const mode: CleverMode = playerCount > 1 ? 'classic' : 'solo';
     recordedRef.current = null;
     setSelectedDieId(null);
+    setInspectPlayerIdx(null);
     setIsAnimating(false);
     setState(createC4Game({ mode, players: buildPlayers(user, mode, playerCount) }));
   }, [playerCount, resetSignal, user]);
@@ -115,6 +117,9 @@ export function Clever4EverGameView({
 
   const viewingIdx = state.phase === 'passiveOffer' && state.passivePlayerIndex !== null ? state.passivePlayerIndex : state.activePlayerIndex;
   const viewingPlayer = state.players[viewingIdx];
+  const displayedIdx = inspectPlayerIdx !== null && inspectPlayerIdx < state.players.length ? inspectPlayerIdx : viewingIdx;
+  const displayedPlayer = state.players[displayedIdx];
+  const isInspectingOpponent = inspectPlayerIdx !== null && inspectPlayerIdx !== viewingIdx;
   const isHumanTurn = !viewingPlayer.isAi && state.phase !== 'gameOver';
 
   useEffect(() => {
@@ -183,7 +188,7 @@ export function Clever4EverGameView({
   };
 
   const handlePickTarget = (t: C4Target) => {
-    if (!isHumanTurn || isAnimating) return;
+    if (!isHumanTurn || isAnimating || isInspectingOpponent) return;
     if (state.phase === 'freeBonus') {
       rcAudio.bonusUnlock();
       setState((p) => applyC4FreeBonus(p, t));
@@ -205,19 +210,29 @@ export function Clever4EverGameView({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-1.5">
-        {state.players.map((p, idx) => (
-          <div
-            key={p.id}
-            className={`px-3 py-1 rounded-xl border text-xs flex items-center gap-2 ${
-              idx === viewingIdx && state.phase !== 'gameOver'
-                ? 'bg-amber-400/20 border-amber-400 text-amber-100'
-                : 'bg-[#1A1C1E] border-white/15 text-slate-200'
-            }`}
-          >
-            <span className="font-semibold">{p.name}</span>
-            <span className="font-mono font-black">{computeC4Scores(p.sheet).total} pt</span>
-          </div>
-        ))}
+        {state.players.map((p, idx) => {
+          const isTurn = idx === viewingIdx && state.phase !== 'gameOver';
+          const isDisplayed = idx === displayedIdx;
+          return (
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                if (idx === viewingIdx || inspectPlayerIdx === idx) setInspectPlayerIdx(null);
+                else setInspectPlayerIdx(idx);
+              }}
+              className={`px-3 py-1 rounded-xl border text-xs flex items-center gap-2 cursor-pointer transition-all ${
+                isTurn
+                  ? 'bg-amber-400/20 border-amber-400 text-amber-100'
+                  : 'bg-[#1A1C1E] border-white/15 text-slate-200 hover:border-white/40'
+              } ${isDisplayed && isInspectingOpponent ? 'ring-2 ring-cyan-400 border-cyan-400' : ''}`}
+              title={idx === viewingIdx ? 'Eigen scoreblad' : `Bekijk scoreblad van ${p.name}`}
+            >
+              <span className="font-semibold">{p.name}</span>
+              <span className="font-mono font-black">{computeC4Scores(p.sheet).total} pt</span>
+            </button>
+          );
+        })}
         <div className="ml-auto flex items-center gap-1.5 text-[11px] text-slate-300">
           <span className="opacity-70">Rondebonussen:</span>
           <BonusIcon kind="reroll" size="xs" title="Ronde 1" className={state.round >= 1 ? 'ring-1 ring-amber-300' : 'opacity-40'} />
@@ -236,12 +251,14 @@ export function Clever4EverGameView({
             selectedDieId={selectedDieId}
             hintedDieId={null}
             canSelectDice={isHumanTurn && !isAnimating && (state.phase === 'selectDie' || state.phase === 'passiveOffer' || state.phase === 'extraDie')}
+            canRoll={isHumanTurn && !isAnimating && (state.phase === 'readyToRoll' || state.phase === 'selectDie') && state.rollsLeft > 0}
             animationSpeed={settings.animationSpeed}
             reducedMotion={settings.reducedMotion}
             onSelectDie={(id) => {
               rcAudio.dieSelect();
               setSelectedDieId((prev) => (prev === id ? null : id));
             }}
+            onRoll={() => handleRoll(false)}
             onRollAnimationComplete={() => {
               rcAudio.diceRoll();
               setIsAnimating(false);
@@ -368,19 +385,33 @@ export function Clever4EverGameView({
           </div>
         </div>
 
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-7 space-y-2">
+          {isInspectingOpponent && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cyan-950/90 border border-cyan-400/50 text-cyan-100 text-xs">
+              <span>Scoreblad van <strong>{displayedPlayer.name}</strong> (alleen-lezen)</span>
+              <button
+                type="button"
+                onClick={() => setInspectPlayerIdx(null)}
+                className="px-2.5 py-1 rounded-lg bg-cyan-400 text-slate-950 font-semibold hover:bg-cyan-300 cursor-pointer"
+              >
+                Terug naar {viewingPlayer.name}
+              </button>
+            </div>
+          )}
           <Clever4EverSheet
-            sheet={viewingPlayer.sheet}
-            validTargets={validTargets}
-            isBonusBanner={Boolean(activeBonus)}
+            sheet={displayedPlayer.sheet}
+            validTargets={isInspectingOpponent ? [] : validTargets}
+            isBonusBanner={!isInspectingOpponent && Boolean(activeBonus)}
             helperBanner={
-              activeBonus
-                ? `${activeBonus.effect.label} — klik direct een oplichtend vakje.`
-                : state.polishDelta !== 0
-                  ? `Zilver polijsten actief (${state.polishDelta > 0 ? '+' : ''}${state.polishDelta}) — klik direct een vakje.`
-                  : validTargets.length > 0
-                    ? 'Klik direct op een oplichtend vakje om meteen in te vullen!'
-                    : null
+              isInspectingOpponent
+                ? `Scoreblad van ${displayedPlayer.name} (alleen-lezen)`
+                : activeBonus
+                  ? `${activeBonus.effect.label} — klik direct een oplichtend vakje.`
+                  : state.polishDelta !== 0
+                    ? `Zilver polijsten actief (${state.polishDelta > 0 ? '+' : ''}${state.polishDelta}) — klik direct een vakje.`
+                    : validTargets.length > 0
+                      ? 'Klik direct op een oplichtend vakje om meteen in te vullen!'
+                      : null
             }
             onPickTarget={handlePickTarget}
           />
@@ -421,6 +452,7 @@ export function Clever4EverGameView({
                 type="button"
                 onClick={() => {
                   recordedRef.current = null;
+                  setInspectPlayerIdx(null);
                   const mode: CleverMode = playerCount > 1 ? 'classic' : 'solo';
                   setState(createC4Game({ mode, players: buildPlayers(user, mode, playerCount) }));
                 }}

@@ -273,29 +273,39 @@ export function pickProgressiveHint(
 }
 
 /**
- * Picks an achievable, fun bonus word (prefers 4–7 letters) actually present on the board.
+ * Picks a long, achievable bonus word (prefers 6–10 letters, falling back to 5 then 4)
+ * that is currently formable on the board.
  */
 export function findBonusWordCandidate(
   board: TileData[][],
   dict: BookwormDictionary,
-  minLength = 4,
+  minLength = 5,
   excludeWord?: string,
 ): WordMatch | null {
-  const candidates = findWordsOnBoard(board, dict, Math.max(4, minLength), {
-    maxResults: 30,
-    maxVisits: 20000,
-  }).filter((c) => c.word !== excludeWord);
-
-  if (candidates.length === 0) {
-    const fallback = findWordsOnBoard(board, dict, 3, { maxResults: 10, maxVisits: 12000 }).filter(
+  const tryMin = (len: number, maxVisits: number) =>
+    findWordsOnBoard(board, dict, len, { maxResults: 40, maxVisits }).filter(
       (c) => c.word !== excludeWord,
     );
-    return fallback[0] ?? null;
-  }
 
-  const sweetSpot = candidates.filter((c) => c.word.length >= 5 && c.word.length <= 7);
-  if (sweetSpot.length > 0) return sweetSpot[0];
-  return candidates[0];
+  let candidates = tryMin(Math.max(6, minLength), 34000);
+  if (candidates.length === 0) {
+    candidates = tryMin(Math.max(5, minLength), 28000);
+  }
+  if (candidates.length === 0) {
+    candidates = tryMin(Math.max(4, minLength), 22000);
+  }
+  if (candidates.length === 0) {
+    candidates = tryMin(3, 14000);
+  }
+  if (candidates.length === 0) return null;
+
+  candidates.sort((a, b) => {
+    if (b.word.length !== a.word.length) return b.word.length - a.word.length;
+    if (b.estimatedScore !== a.estimatedScore) return b.estimatedScore - a.estimatedScore;
+    return a.word.localeCompare(b.word);
+  });
+
+  return candidates[0] ?? null;
 }
 
 export function isWordStillOnBoard(

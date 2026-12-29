@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -11,7 +11,6 @@ import {
   Play,
   RotateCcw,
   Settings,
-  Shuffle,
   Snowflake,
   Sparkles,
   Target,
@@ -23,6 +22,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
+import { useI18n } from '../../i18n/LanguageContext';
 import { BookwormAudio } from './audio';
 import {
   findBonusWordCandidate,
@@ -45,6 +45,7 @@ import {
   getExtraSecondsForWord,
   getProgressiveParams,
   getRareLetters,
+  getScarcityDotCount,
   isAdjacent,
   isModeWithBurning,
   isTimedMode,
@@ -70,7 +71,6 @@ import {
 import {
   ACHIEVEMENTS,
   AUTO_HINT_META,
-  BONUS_WORD_POINTS,
   BONUS_WORD_TIME_SECONDS,
   BURNING_EXTINGUISH_POINTS,
   BURNING_EXTINGUISH_TIME_SECONDS,
@@ -137,7 +137,90 @@ function formatClock(sec: number): string {
   return `${m}:${String(r).padStart(2, '0')}`;
 }
 
+const DUST_PARTICLE_OFFSETS: ReadonlyArray<{ dx: number; dy: number; size: number }> = [
+  { dx: -26, dy: -22, size: 7 },
+  { dx: 0, dy: -30, size: 6 },
+  { dx: 26, dy: -20, size: 7 },
+  { dx: 30, dy: 4, size: 6 },
+  { dx: 22, dy: 24, size: 8 },
+  { dx: -2, dy: 28, size: 6 },
+  { dx: -24, dy: 22, size: 7 },
+  { dx: -30, dy: 2, size: 6 },
+];
+
+function LexMascot({ chomping, worried }: { chomping?: boolean; worried?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 88 72"
+      className={`w-16 h-13 shrink-0 select-none ${
+        chomping ? 'bw-lex-chomping' : 'bw-lex-idle'
+      }`}
+      aria-hidden="true"
+    >
+      {/* Book cover peeking under Lex */}
+      <path
+        d="M8 54 C24 48, 38 50, 44 54 C50 50, 64 48, 80 54 L80 65 C64 60, 50 61, 44 65 C38 61, 24 60, 8 65 Z"
+        fill="#7C2D12"
+        stroke="#431407"
+        strokeWidth="2"
+      />
+      <path
+        d="M11 52 C25 46, 38 48, 44 52 C50 48, 63 46, 77 52 L77 60 C63 55, 50 56, 44 60 C38 56, 25 55, 11 60 Z"
+        fill="#FEF3C7"
+        stroke="#D97706"
+        strokeWidth="1"
+      />
+      {/* Bookworm segmented body */}
+      <ellipse cx="27" cy="48" rx="11" ry="9" fill="#16A34A" stroke="#14532D" strokeWidth="2" />
+      <ellipse cx="36" cy="43" rx="11" ry="10" fill="#22C55E" stroke="#14532D" strokeWidth="2" />
+      {/* Tail highlight */}
+      <circle cx="24" cy="45" r="2.2" fill="#86EFAC" opacity="0.7" />
+      {/* Head */}
+      <circle cx="52" cy="30" r="17" fill="#4ADE80" stroke="#14532D" strokeWidth="2.2" />
+      <ellipse cx="47" cy="20" rx="5" ry="2.6" fill="#BBF7D0" opacity="0.65" />
+      {/* Tiny bowtie / collar */}
+      <polygon points="44,44 52,47 44,50" fill="#B91C1C" />
+      <polygon points="60,44 52,47 60,50" fill="#B91C1C" />
+      <circle cx="52" cy="47" r="2.2" fill="#FDE047" />
+      {/* Glasses */}
+      <circle cx="46" cy="28" r="6" fill="#FFFFFF" stroke="#CA8A04" strokeWidth="2" />
+      <circle cx="59" cy="28" r="6" fill="#FFFFFF" stroke="#CA8A04" strokeWidth="2" />
+      <line x1="52" y1="28" x2="53" y2="28" stroke="#CA8A04" strokeWidth="2" />
+      <circle cx="47.2" cy="28" r="2.4" fill="#17201C" />
+      <circle cx="60.2" cy="28" r="2.4" fill="#17201C" />
+      <circle cx="48" cy="27" r="0.9" fill="#FFFFFF" />
+      <circle cx="61" cy="27" r="0.9" fill="#FFFFFF" />
+      {/* Mouth */}
+      {chomping ? (
+        <ellipse cx="52" cy="38" rx="5.5" ry="4.5" fill="#7F1D1D" stroke="#14532D" strokeWidth="1.4" />
+      ) : worried ? (
+        <path
+          d="M47 39 Q52 35 57 39"
+          fill="none"
+          stroke="#14532D"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      ) : (
+        <path
+          d="M46 37 Q52 43 58 37"
+          fill="none"
+          stroke="#14532D"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      )}
+      {/* Little antennae */}
+      <path d="M44 15 Q40 8 36 8" fill="none" stroke="#14532D" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="35.5" cy="8" r="2.2" fill="#FACC15" stroke="#854D0E" strokeWidth="1" />
+      <path d="M58 14 Q62 7 66 7" fill="none" stroke="#14532D" strokeWidth="2" strokeLinecap="round" />
+      <circle cx="66.5" cy="7" r="2.2" fill="#FACC15" stroke="#854D0E" strokeWidth="1" />
+    </svg>
+  );
+}
+
 export function BookwormGame({ user, onBack }: BookwormGameProps) {
+  const { t } = useI18n();
   const audioRef = useRef<BookwormAudio | null>(null);
   const rngRef = useRef<SeededRng>(new SeededRng(Date.now()));
   const dictRef = useRef<BookwormDictionary | null>(null);
@@ -170,6 +253,8 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
   const [selectedPath, setSelectedPath] = useState<Coord[]>([]);
   const [cursor, setCursor] = useState<Coord>({ row: 3, col: 3 });
   const [removingIds, setRemovingIds] = useState<Set<string>>(new Set());
+  const [dropWave, setDropWave] = useState(0);
+  const [scrambleWave, setScrambleWave] = useState(0);
   const [shakingInvalid, setShakingInvalid] = useState(false);
 
   const [score, setScore] = useState(0);
@@ -314,13 +399,16 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
   const nextComboPreview = comboTimer > 0 ? comboCount + 1 : 1;
   const comboMult = getComboMultiplier(comboCount);
 
+  const isCurrentWordBonus = Boolean(bonusWord) && currentWord === bonusWord;
+
   const potentialScore = useMemo(() => {
     if (selectedTiles.length === 0) return 0;
     return calculateWordScore(selectedTiles, level, {
       comboCount: nextComboPreview,
       doubleScoreActive: doubleScoreTimer > 0,
+      isBonusWord: isCurrentWordBonus,
     }).total;
-  }, [selectedTiles, level, nextComboPreview, doubleScoreTimer]);
+  }, [selectedTiles, level, nextComboPreview, doubleScoreTimer, isCurrentWordBonus]);
 
   const highScoreForMode = useMemo(() => {
     const list = highScores[mode] ?? [];
@@ -342,7 +430,7 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
       if (currentBonus && currentBonus !== exclude && isWordStillOnBoard(targetBoard, currentBonus, dict)) {
         return currentBonus;
       }
-      const next = findBonusWordCandidate(targetBoard, dict, 4, exclude);
+      const next = findBonusWordCandidate(targetBoard, dict, 5, exclude);
       return next?.word ?? '';
     },
     [],
@@ -735,11 +823,11 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
         dict,
         DIFFICULTY_CONFIGS[effDiff].minimumWordLength,
         {
-          initialGreenCount: nextMode === 'RELAXED' ? 2 : 1,
+          initialGreenCount: nextMode === 'RELAXED' ? 3 : 2,
           seedPrefix: nextMode === 'DAILY' ? effDate : undefined,
         },
       );
-      const initialBonus = findBonusWordCandidate(generated, dict, 4)?.word ?? '';
+      const initialBonus = findBonusWordCandidate(generated, dict, 5)?.word ?? '';
       const startSecs =
         nextMode === 'TIME_ATTACK'
           ? TIME_ATTACK_START_SECONDS
@@ -838,7 +926,7 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
     setScramblesUsed(savedRun.scramblesUsed);
     setElapsedSeconds(savedRun.elapsedSeconds);
     setRemainingSeconds(savedRun.remainingSeconds ?? TIME_ATTACK_START_SECONDS);
-    setBonusWord(savedRun.bonusWord || findBonusWordCandidate(savedRun.board, dict, 4)?.word || '');
+    setBonusWord(savedRun.bonusWord || findBonusWordCandidate(savedRun.board, dict, 5)?.word || '');
     setPowerUps(savedRun.powerUps ?? emptyPowerUps());
     setDailyDate(savedRun.dailyDate);
     setDailyObjectives(savedRun.dailyObjectives ?? []);
@@ -878,11 +966,16 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
     const nextCombo = comboTimer > 0 ? comboCount + 1 : 1;
     const nextMaxCombo = Math.max(maxCombo, nextCombo);
 
+    const hitBonusWord = Boolean(bonusWord) && validation.word === bonusWord;
     const calc = calculateWordScore(usedTiles, level, {
       comboCount: nextCombo,
       doubleScoreActive: doubleScoreTimer > 0,
+      isBonusWord: hitBonusWord,
     });
     const removedBurning = usedTiles.filter((t) => t.burning).length;
+    const goldOrGreenCount = usedTiles.filter(
+      (t) => t.type === 'GOLD' || t.type === 'GREEN',
+    ).length;
     const usedSpecial = usedTiles.filter(
       (t) =>
         t.type === 'GREEN' ||
@@ -892,12 +985,10 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
     ).length;
     const usedDiamonds = usedTiles.filter((t) => t.type === 'DIAMOND').length;
     const hasRare = usedTiles.some((t) => RARE_LETTERS.has(t.letter));
-    const hitBonusWord = Boolean(bonusWord) && validation.word === bonusWord;
 
-    // Rewards: Burning extinguish (+100 pts, +3s), Bonus Word (+500 pts, +10s), Length (+time)
+    // Rewards: Burning extinguish (+100 pts, +3s), Long Bonus Word (2× word score, +10s), Length (+time)
     const burnBonusPts = removedBurning * BURNING_EXTINGUISH_POINTS;
-    const bonusWordPts = hitBonusWord ? BONUS_WORD_POINTS : 0;
-    const totalWordPts = calc.total + burnBonusPts + bonusWordPts;
+    const totalWordPts = calc.total + burnBonusPts;
 
     const extraSeconds = isTimedMode(mode)
       ? getExtraSecondsForWord(validation.word.length, level) +
@@ -933,7 +1024,7 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
 
     const bonusToSpawn = determineBonusTileType(
       validation.word.length,
-      usedSpecial > 0,
+      goldOrGreenCount,
       difficulty,
       rngRef.current,
     );
@@ -958,9 +1049,10 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
 
     const parts = [`+${totalWordPts.toLocaleString()} pts`];
     if (nextCombo >= 2) parts.push(`COMBO ${getComboMultiplier(nextCombo)}×`);
-    if (hitBonusWord) parts.push(`BONUS WORD!`);
+    if (hitBonusWord) parts.push(`BONUS WORD 2×!`);
+    if (bonusToSpawn) parts.push(`+${TILE_TYPE_META[bonusToSpawn].label} Tile!`);
     if (awardedPowerUp) parts.push(`+${POWERUP_META[awardedPowerUp].label}`);
-    showToast(parts.join(' · '), 2400);
+    showToast(parts.join(' · '), 2600);
 
     // Update persistent stats & achievements
     const statsCopy: BookwormLocalStats = { ...localStats };
@@ -994,7 +1086,7 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
       return { ...obj, progress, completed: progress >= obj.target };
     });
 
-    const animMs = settings.reducedMotion ? 80 : 250;
+    const animMs = settings.reducedMotion ? 80 : 460;
     window.setTimeout(() => {
       const { nextBoard: gravBoard } = applyGravityAndRefill(
         curBoard,
@@ -1017,6 +1109,7 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
         const burnRes = advanceBurningTiles(gravBoard, difficulty, nextLevel, rngRef.current, {
           allowSpawn: true,
           kindFilter: 'TURN',
+          lastWordLength: validation.word.length,
         });
         finalBoard = burnRes.nextBoard;
         fireGameOver = burnRes.gameOver;
@@ -1030,6 +1123,7 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
       );
 
       setBoard(finalBoard);
+      setDropWave((w) => w + 1);
       setRemovingIds(new Set());
       setSelectedPath([]);
       setScore(nextScore);
@@ -1185,6 +1279,7 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
           rngRef.current,
         );
         setBoard(scrambled);
+        setScrambleWave((w) => w + 1);
         setBonusWord(ensureValidBonusWord(scrambled, bonusWord));
         setSelectedPath([]);
         setActiveHint(null);
@@ -1257,6 +1352,7 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
 
     const nextBonus = ensureValidBonusWord(nextBoard, bonusWord);
     setBoard(nextBoard);
+    setScrambleWave((w) => w + 1);
     setBonusWord(nextBonus);
     setScore(nextScore);
     setScramblesUsed((s) => s + 1);
@@ -1444,7 +1540,7 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
           className="inline-flex items-center gap-2 text-sm font-medium text-[#2F3B35] hover:text-[#0F4C35] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Parlor
+          {t.quickGame.back}
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1538,9 +1634,9 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
                 Bookworm
               </h1>
               <p className="text-sm sm:text-base text-[#E2D6BE] max-w-lg leading-relaxed">
-                Fast, rewarding word play with <strong>Time Attack</strong> rewards (+1s to +12s),
-                8-second <strong>combos</strong> up to 3×, active <strong>bonus words</strong>,
-                automatic progressive hints, power-ups, and 3 burning hazards.
+                Form words so Lex crumbles tiles to dust! Earn <strong>Gold</strong> for 5+ letters,{' '}
+                <strong>Sapphire &amp; Diamond</strong> by combining 2+ bonus tiles, and chase the
+                long <strong>2× Bonus Word</strong> below the board.
               </p>
 
               {/* Step 1: Choose Dictionary Language before starting */}
@@ -1815,45 +1911,38 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
                     </div>
                   </div>
 
-                  {/* Active Bonus Word + Combo Bar */}
-                  <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#1D1610]/85 border border-amber-400/35 text-xs">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <Target className="w-4 h-4 text-amber-300 shrink-0" />
-                      <span className="text-[#D9CBB0]">Bonus Word:</span>
-                      <span className="font-mono font-bold text-sm text-amber-300 tracking-wider">
-                        {bonusWord || '—'}
-                      </span>
-                      <span className="text-[10px] text-emerald-300 hidden sm:inline">
-                        (+{BONUS_WORD_POINTS}{isTimedMode(mode) ? ` & +${BONUS_WORD_TIME_SECONDS}s` : ''})
-                      </span>
-                    </div>
-
-                    {comboTimer > 0 && comboCount >= 1 && (
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-mono font-bold text-amber-300">
-                          COMBO {comboMult}×
-                        </span>
-                        <div className="w-16 h-1.5 rounded-full bg-white/15 overflow-hidden">
-                          <div
-                            className="h-full bg-amber-400 transition-all duration-300"
-                            style={{ width: `${(comboTimer / COMBO_WINDOW_SECONDS) * 100}%` }}
-                          />
+                  {/* Combo & Double Score Bar (shown when active) */}
+                  {(comboTimer > 0 && comboCount >= 1) || doubleScoreTimer > 0 ? (
+                    <div className="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-[#1D1610]/85 border border-amber-400/35 text-xs">
+                      {comboTimer > 0 && comboCount >= 1 ? (
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="font-mono font-bold text-amber-300">
+                            COMBO {comboMult}×
+                          </span>
+                          <div className="w-20 h-1.5 rounded-full bg-white/15 overflow-hidden">
+                            <div
+                              className="h-full bg-amber-400 transition-all duration-300"
+                              style={{ width: `${(comboTimer / COMBO_WINDOW_SECONDS) * 100}%` }}
+                            />
+                          </div>
                         </div>
-                      </div>
-                    )}
-                    {doubleScoreTimer > 0 && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/30 border border-amber-300 text-amber-200 font-mono text-[11px]">
-                        <Zap className="w-3 h-3" /> 2× Score {doubleScoreTimer}s
-                      </span>
-                    )}
-                  </div>
+                      ) : (
+                        <span className="text-[#D9CBB0] font-mono">Keep chaining words!</span>
+                      )}
+                      {doubleScoreTimer > 0 && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/30 border border-amber-300 text-amber-200 font-mono text-[11px]">
+                          <Zap className="w-3 h-3" /> 2× Score {doubleScoreTimer}s
+                        </span>
+                      )}
+                    </div>
+                  ) : null}
 
                   {/* 7x7 Parchment Tile Grid */}
                   <div className="relative w-full max-w-[468px] mx-auto">
                     <div
                       ref={boardRef}
                       onPointerMove={handleBoardPointerMove}
-                      className={`relative grid grid-cols-7 gap-1.5 sm:gap-2 p-2.5 sm:p-3 rounded-2xl bg-[#1A140F] border-2 border-[#7C6042] shadow-inner select-none touch-none ${
+                      className={`relative grid grid-cols-7 gap-1.5 sm:gap-2 p-2.5 sm:p-3 rounded-2xl bg-[#1A140F] border-2 border-[#7C6042] shadow-inner select-none touch-none overflow-hidden ${
                         shakingInvalid ? 'ring-2 ring-red-500' : ''
                       }`}
                     >
@@ -1888,71 +1977,185 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
                             ? BURNING_KIND_META[tile.burningKind ?? 'RED']
                             : null;
                           const meta = TILE_TYPE_META[tile.type];
+                          const scarcityDots = getScarcityDotCount(tile.baseValue);
+                          const isDropping =
+                            !isRemoving &&
+                            !settings.reducedMotion &&
+                            dropWave > 0 &&
+                            (Boolean(tile.isNew) || (tile.fallDistance ?? 0) > 0);
+                          const isScrambled =
+                            !isRemoving && !isDropping && !settings.reducedMotion && scrambleWave > 0;
+                          const dustColor = tile.burning
+                            ? '#FB923C'
+                            : tile.type === 'GOLD'
+                              ? '#FDE047'
+                              : tile.type === 'GREEN'
+                                ? '#86EFAC'
+                                : tile.type === 'SAPPHIRE'
+                                  ? '#93C5FD'
+                                  : tile.type === 'DIAMOND'
+                                    ? '#A5F3FC'
+                                    : '#E7D3B0';
+                          const animStyle: Record<string, string | number> = {
+                            backgroundColor: isSelected
+                              ? '#15803D'
+                              : bMeta
+                                ? bMeta.bg
+                                : meta.bg,
+                            borderColor: isSelected
+                              ? '#86EFAC'
+                              : isHinted
+                                ? '#38BDF8'
+                                : bMeta
+                                  ? bMeta.border
+                                  : meta.border,
+                            color: isSelected ? '#FFFFFF' : bMeta ? bMeta.text : meta.text,
+                          };
+                          if (isDropping) {
+                            animStyle['--bw-fall'] = Math.max(1, tile.fallDistance ?? 1);
+                            animStyle['--bw-start-opacity'] = tile.isNew ? 0.2 : 0.96;
+                            animStyle.animationDelay = `${c * 24 + (GRID_ROWS - 1 - r) * 14}ms`;
+                          }
 
                           return (
-                            <button
-                              key={tile.id}
-                              type="button"
-                              data-bw-cell="1"
-                              data-row={r}
-                              data-col={c}
-                              onPointerDown={(e) => {
-                                e.preventDefault();
-                                dragActiveRef.current = true;
-                                addOrToggleTile(r, c, false);
-                                setCursor({ row: r, col: c });
-                              }}
-                              style={{
-                                backgroundColor: isSelected
-                                  ? '#15803D'
-                                  : bMeta
-                                    ? bMeta.bg
-                                    : meta.bg,
-                                borderColor: isSelected
-                                  ? '#86EFAC'
-                                  : isHinted
-                                    ? '#38BDF8'
-                                    : bMeta
-                                      ? bMeta.border
-                                      : meta.border,
-                                color: isSelected ? '#FFFFFF' : bMeta ? bMeta.text : meta.text,
-                              }}
-                              className={`relative aspect-square rounded-lg sm:rounded-xl border-2 flex items-center justify-center font-display font-bold text-xl sm:text-2xl shadow-md transition-transform cursor-pointer ${
-                                isSelected
-                                  ? 'scale-105 z-20 ring-2 ring-emerald-200'
-                                  : 'hover:scale-[1.03]'
-                              } ${isHinted && !isSelected ? 'ring-2 ring-sky-300 z-20' : ''} ${
-                                isCursor && !isSelected ? 'outline outline-2 outline-amber-200/70' : ''
-                              } ${isRemoving ? 'scale-0 opacity-0 duration-200' : 'duration-150'} ${
-                                tile.burning && !settings.reducedMotion ? 'animate-pulse' : ''
-                              }`}
+                            <div
+                              key={`${tile.id}-${isDropping ? `d${dropWave}` : `s${scrambleWave}`}`}
+                              className="relative aspect-square"
                             >
-                              <span className="leading-none">{tile.letter}</span>
-                              <span className="absolute bottom-0.5 right-1 font-mono text-[9px] sm:text-[10px] opacity-75">
-                                {tile.baseValue}
-                              </span>
-                              {selOrder !== undefined && (
-                                <span className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-amber-300 text-[#1C150F] font-mono text-[10px] font-bold flex items-center justify-center shadow">
-                                  {selOrder}
-                                </span>
+                              <button
+                                type="button"
+                                data-bw-cell="1"
+                                data-row={r}
+                                data-col={c}
+                                title={`${tile.letter} (${tile.baseValue} pt${tile.baseValue === 1 ? '' : 's'}${
+                                  tile.type !== 'NORMAL' ? ` · ${meta.label}` : ''
+                                })`}
+                                onPointerDown={(e) => {
+                                  e.preventDefault();
+                                  dragActiveRef.current = true;
+                                  addOrToggleTile(r, c, false);
+                                  setCursor({ row: r, col: c });
+                                }}
+                                style={animStyle}
+                                className={`relative w-full h-full rounded-lg sm:rounded-xl border-2 flex items-center justify-center font-display font-bold text-xl sm:text-2xl shadow-md transition-transform cursor-pointer ${
+                                  isSelected
+                                    ? 'scale-105 z-20 ring-2 ring-emerald-200'
+                                    : 'hover:scale-[1.03]'
+                                } ${isHinted && !isSelected ? 'ring-2 ring-sky-300 z-20' : ''} ${
+                                  isCursor && !isSelected
+                                    ? 'outline outline-2 outline-amber-200/70'
+                                    : ''
+                                } ${
+                                  isRemoving
+                                    ? 'bw-tile-crumble z-30'
+                                    : isDropping
+                                      ? 'bw-tile-drop'
+                                      : isScrambled
+                                        ? 'bw-tile-scramble'
+                                        : 'duration-150'
+                                } ${
+                                  tile.burning && !isRemoving && !settings.reducedMotion
+                                    ? 'animate-pulse'
+                                    : ''
+                                }`}
+                              >
+                                <span className="leading-none">{tile.letter}</span>
+                                {scarcityDots > 0 && (
+                                  <span
+                                    aria-hidden="true"
+                                    className="pointer-events-none absolute bottom-1 right-1 flex items-center gap-[2px]"
+                                  >
+                                    {Array.from({ length: scarcityDots }).map((_, dotIdx) => (
+                                      <span
+                                        key={dotIdx}
+                                        className={`w-[5px] h-[5px] sm:w-[6px] sm:h-[6px] rounded-full border ${
+                                          tile.type === 'GOLD' && !isSelected
+                                            ? 'bg-amber-100 border-amber-900/80'
+                                            : tile.burning && !isSelected
+                                              ? 'bg-[#FDE047] border-red-950/90'
+                                              : 'bg-[#FACC15] border-[#854D0E]'
+                                        }`}
+                                      />
+                                    ))}
+                                  </span>
+                                )}
+                                {selOrder !== undefined && (
+                                  <span className="absolute -top-1.5 -left-1.5 w-4 h-4 rounded-full bg-amber-300 text-[#1C150F] font-mono text-[10px] font-bold flex items-center justify-center shadow">
+                                    {selOrder}
+                                  </span>
+                                )}
+                                {tile.burning && (
+                                  <Flame className="w-3.5 h-3.5 absolute top-0.5 right-0.5 text-amber-200" />
+                                )}
+                                {tile.burning && r === GRID_ROWS - 1 && (
+                                  <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1 rounded bg-black/80 text-amber-300 font-mono text-[9px]">
+                                    {tile.remainingTurns}
+                                  </span>
+                                )}
+                                {!tile.burning && tile.type !== 'NORMAL' && (
+                                  <span className="absolute top-0.5 left-1 font-mono text-[8px] font-bold opacity-85">
+                                    {tile.multiplier}×
+                                  </span>
+                                )}
+                              </button>
+
+                              {/* Crumble-to-dust particle burst */}
+                              {isRemoving && !settings.reducedMotion && (
+                                <div className="pointer-events-none absolute inset-0 z-40">
+                                  {DUST_PARTICLE_OFFSETS.map((pt, idx) => (
+                                    <span
+                                      key={idx}
+                                      className="bw-dust-mote absolute left-1/2 top-1/2 rounded-full"
+                                      style={
+                                        {
+                                          width: pt.size,
+                                          height: pt.size,
+                                          backgroundColor: dustColor,
+                                          '--dx': `${pt.dx}px`,
+                                          '--dy': `${pt.dy}px`,
+                                        } as CSSProperties
+                                      }
+                                    />
+                                  ))}
+                                </div>
                               )}
-                              {tile.burning && (
-                                <Flame className="w-3.5 h-3.5 absolute top-0.5 right-0.5 text-amber-200" />
-                              )}
-                              {tile.burning && r === GRID_ROWS - 1 && (
-                                <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 px-1 rounded bg-black/80 text-amber-300 font-mono text-[9px]">
-                                  {tile.remainingTurns}
-                                </span>
-                              )}
-                              {!tile.burning && tile.type !== 'NORMAL' && (
-                                <span className="absolute top-0.5 left-1 font-mono text-[8px] font-bold opacity-85">
-                                  {tile.multiplier}×
-                                </span>
-                              )}
-                            </button>
+                            </div>
                           );
                         }),
                       )}
+                    </div>
+
+                    {/* LONG BONUS WORD BAR — presented at the bottom of the board (2× points!) */}
+                    <div
+                      className={`mt-3 w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border transition-colors ${
+                        isCurrentWordBonus
+                          ? 'bg-emerald-950/90 border-emerald-300 shadow-lg'
+                          : 'bg-[#1D1610]/95 border-amber-400/50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0 flex-wrap">
+                        <Target className="w-4 h-4 text-amber-300 shrink-0" />
+                        <span className="text-[11px] uppercase tracking-wider text-[#D9CBB0] font-semibold">
+                          Bonus Word:
+                        </span>
+                        {bonusWord ? (
+                          <div className="flex items-center gap-1 flex-wrap">
+                            {bonusWord.split('').map((ch, idx) => (
+                              <span
+                                key={`${ch}-${idx}`}
+                                className="inline-flex items-center justify-center w-6 h-6 rounded bg-[#E8D5B5] border border-[#B89B72] text-[#2B2118] font-display font-bold text-xs shadow-sm"
+                              >
+                                {ch}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="font-mono text-sm text-[#D9CBB0]">—</span>
+                        )}
+                      </div>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/25 border border-amber-300/70 text-amber-200 font-mono text-[11px] font-bold shrink-0">
+                        2× POINTS{isTimedMode(mode) ? ` · +${BONUS_WORD_TIME_SECONDS}s` : ''}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -1987,8 +2190,8 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
                         <span className="text-[#B8A58B]">Drag or click adjacent letters.</span>
                       ) : currentValidation.valid ? (
                         <span className="text-emerald-300 font-semibold">
-                          {currentWord === bonusWord
-                            ? 'BONUS WORD! Submit for +500 & +10s!'
+                          {isCurrentWordBonus
+                            ? `BONUS WORD! Submit for 2× POINTS${isTimedMode(mode) ? ` & +${BONUS_WORD_TIME_SECONDS}s` : ''}!`
                             : `Valid ${activeLanguageMeta.label} word!`}
                         </span>
                       ) : (
@@ -2019,37 +2222,52 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
                     </div>
                   </div>
 
-                  {/* Action Toolbar */}
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={requestHint}
-                      className="inline-flex flex-col items-center justify-center gap-0.5 py-2.5 px-2 rounded-xl bg-[#3B2E22] border border-[#8C7050]/60 hover:border-sky-300 text-xs font-medium cursor-pointer"
-                    >
-                      <Lightbulb className="w-4 h-4 text-sky-300" />
-                      <span>Hint {activeHint ? `(${hintStep}/4)` : ''}</span>
-                      <span className="text-[10px] text-[#B8A58B] font-mono">
-                        {Number.isFinite(hintsRemaining) ? `${hintsRemaining} left` : 'Unlimited'}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleScramble}
-                      className={`inline-flex flex-col items-center justify-center gap-0.5 py-2.5 px-2 rounded-xl border text-xs font-medium cursor-pointer ${
-                        deadlockDetected
-                          ? 'bg-amber-600 border-amber-300 text-white'
-                          : 'bg-[#3B2E22] border-[#8C7050]/60 hover:border-amber-300'
-                      }`}
-                    >
-                      <Shuffle className="w-4 h-4 text-amber-300" />
-                      <span>Scramble</span>
-                      <span className="text-[10px] text-[#D9CBB0] font-mono">
+                  {/* Lex the Bookworm Scramble Mascot + Hint */}
+                  <button
+                    type="button"
+                    onClick={handleScramble}
+                    title="Click Lex the Bookworm to scramble all letter tiles"
+                    className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl border text-left transition-colors cursor-pointer ${
+                      deadlockDetected
+                        ? 'bg-amber-700/90 border-amber-300 text-white shadow-lg'
+                        : 'bg-[#2C3A26]/90 border-emerald-500/50 hover:border-amber-300 text-[#F7F1E3]'
+                    }`}
+                  >
+                    <LexMascot
+                      chomping={gameState === 'ANIMATING'}
+                      worried={burningCountOnBoard >= 2}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="font-display font-bold text-sm text-emerald-200 leading-tight">
+                        Lex · Scramble Board
+                      </div>
+                      <div className="text-[11px] text-[#E2D6BE] leading-snug mt-0.5">
+                        {deadlockDetected
+                          ? 'No words left! Click Lex for a free scramble.'
+                          : gameState === 'ANIMATING'
+                            ? 'Nom nom! Crumbling tiles...'
+                            : 'Stuck? Click Lex to shuffle tiles.'}
+                      </div>
+                      <div className="text-[10px] font-mono font-semibold text-amber-300 mt-1">
+                        Cost:{' '}
                         {mode === 'RELAXED' || deadlockDetected
                           ? 'Free'
                           : `-${diffCfg.scramblePenalty} pts`}
-                      </span>
-                    </button>
-                  </div>
+                      </div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={requestHint}
+                    className="w-full inline-flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-[#3B2E22] border border-[#8C7050]/60 hover:border-sky-300 text-xs font-medium cursor-pointer"
+                  >
+                    <Lightbulb className="w-4 h-4 text-sky-300" />
+                    <span>Hint {activeHint ? `(${hintStep}/4)` : ''}</span>
+                    <span className="text-[10px] text-[#B8A58B] font-mono">
+                      · {Number.isFinite(hintsRemaining) ? `${hintsRemaining} left` : 'Unlimited'}
+                    </span>
+                  </button>
 
                   {/* Power-Ups Tray */}
                   <div className="rounded-xl bg-[#1D1610] border border-[#6B543A]/60 p-3 space-y-2">
@@ -2114,21 +2332,47 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
                     </div>
                   )}
 
-                  {/* Compact Hazard & Bonus Legend */}
-                  <div className="rounded-xl bg-[#1D1610] border border-[#6B543A]/60 p-3 text-[11px] space-y-1.5">
-                    <div className="text-[#B8A58B] uppercase tracking-wider text-[10px]">
-                      Burning Hazards (+100 pts / +3s)
-                    </div>
-                    <div className="flex flex-wrap gap-x-3 gap-y-1">
-                      {(['RED', 'ORANGE', 'PURPLE'] as const).map((bk) => (
-                        <span key={bk} className="inline-flex items-center gap-1 text-[#E2D6BE]">
-                          <span
-                            className="w-2.5 h-2.5 rounded-sm"
-                            style={{ backgroundColor: BURNING_KIND_META[bk].bg }}
-                          />
-                          {BURNING_KIND_META[bk].tip}
+                  {/* Compact Special Tiles & Hazard Legend */}
+                  <div className="rounded-xl bg-[#1D1610] border border-[#6B543A]/60 p-3 text-[11px] space-y-2">
+                    <div>
+                      <div className="text-[#B8A58B] uppercase tracking-wider text-[10px] mb-1">
+                        Special Tiles &amp; Dots
+                      </div>
+                      <div className="flex flex-wrap gap-x-2.5 gap-y-1 text-[#E2D6BE]">
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2.5 h-2.5 rounded-sm bg-[#86EFAC] border border-[#16A34A]" />
+                          Green (random)
                         </span>
-                      ))}
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2.5 h-2.5 rounded-sm bg-[#FACC15] border border-[#CA8A04]" />
+                          Gold (5+ letters)
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <span className="w-2.5 h-2.5 rounded-sm bg-[#60A5FA] border border-[#1D4ED8]" />
+                          Sapphire /
+                          <span className="w-2.5 h-2.5 rounded-sm bg-[#67E8F9] border border-[#0891B2]" />
+                          Diamond (2+ G/G)
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-[#BDAE92] mt-1">
+                        Yellow dots bottom-right = rarer letter, higher score.
+                      </div>
+                    </div>
+                    <div className="border-t border-[#6B543A]/40 pt-1.5">
+                      <div className="text-[#B8A58B] uppercase tracking-wider text-[10px] mb-1">
+                        Burning Hazards (longer words = fewer fires)
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1">
+                        {(['RED', 'ORANGE', 'PURPLE'] as const).map((bk) => (
+                          <span key={bk} className="inline-flex items-center gap-1 text-[#E2D6BE]">
+                            <span
+                              className="w-2.5 h-2.5 rounded-sm"
+                              style={{ backgroundColor: BURNING_KIND_META[bk].bg }}
+                            />
+                            {BURNING_KIND_META[bk].tip}
+                          </span>
+                        ))}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -2487,7 +2731,7 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
 
             <div>
               <h4 className="text-xs font-semibold uppercase tracking-wider text-[#5C6963] mb-2">
-                Tablehouse Cloud Top 10
+                Classicers Cloud Top 10
               </h4>
               {cloudLeaders.length === 0 ? (
                 <p className="text-xs text-[#5C6963]">No cloud Bookworm scores yet.</p>
@@ -2608,27 +2852,36 @@ export function BookwormGame({ user, onBack }: BookwormGameProps) {
             </div>
             <ul className="space-y-2 text-sm text-[#2F3B35] list-disc pl-5 leading-relaxed">
               <li>
-                <strong>Time Attack (3:00):</strong> Earn +1s to +12s for longer words (max 180s).
+                <strong>Crumble &amp; Refill:</strong> Submit a word and Lex eats those tiles—they
+                crumble to dust while letters above drop down and new tiles fill the top.
               </li>
               <li>
-                <strong>Combos:</strong> Submit consecutive words within 8 seconds for 1.5×, 2×,
-                2.5×, up to <strong>3×</strong> score!
+                <strong>Click Lex to Scramble:</strong> Stuck? Click Lex the Bookworm to shuffle
+                every tile (costs points, or free in Relaxed / deadlock).
               </li>
               <li>
-                <strong>Bonus Word:</strong> Always valid on the board — form it for{' '}
-                <strong>+500 pts &amp; +10s</strong>.
+                <strong>Long Bonus Word (2× Points):</strong> Shown at the bottom of the board —
+                form it to earn <strong>double word score</strong>
+                {isTimedMode(mode) ? ' and +10s' : ''}!
               </li>
               <li>
-                <strong>Auto-Hints:</strong> Appear automatically when idle (configurable: Off /
-                Subtle / Normal / Full) and prioritize burning &amp; 5+ letter words.
+                <strong>Special Tiles:</strong> <strong>Green</strong> tiles appear randomly (1.5×).
+                Words of <strong>5+ letters</strong> earn a <strong>Gold</strong> tile (2×). Use{' '}
+                <strong>2+ Gold or Green</strong> tiles in one word to earn{' '}
+                <strong>Sapphire (3×)</strong> or <strong>Diamond (5×)</strong>!
               </li>
               <li>
-                <strong>Burning Hazards:</strong> Red drops each turn, Orange every 10s, Purple
-                accelerates other fires. Extinguish any for <strong>+100 pts &amp; +3s</strong>.
+                <strong>Letter Scarcity Dots:</strong> Yellow dots in the bottom-right corner show
+                how rare a letter is — more dots mean higher Scrabble-like points.
               </li>
               <li>
-                <strong>Power-Ups:</strong> Freeze Time, Word Finder, Extinguish, Double Score, and
-                Free Shuffle drop from level 2 onward.
+                <strong>Burning Tiles:</strong> If a red burning tile reaches the bottom and burns
+                through, the library catches fire! Creating <strong>longer words</strong> spawns
+                fewer red tiles.
+              </li>
+              <li>
+                <strong>Scoring:</strong> Combines word length, letter scarcity, reward tiles, and
+                your current level (plus combos up to <strong>3×</strong>).
               </li>
             </ul>
           </div>

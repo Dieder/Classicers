@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { GameRoom } from '../types/game';
 import { isSoundMuted, setSoundMuted } from '../lib/sound';
 import { useI18n } from '../i18n/LanguageContext';
+import { TableExpiryBanner } from './TableExpiryBanner';
 
 interface RoomLobbyBarProps {
   title: string;
@@ -52,7 +53,7 @@ export function RoomLobbyBar({
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-[#2F3B35] bg-white border border-[#D4CEC1] rounded-lg hover:border-[#0F4C35] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            {t.nav.parlor}
+            {t.quickGame.back}
           </button>
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-semibold text-[#17201C] truncate">
@@ -106,6 +107,9 @@ export function RoomLobbyBar({
             {copied ? t.lobbyBar.copied : t.lobbyBar.copyLink}
           </button>
         </div>
+      )}
+      {room && (room.status === 'waiting' || room.status === 'playing') && (
+        <TableExpiryBanner room={room} />
       )}
     </div>
   );

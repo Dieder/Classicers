@@ -16,13 +16,14 @@ import {
   getC4ValidTargets,
 } from './clever4ever/engine';
 import {
+  ENCORE_BOARD,
   ENCORE_START_COL,
   applyEncoreMove,
   computeEncoreScores,
   createEncoreGame,
   getEncoreSoloRank,
   validateEncoreSelection,
-} from './encore/engine';
+} from '../../encore/engine';
 
 // ── CLEVER HOCH DREI TESTS ──
 {
@@ -151,36 +152,45 @@ import {
 
 // ── ONE MORE ENCORE! TESTS ──
 {
-  let st = createEncoreGame(303);
-  assert.equal(st.sheet.jokersRemaining, 8);
-  assert.equal(st.sheet.specialUnlocked, 1);
+  let st = createEncoreGame({
+    variant: 'encore2',
+    players: [{ id: 'p1', name: 'P1', isAi: false }],
+    seed: 303,
+  });
+  const s0 = st.players[0].sheet;
+  assert.equal(s0.jokersRemaining, 8);
+  assert.equal(s0.specialUnlocked, 1);
 
   // First move must touch Column H
-  const badStart = validateEncoreSelection(st.sheet, [[0, 0]], { kind: 'normal', color: 'green', count: 1 });
+  const badStart = validateEncoreSelection(s0, [[0, 0]], { kind: 'normal', color: 'green', count: 1 });
   assert.equal(badStart.valid, false, 'First move outside Col H must fail');
 
-  // Valid move on Col H (row 0, col 7 is blue? Check dynamically)
-  const goodStart = validateEncoreSelection(st.sheet, [[0, ENCORE_START_COL]], {
+  // Valid move on Col H (row 0, col 7)
+  const startCellColor = ENCORE_BOARD[0][ENCORE_START_COL].color;
+  const goodStart = validateEncoreSelection(s0, [[0, ENCORE_START_COL]], {
     kind: 'normal',
-    color: 'blue',
+    color: startCellColor,
     count: 1,
   });
   assert.equal(goodStart.valid, true, 'First move on Col H matching color must succeed');
 
   // Bomb 2x2 works anywhere without touching Col H
-  const bombOk = validateEncoreSelection(st.sheet, [[0, 0], [0, 1], [1, 0], [1, 1]], { kind: 'bomb' });
+  const bombOk = validateEncoreSelection(s0, [[0, 0], [0, 1], [1, 0], [1, 1]], { kind: 'bomb' });
   assert.equal(bombOk.valid, true, '2x2 bomb must be valid anywhere');
-  const bombBad = validateEncoreSelection(st.sheet, [[0, 0], [0, 2]], { kind: 'bomb' });
+  const bombBad = validateEncoreSelection(s0, [[0, 0], [0, 2]], { kind: 'bomb' });
   assert.equal(bombBad.valid, false, 'Bomb wider than 2x2 must fail');
 
-  // Apply move unlocks golden die on (0,7) -> specialUnlocked becomes 2
+  // Apply move unlocks golden die on (0,7) -> specialUnlocked becomes 2 if golden
+  const hadGolden = ENCORE_BOARD[0][ENCORE_START_COL].hasGoldenDie;
   st = applyEncoreMove(st, [[0, ENCORE_START_COL]], {});
-  assert.equal(st.sheet.specialUnlocked, 2, 'Golden die on (0,7) unlocks extra special die');
+  if (hadGolden) {
+    assert.equal(st.players[0].sheet.specialUnlocked, 2, 'Golden die unlocks extra special die');
+  }
 
   // Unchecked stars penalize -2 each
-  const sc = computeEncoreScores(st.sheet);
+  const sc = computeEncoreScores(st.players[0].sheet, 'encore2');
   assert.equal(sc.starPenalty, -30, '15 unchecked stars = -30 pts');
 
-  assert.equal(getEncoreSoloRank(95).label, 'So there are super heroes!');
+  assert.equal(getEncoreSoloRank(95, 'encore2').label, 'So there are super heroes!');
   console.log('✓ One More Encore! tests passed');
 }

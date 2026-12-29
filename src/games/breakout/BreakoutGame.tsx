@@ -41,7 +41,6 @@ import {
   type BreakoutHudSnapshot,
   type BreakoutLocalStats,
   type BreakoutSettings,
-  type HintDifficulty,
 } from './types';
 import { fetchLeaderboard, recordMatchResult } from '../../lib/firestoreService';
 import type { PlayerStats } from '../../types/game';
@@ -290,7 +289,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-[#2F3B35] bg-white border border-[#D4CEC1] rounded-lg hover:border-[#0F4C35] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            {t.nav.parlor}
+            {t.quickGame.back}
           </button>
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-semibold text-[#17201C] truncate">
@@ -983,7 +982,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
 
                 <div>
                   <h3 className="text-xs font-semibold text-[#5C6963] mb-2">
-                    Tablehouse Global Best
+                    Classicers Global Best
                   </h3>
                   {cloudLeaders.length === 0 ? (
                     <p className="text-sm text-[#5C6963]">Nog geen cloud scores opgeslagen.</p>
@@ -1048,121 +1047,166 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
               </div>
             )}
 
-            {modal === 'settings' && (
-              <div className="space-y-4">
-                <h2 className="font-display text-2xl font-semibold text-[#17201C]">
-                  {t.quickGame.settings}
-                </h2>
+            {modal === 'settings' && (() => {
+              const hintsOn =
+                settings.hintDifficulty !== 'hard' && settings.hintDifficulty !== 'expert';
+              const effectiveVolume = settings.muted ? 0 : settings.masterVolume;
+              return (
+                <div className="space-y-5">
+                  <h2 className="font-display text-2xl font-semibold text-[#17201C]">
+                    {t.quickGame.settings}
+                  </h2>
 
-                <div className="space-y-3 text-sm">
-                  <label className="flex items-center justify-between">
-                    <span>Hoofdvolume ({settings.masterVolume}%)</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={settings.masterVolume}
-                      onChange={(e) => updateSetting('masterVolume', Number(e.target.value))}
-                      className="w-40 accent-[#0F4C35]"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between">
-                    <span>Muziekvolume ({settings.musicVolume}%)</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={settings.musicVolume}
-                      onChange={(e) => updateSetting('musicVolume', Number(e.target.value))}
-                      className="w-40 accent-[#0F4C35]"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between">
-                    <span>Geluidseffecten ({settings.sfxVolume}%)</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={settings.sfxVolume}
-                      onChange={(e) => updateSetting('sfxVolume', Number(e.target.value))}
-                      className="w-40 accent-[#0F4C35]"
-                    />
-                  </label>
-
-                  <div className="grid grid-cols-2 gap-2 pt-2">
-                    {(
-                      [
-                        ['musicEnabled', 'Achtergrondmuziek'],
-                        ['sfxEnabled', 'Geluidseffecten'],
-                        ['particlesEnabled', 'Deeltjes & explosies'],
-                        ['screenShakeEnabled', 'Schermtrilling'],
-                        ['ballTrailEnabled', 'Balspoor'],
-                        ['highContrast', 'Hoog contrast'],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <label
-                        key={key}
-                        className="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-[#E3DDD0] cursor-pointer"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={settings[key]}
-                          onChange={(e) => updateSetting(key, e.target.checked)}
-                          className="accent-[#0F4C35]"
-                        />
-                        <span className="text-xs font-medium text-[#17201C]">{label}</span>
-                      </label>
-                    ))}
-                  </div>
-
-                  <div className="pt-2">
-                    <span className="block text-xs font-semibold text-[#4D5A54] mb-1.5">
-                      Automatische hints
-                    </span>
-                    <div className="grid grid-cols-5 gap-1.5">
-                      {(['beginner', 'easy', 'normal', 'hard', 'expert'] as HintDifficulty[]).map(
-                        (h) => (
-                          <button
-                            key={h}
-                            type="button"
-                            onClick={() => updateSetting('hintDifficulty', h)}
-                            className={`py-1.5 rounded-lg border text-[11px] font-medium capitalize cursor-pointer ${
-                              settings.hintDifficulty === h
-                                ? 'bg-[#0F4C35] border-[#0F4C35] text-white'
-                                : 'bg-white border-[#D4CEC1] text-[#2F3B35]'
-                            }`}
-                          >
-                            {h}
-                          </button>
-                        ),
-                      )}
+                  <div className="space-y-4 text-sm">
+                    {/* 1. Geluidsvolume */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-[#2F3B35]">Geluidsvolume</span>
+                        <span className="font-mono text-xs tabular-nums text-[#4D5A54]">
+                          {effectiveVolume}%
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={effectiveVolume}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          setSettings((prev) => ({
+                            ...prev,
+                            masterVolume: v,
+                            musicEnabled: v > 0,
+                            sfxEnabled: v > 0,
+                            muted: v === 0,
+                          }));
+                        }}
+                        className="w-full accent-[#0F4C35] cursor-pointer"
+                      />
                     </div>
-                  </div>
 
-                  <div className="pt-2">
-                    <span className="block text-xs font-semibold text-[#4D5A54] mb-1.5">
-                      Gevoeligheid paddle
-                    </span>
-                    <div className="grid grid-cols-3 gap-2">
-                      {(['low', 'medium', 'high'] as const).map((s) => (
+                    {/* 2. Hoog contrast */}
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-[#2F3B35]">Hoog contrast</span>
+                      <div className="grid grid-cols-2 gap-1.5 w-36">
                         <button
-                          key={s}
                           type="button"
-                          onClick={() => updateSetting('sensitivity', s)}
-                          className={`py-2 rounded-lg border text-xs font-medium capitalize cursor-pointer ${
-                            settings.sensitivity === s
+                          onClick={() => updateSetting('highContrast', true)}
+                          className={`py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                            settings.highContrast
                               ? 'bg-[#0F4C35] border-[#0F4C35] text-white'
-                              : 'bg-white border-[#D4CEC1] text-[#2F3B35]'
+                              : 'bg-white border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35]'
                           }`}
                         >
-                          {s}
+                          Aan
                         </button>
-                      ))}
+                        <button
+                          type="button"
+                          onClick={() => updateSetting('highContrast', false)}
+                          className={`py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                            !settings.highContrast
+                              ? 'bg-[#0F4C35] border-[#0F4C35] text-white'
+                              : 'bg-white border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35]'
+                          }`}
+                        >
+                          Uit
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 3. Hints (Aan / Uit) */}
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-[#2F3B35]">Hints</span>
+                      <div className="grid grid-cols-2 gap-1.5 w-36">
+                        <button
+                          type="button"
+                          onClick={() => updateSetting('hintDifficulty', 'easy')}
+                          className={`py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                            hintsOn
+                              ? 'bg-[#0F4C35] border-[#0F4C35] text-white'
+                              : 'bg-white border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35]'
+                          }`}
+                        >
+                          Aan
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => updateSetting('hintDifficulty', 'expert')}
+                          className={`py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                            !hintsOn
+                              ? 'bg-[#0F4C35] border-[#0F4C35] text-white'
+                              : 'bg-white border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35]'
+                          }`}
+                        >
+                          Uit
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 4. Moeilijkheidsgraad (bepaalt paddle-gevoeligheid) */}
+                    <div className="space-y-1.5">
+                      <span className="block font-semibold text-[#2F3B35]">
+                        Moeilijkheidsgraad
+                      </span>
+                      <div className="grid grid-cols-3 gap-2">
+                        {(
+                          [
+                            ['high', 'Makkelijk'],
+                            ['medium', 'Normaal'],
+                            ['low', 'Moeilijk'],
+                          ] as const
+                        ).map(([sens, label]) => (
+                          <button
+                            key={sens}
+                            type="button"
+                            onClick={() => updateSetting('sensitivity', sens)}
+                            className={`py-2 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                              settings.sensitivity === sens
+                                ? 'bg-[#0F4C35] border-[#0F4C35] text-white'
+                                : 'bg-white border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35]'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* 5. Level */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-[#2F3B35]">Level</span>
+                        <span className="font-mono text-xs tabular-nums text-[#4D5A54]">
+                          {hud.level} / {ADVENTURE_LEVELS.length}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-7 gap-1.5">
+                        {ADVENTURE_LEVELS.map((lvl) => {
+                          const active = hud.level === lvl.id;
+                          return (
+                            <button
+                              key={lvl.id}
+                              type="button"
+                              onClick={() => {
+                                engineRef.current?.startAdventureLevel(lvl.id, true);
+                                setModal(null);
+                              }}
+                              className={`py-1.5 rounded-lg border text-xs font-mono font-semibold cursor-pointer transition-colors ${
+                                active
+                                  ? 'bg-[#0F4C35] border-[#0F4C35] text-white'
+                                  : 'bg-white border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35]'
+                              }`}
+                            >
+                              {lvl.id}
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {modal === 'howtoplay' && (
               <div className="space-y-4">

@@ -10,6 +10,8 @@ export type BonusIconKind =
   | 'freeTurquoise'
   | 'freeBrown'
   | 'freeGrey'
+  | 'freeOrange'
+  | 'freePurple'
   | 'chooseColor'
   | 'reroll'
   | 'returnDie'
@@ -55,6 +57,8 @@ const QUESTION_BADGE_STYLE: Record<string, string> = {
   freeTurquoise: 'bg-gradient-to-br from-teal-300 to-cyan-700 text-white border-teal-100',
   freeBrown: 'bg-gradient-to-br from-amber-600 to-amber-900 text-amber-50 border-amber-300',
   freeGrey: 'bg-gradient-to-br from-neutral-300 to-neutral-600 text-white border-neutral-100',
+  freeOrange: 'bg-gradient-to-br from-orange-400 to-orange-600 text-white border-orange-200',
+  freePurple: 'bg-gradient-to-br from-purple-400 to-purple-700 text-white border-purple-200',
   chooseColor: 'bg-gradient-to-br from-zinc-700 to-black text-white border-white',
 };
 
@@ -67,6 +71,8 @@ const BONUS_TITLES: Record<BonusIconKind, string> = {
   freeTurquoise: 'Gratis Turquoise (?)',
   freeBrown: 'Gratis Bruin (?)',
   freeGrey: 'Gratis Grijs (?)',
+  freeOrange: 'Gratis Oranje',
+  freePurple: 'Gratis Paars',
   chooseColor: 'Vrije kleur (?)',
   reroll: 'Opnieuw gooien',
   returnDie: 'Steen terughalen',
@@ -276,7 +282,8 @@ interface ActionBarGraphicProps {
   icon: BonusIconKind;
   label: string;
   track: ActionTrackState;
-  endBonus: BonusIconKind;
+  endBonus?: BonusIconKind;
+  totalSlots?: number;
   slotLabels?: (string | null)[];
   usedMask?: boolean[]; // optional per-slot used mask (e.g. Clever³ Any Number)
   canActivate: boolean;
@@ -289,6 +296,7 @@ export function ActionBarGraphic({
   label,
   track,
   endBonus,
+  totalSlots = 7,
   slotLabels,
   usedMask,
   canActivate,
@@ -323,10 +331,10 @@ export function ActionBarGraphic({
           </span>
         </div>
         <div className="flex items-center gap-1">
-          {Array.from({ length: 7 }).map((_, i) => {
+          {Array.from({ length: totalSlots }).map((_, i) => {
             const isUnlocked = i < track.unlocked;
             const isUsed = usedMask ? Boolean(usedMask[i]) : i < track.used;
-            const isEnd = i === 6;
+            const isEnd = Boolean(endBonus) && i === totalSlots - 1;
             const lbl = slotLabels?.[i] ?? null;
             return (
               <span
@@ -345,7 +353,9 @@ export function ActionBarGraphic({
               </span>
             );
           })}
-          <BonusIcon kind={endBonus} size="xs" className={track.unlocked >= 7 ? 'ring-2 ring-amber-300' : 'opacity-80'} />
+          {endBonus && (
+            <BonusIcon kind={endBonus} size="xs" className={track.unlocked >= totalSlots ? 'ring-2 ring-amber-300' : 'opacity-80'} />
+          )}
         </div>
       </div>
     </button>

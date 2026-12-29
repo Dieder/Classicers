@@ -5,6 +5,7 @@ export type GameType =
   | 'chess'
   | 'mastermind'
   | 'yahtzee'
+  | 'encore'
   | 'breakout'
   | 'pacman'
   | 'suko'
@@ -12,11 +13,14 @@ export type GameType =
   | 'galaga'
   | 'petch'
   | 'bookworm'
-  | 'blockdrop';
+  | 'blockdrop'
+  | 'catan';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type RoomVisibility = 'public' | 'invite';
 export type RoomStatus = 'waiting' | 'playing' | 'finished' | 'abandoned';
 export type MatchResult = 'win' | 'loss' | 'draw';
+
+export type GameCategory = 'arcade' | 'boardgame';
 
 export interface GameCatalogItem {
   id: GameType;
@@ -30,6 +34,7 @@ export interface GameCatalogItem {
   rules: string[];
   aiNote: string;
   soloOnly?: boolean;
+  category: GameCategory;
 }
 
 export interface PlayerStats {

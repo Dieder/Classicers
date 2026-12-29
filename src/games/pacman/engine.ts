@@ -9,7 +9,23 @@ import {
 } from './ai';
 import { PacmanAudioManager } from './audio';
 import {
+  computeHintOverlay,
+  createFruitEntity,
+  FruitComboManager,
+  pickEdgeSpawnTile,
+  WanderingFruitAI,
+} from './fruitAI';
+import {
+  AdventureLevelDefinition,
+  getAdventureLevel,
+  WORLD_THEMES,
+} from './levels';
+import {
+  getIceTiles,
   getMazeDefinitionForLevel,
+  getTeleporterDestination,
+  isActiveMovingWall,
+  isIceTile,
   isPassableForGhost,
   isPassableForPacman,
   isTunnelTile,
@@ -19,13 +35,14 @@ import {
   tileCenter,
 } from './maze';
 import {
+  ActivePowerUpPickup,
   CardinalDirection,
   DIR_VECTOR,
-  Direction,
   DYING_DURATION_SECONDS,
   EXTRA_LIFE_SCORE,
   FIXED_DT,
   FRUIT_DURATION_SECONDS,
+  FRUIT_MAP,
   FruitEntity,
   FruitType,
   getFrightenedDuration,
@@ -35,28 +52,47 @@ import {
   GHOST_ORDER,
   GhostEntity,
   GhostId,
+  HintOverlayState,
   LEVEL_COMPLETE_DURATION_SECONDS,
+  LevelClearSummary,
   LIFE_LOST_DURATION_SECONDS,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
   MAX_LIVES,
   OPPOSITE_DIR,
   PacmanEntity,
+  PacmanGameMode,
   PacmanGameOverSummary,
   PacmanHudSnapshot,
   PacmanSettings,
   PacmanStateName,
   ParsedMaze,
+  POWERUP_CATALOG,
+  PowerUpType,
   READY_DURATION_SECONDS,
   ScorePopup,
   STARTING_LIVES,
   TILE_SIZE,
   TURN_TOLERANCE,
+  WANDERING_FRUIT_DURATION_SECONDS,
 } from './types';
+
+const POWERUP_ROTATION: PowerUpType[] = [
+  'MAGNET',
+  'FREEZE',
+  'SPEED',
+  'RADAR',
+  'DOUBLE_FRUIT',
+  'EXTRA_LIFE',
+];
+
+const MOVING_WALL_CYCLE_SEC = 6.5;
+const MOVING_WALL_WARN_SEC = 1.5;
 
 export interface PacmanEngineCallbacks {
   onHudUpdate: (snapshot: PacmanHudSnapshot) => void;
   onGameOver: (summary: PacmanGameOverSummary) => void;
+  onAdventureLevelClear: (summary: LevelClearSummary) => void;
 }
 
 export class PacmanEngine {
@@ -65,6 +101,9 @@ export class PacmanEngine {
   private audio: PacmanAudioManager;
   private callbacks: PacmanEngineCallbacks;
   private settings: PacmanSettings;
+
+  private readonly fruitAI = new WanderingFruitAI();
+  private readonly fruitCombo = new FruitComboManager();
 
   private rafId: number | null = null;
   private lastTimestamp = 0;
@@ -79,6 +118,8 @@ export class PacmanEngine {
   private deathProgress = 0;
   private shakeTimer = 0;
 
+  private mode: PacmanGameMode = 'ADVENTURE';
+  private adventureDef: AdventureLevelDefinition = getAdventureLevel(1);
   private maze: ParsedMaze;
   private level = 1;
   private score = 0;
@@ -91,9 +132,43 @@ export class PacmanEngine {
   private totalLevelPellets = 0;
   private ghostsEatenRun = 0;
   private fruitsCollectedRun = 0;
+  private fruitsCollectedLevel = 0;
   private collectedFruits: FruitType[] = [];
+
   private fruitSpawnedFirst = false;
   private fruitSpawnedSecond = false;
+  private goldenSpawnedLevel = false;
+  private fruitSeq = 1;
+  private fruits: FruitEntity[] = [];
+
+  private timeWithoutFruit = 0;
+  private hintState: HintOverlayState = {
+    fruitHighlight: false,
+    fruitArrowDir: null,
+    routePath: [],
+    dangerGhostTile: null,
+    safeDir: null,
+    nearestPowerPellet: null,
+    timeWithoutFruit: 0,
+  };
+  private hintCalcTimer = 0;
+
+  // Adventure challenge tracking
+  private challengeFruitsCollected = 0;
+  private challengeTimerRemaining: number | null = null;
+  private challengePhase: 'PELLETS' | 'CATCH_KING' | 'FRENZY' | 'NONE' = 'NONE';
+  private frenzyRespawnTimer = 0;
+
+  // Moving walls state
+  private movingWallTimer = 0;
+  private movingWallVersion = 0;
+  private movingWallsPhase: 'OPEN' | 'WARN' | 'CLOSED' | 'NONE' = 'NONE';
+
+  // Power-ups (Adventure only)
+  private powerUpPickup: ActivePowerUpPickup | null = null;
+  private powerUpSpawnedFirst = false;
+  private powerUpSpawnedSecond = false;
+  private activePowerTimers: Partial<Record<PowerUpType, number>> = {};
 
   private modePhaseIndex = 0;
   private modeTimer = 0;
@@ -101,19 +176,22 @@ export class PacmanEngine {
   private frightenedRemaining = 0;
   private frightenedDuration = 8;
   private ghostsEatenInChain = 0;
+  private pacmanPowerSpeedFactor = 1.0;
+  private ghostPowerSpeedFactor = 0.95;
 
   private pacman!: PacmanEntity;
   private ghosts: Record<GhostId, GhostEntity>;
-  private fruit: FruitEntity | null = null;
   private popups: ScorePopup[] = [];
   private popupSeq = 1;
   private summary: PacmanGameOverSummary | null = null;
+  private levelClearSummary: LevelClearSummary | null = null;
+  private levelDeaths = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
     settings: PacmanSettings,
     initialHighScore: number,
-    callbacks: PacmanEngineCallbacks
+    callbacks: PacmanEngineCallbacks,
   ) {
     this.canvas = canvas;
     const context = canvas.getContext('2d');
@@ -126,7 +204,8 @@ export class PacmanEngine {
     this.callbacks = callbacks;
     this.audio = new PacmanAudioManager(this.settings);
 
-    this.maze = parseMaze(getMazeDefinitionForLevel(1));
+    this.adventureDef = getAdventureLevel(1);
+    this.maze = parseMaze(this.adventureDef.maze);
     this.ghosts = this.createInitialGhosts();
     this.resetLevelEntities(true);
     this.setupCanvasResolution();
@@ -148,7 +227,7 @@ export class PacmanEngine {
       }
 
       this.render();
-      if (now - this.lastHudPush >= 90) {
+      if (now - this.lastHudPush >= 85) {
         this.pushHud(false);
         this.lastHudPush = now;
       }
@@ -188,10 +267,40 @@ export class PacmanEngine {
     this.pushHud(true);
   }
 
-  public startNewGame(): void {
+  public previewMenuLevel(levelId: number): void {
+    if (this.state !== 'MAIN_MENU') return;
+    this.mode = 'ADVENTURE';
+    this.adventureDef = getAdventureLevel(levelId);
+    this.loadLevel(this.adventureDef.id, false);
+    this.state = 'MAIN_MENU';
+    this.pushHud(true);
+  }
+
+  public startAdventureLevel(levelId: number, keepScore = false): void {
     this.audio.unlock();
     this.audio.stopFrightenedLoop();
-    this.level = 1;
+    this.mode = 'ADVENTURE';
+    if (!keepScore) {
+      this.score = 0;
+      this.lives = STARTING_LIVES;
+      this.extraLifeAwarded = false;
+      this.pelletsCollectedRun = 0;
+      this.ghostsEatenRun = 0;
+      this.fruitsCollectedRun = 0;
+      this.collectedFruits = [];
+    }
+    this.summary = null;
+    this.levelClearSummary = null;
+    this.popups = [];
+    this.loadLevel(Math.max(1, Math.min(30, levelId)), true);
+    this.audio.playIntro();
+    this.pushHud(true);
+  }
+
+  public startClassicGame(): void {
+    this.audio.unlock();
+    this.audio.stopFrightenedLoop();
+    this.mode = 'CLASSIC';
     this.score = 0;
     this.lives = STARTING_LIVES;
     this.extraLifeAwarded = false;
@@ -200,20 +309,46 @@ export class PacmanEngine {
     this.fruitsCollectedRun = 0;
     this.collectedFruits = [];
     this.summary = null;
+    this.levelClearSummary = null;
     this.popups = [];
-
     this.loadLevel(1, true);
     this.audio.playIntro();
     this.pushHud(true);
   }
 
-  public returnToMenu(): void {
+  public startNewGame(): void {
+    if (this.mode === 'CLASSIC') {
+      this.startClassicGame();
+    } else {
+      this.startAdventureLevel(this.level, false);
+    }
+  }
+
+  public startNextAdventureLevel(): void {
+    if (this.mode !== 'ADVENTURE') {
+      this.loadLevel(this.level + 1, true);
+      this.pushHud(true);
+      return;
+    }
+    if (this.level < 30) {
+      this.startAdventureLevel(this.level + 1, true);
+    } else {
+      this.returnToMenu();
+    }
+  }
+
+  public returnToMenu(previewLevelId?: number): void {
     this.audio.stopFrightenedLoop();
-    this.state = 'MAIN_MENU';
     this.frightenedRemaining = 0;
-    this.fruit = null;
+    this.fruits = [];
+    this.powerUpPickup = null;
+    this.activePowerTimers = {};
     this.popups = [];
-    this.loadLevel(1, false);
+    this.levelClearSummary = null;
+    this.summary = null;
+    const targetLevel = previewLevelId ?? (this.mode === 'ADVENTURE' ? this.level : 1);
+    this.mode = 'ADVENTURE';
+    this.loadLevel(Math.max(1, Math.min(30, targetLevel)), false);
     this.state = 'MAIN_MENU';
     this.pushHud(true);
   }
@@ -261,16 +396,70 @@ export class PacmanEngine {
     return this.state;
   }
 
+  public getMode(): PacmanGameMode {
+    return this.mode;
+  }
+
   private loadLevel(level: number, enterReady: boolean): void {
     this.level = level;
-    this.maze = parseMaze(getMazeDefinitionForLevel(level));
+    if (this.mode === 'ADVENTURE') {
+      this.adventureDef = getAdventureLevel(level);
+      this.maze = parseMaze(this.adventureDef.maze);
+    } else {
+      this.maze = parseMaze(getMazeDefinitionForLevel(level));
+    }
+
     this.pelletsCollectedLevel = 0;
     this.totalLevelPellets = this.maze.totalPellets + this.maze.totalPowerPellets;
+    this.fruitsCollectedLevel = 0;
+    this.levelDeaths = 0;
     this.fruitSpawnedFirst = false;
     this.fruitSpawnedSecond = false;
-    this.fruit = null;
+    this.goldenSpawnedLevel = false;
+    this.fruits = [];
+    this.fruitCombo.reset();
+    this.fruitAI.invalidateCache();
+
+    this.powerUpPickup = null;
+    this.powerUpSpawnedFirst = false;
+    this.powerUpSpawnedSecond = false;
+    this.activePowerTimers = {};
+
+    this.timeWithoutFruit = 0;
+    this.hintCalcTimer = 0;
+    this.hintState = {
+      fruitHighlight: false,
+      fruitArrowDir: null,
+      routePath: [],
+      dangerGhostTile: null,
+      safeDir: null,
+      nearestPowerPellet: null,
+      timeWithoutFruit: 0,
+    };
+
+    this.movingWallTimer = 0;
+    this.movingWallVersion = 0;
+    this.maze.movingWallsClosed = false;
+    this.movingWallsPhase = this.maze.movingWalls.length > 0 ? 'OPEN' : 'NONE';
+
     this.frightenedDuration = getFrightenedDuration(level);
     this.resetLevelEntities(true);
+
+    // Initialize special challenge state in Adventure Mode
+    this.challengeFruitsCollected = 0;
+    this.frenzyRespawnTimer = 0;
+    if (this.mode === 'ADVENTURE' && this.adventureDef.challengeKind === 'FRUIT_FRENZY') {
+      this.challengePhase = 'FRENZY';
+      this.challengeTimerRemaining = this.adventureDef.challengeTimeLimitSec;
+      this.spawnAdventureFruit(this.adventureDef.fruitType, false);
+    } else if (this.mode === 'ADVENTURE' && this.adventureDef.challengeKind === 'FRUIT_KING') {
+      this.challengePhase = 'PELLETS';
+      this.challengeTimerRemaining = null;
+      this.spawnFruitKing();
+    } else {
+      this.challengePhase = 'NONE';
+      this.challengeTimerRemaining = null;
+    }
 
     if (enterReady) {
       this.state = 'READY';
@@ -294,6 +483,8 @@ export class PacmanEngine {
         reversePending: false,
         bobPhase: Math.random() * Math.PI * 2,
         targetTile: GHOST_META[id].scatterTile,
+        teleportCooldown: 0,
+        invisibilityAlpha: 1,
       };
     }
     return result;
@@ -310,6 +501,8 @@ export class PacmanEngine {
       mouthPhase: 0,
       moving: false,
       speed: speeds.pacmanSpeed,
+      teleportCooldown: 0,
+      slidingOnIce: false,
     };
 
     if (resetSchedule) {
@@ -320,6 +513,8 @@ export class PacmanEngine {
 
     this.frightenedRemaining = 0;
     this.ghostsEatenInChain = 0;
+    this.pacmanPowerSpeedFactor = 1.0;
+    this.ghostPowerSpeedFactor = 0.95;
     this.hitStopTimer = 0;
     this.audio.stopFrightenedLoop();
 
@@ -336,6 +531,8 @@ export class PacmanEngine {
       g.lastDecisionTileKey = '';
       g.reversePending = false;
       g.targetTile = GHOST_META[id].scatterTile;
+      g.teleportCooldown = 0;
+      g.invisibilityAlpha = 1;
     }
   }
 
@@ -347,7 +544,6 @@ export class PacmanEngine {
     this.updatePopups(dt);
 
     if (this.state === 'MAIN_MENU') {
-      // Gentle idle animation on title screen
       this.pacman.mouthPhase += dt * 8 * Math.PI * 2;
       this.pacman.mouthAngle = this.computeMouthAngle(this.pacman.mouthPhase);
       for (const id of GHOST_ORDER) {
@@ -374,7 +570,7 @@ export class PacmanEngine {
       this.deathProgress = 1 - Math.max(0, this.stateTimer / DYING_DURATION_SECONDS);
       if (this.stateTimer <= 0) {
         if (this.lives <= 0) {
-          this.triggerGameOver();
+          this.triggerGameOver('lives');
         } else {
           this.state = 'LIFE_LOST';
           this.stateTimer = LIFE_LOST_DURATION_SECONDS;
@@ -396,10 +592,13 @@ export class PacmanEngine {
     }
 
     if (this.state === 'LEVEL_COMPLETE') {
-      this.stateTimer -= dt;
-      if (this.stateTimer <= 0) {
-        this.loadLevel(this.level + 1, true);
-        this.pushHud(true);
+      // Classic auto-advances after celebration flash; Adventure waits for Next Level button (or quick click)
+      if (this.mode === 'CLASSIC') {
+        this.stateTimer -= dt;
+        if (this.stateTimer <= 0) {
+          this.loadLevel(this.level + 1, true);
+          this.pushHud(true);
+        }
       }
       return;
     }
@@ -410,14 +609,120 @@ export class PacmanEngine {
       return;
     }
 
+    this.fruitCombo.update(dt);
+    this.updatePowerUpTimers(dt);
+    this.updateMovingWalls(dt);
+    this.updateChallengeTimer(dt);
     this.updateModeTimers(dt);
+    // Smooth speed transition between normal (Pac-Man 100%, Ghosts 95%)
+    // and power-up active/warning (Pac-Man 115%, Ghosts 75%)
+    const powerActive = this.frightenedRemaining > 0;
+    const targetPacFactor = powerActive ? 1.15 : 1.0;
+    const targetGhostFactor = powerActive ? 0.75 : 0.95;
+    const speedBlend = Math.min(1, dt * 8);
+    this.pacmanPowerSpeedFactor += (targetPacFactor - this.pacmanPowerSpeedFactor) * speedBlend;
+    this.ghostPowerSpeedFactor += (targetGhostFactor - this.ghostPowerSpeedFactor) * speedBlend;
     this.updatePacman(dt);
-    this.updateFruit(dt);
+    this.updateFruits(dt);
+    this.updatePowerUpPickup(dt);
     this.updateGhosts(dt);
     this.checkGhostCollisions();
+    this.updateHints(dt);
+  }
+
+  private updatePowerUpTimers(dt: number): void {
+    for (const key of Object.keys(this.activePowerTimers) as PowerUpType[]) {
+      const val = this.activePowerTimers[key];
+      if (!val || val <= 0) {
+        delete this.activePowerTimers[key];
+        continue;
+      }
+      const next = val - dt;
+      if (next <= 0) {
+        delete this.activePowerTimers[key];
+      } else {
+        this.activePowerTimers[key] = next;
+      }
+    }
+  }
+
+  private updateMovingWalls(dt: number): void {
+    if (this.maze.movingWalls.length === 0) {
+      this.movingWallsPhase = 'NONE';
+      return;
+    }
+
+    this.movingWallTimer += dt;
+    const remaining = MOVING_WALL_CYCLE_SEC - this.movingWallTimer;
+    if (remaining <= MOVING_WALL_WARN_SEC && remaining > 0) {
+      this.movingWallsPhase = 'WARN';
+    } else {
+      this.movingWallsPhase = this.maze.movingWallsClosed ? 'CLOSED' : 'OPEN';
+    }
+
+    if (this.movingWallTimer >= MOVING_WALL_CYCLE_SEC) {
+      // Safety check: don't toggle a wall directly onto Pac-Man, a ghost, or an active fruit
+      const occupied = this.maze.movingWalls.some((mw) => {
+        const pacTile = posToTile(this.pacman.x, this.pacman.y);
+        if (pacTile.col === mw.col && pacTile.row === mw.row) return true;
+        for (const id of GHOST_ORDER) {
+          const gt = posToTile(this.ghosts[id].x, this.ghosts[id].y);
+          if (gt.col === mw.col && gt.row === mw.row) return true;
+        }
+        for (const f of this.fruits) {
+          if (f.active && f.gridPos.col === mw.col && f.gridPos.row === mw.row) return true;
+        }
+        return false;
+      });
+
+      if (!occupied) {
+        this.movingWallTimer = 0;
+        this.maze.movingWallsClosed = !this.maze.movingWallsClosed;
+        this.movingWallVersion++;
+        this.fruitAI.invalidateCache();
+        this.movingWallsPhase = this.maze.movingWallsClosed ? 'CLOSED' : 'OPEN';
+      }
+    }
+  }
+
+  private updateChallengeTimer(dt: number): void {
+    if (this.mode !== 'ADVENTURE') return;
+
+    if (this.challengePhase === 'FRENZY') {
+      if (this.challengeTimerRemaining !== null) {
+        this.challengeTimerRemaining = Math.max(0, this.challengeTimerRemaining - dt);
+        if (this.challengeTimerRemaining <= 0) {
+          this.triggerGameOver('timeout');
+          return;
+        }
+      }
+      // Keep fruit spawning sequentially during Fruit Frenzy
+      if (this.fruits.filter((f) => f.active).length === 0) {
+        this.frenzyRespawnTimer += dt;
+        if (this.frenzyRespawnTimer >= 0.7) {
+          this.frenzyRespawnTimer = 0;
+          const seqTypes: FruitType[] = ['cherry', 'strawberry', 'orange', 'apple', 'melon', 'galaxian'];
+          const nextType = seqTypes[this.challengeFruitsCollected % seqTypes.length];
+          this.spawnAdventureFruit(nextType, this.challengeFruitsCollected === 4 && this.adventureDef.hasGoldenBonus);
+        }
+      } else {
+        this.frenzyRespawnTimer = 0;
+      }
+    } else if (this.challengePhase === 'CATCH_KING') {
+      if (this.challengeTimerRemaining !== null) {
+        this.challengeTimerRemaining = Math.max(0, this.challengeTimerRemaining - dt);
+        if (this.challengeTimerRemaining <= 0) {
+          this.triggerGameOver('timeout');
+        }
+      }
+    }
   }
 
   private updateModeTimers(dt: number): void {
+    if ((this.activePowerTimers.FREEZE ?? 0) > 0) {
+      return;
+    }
+
     if (this.frightenedRemaining > 0) {
       this.frightenedRemaining = Math.max(0, this.frightenedRemaining - dt);
       if (this.frightenedRemaining <= 0) {
@@ -457,27 +762,41 @@ export class PacmanEngine {
 
   private updatePacman(dt: number): void {
     const p = this.pacman;
-    const speeds = getSpeedConfig(this.level);
-    p.speed = speeds.pacmanSpeed;
+    if (p.teleportCooldown > 0) {
+      p.teleportCooldown = Math.max(0, p.teleportCooldown - dt);
+    }
 
+    const speeds = getSpeedConfig(this.level);
     const currentTile = posToTile(p.x, p.y);
+    const onIce =
+      this.mode === 'ADVENTURE' &&
+      this.adventureDef.iceEnabled &&
+      isIceTile(this.maze, currentTile.col, currentTile.row);
+    p.slidingOnIce = onIce;
+
+    const speedBoost = (this.activePowerTimers.SPEED ?? 0) > 0 ? 1.35 : 1;
+    const iceBoost = onIce ? 1.18 : 1;
+    p.speed = speeds.pacmanSpeed * this.pacmanPowerSpeedFactor * speedBoost * iceBoost;
+
     const center = tileCenter(currentTile.col, currentTile.row);
 
-    // Buffered turning with tolerance snapping to corridor centerline
+    // Buffered turning with tolerance snapping (on ice, turning is slightly tighter near tile center)
     if (p.nextDir !== 'NONE' && p.nextDir !== p.dir) {
       const wantVec = DIR_VECTOR[p.nextDir];
       if (p.dir !== 'NONE' && OPPOSITE_DIR[p.dir] === p.nextDir) {
         p.dir = p.nextDir;
       } else {
         const isHorizontalTurn = p.nextDir === 'LEFT' || p.nextDir === 'RIGHT';
-        const alignmentOffset = isHorizontalTurn ? Math.abs(p.y - center.y) : Math.abs(p.x - center.x);
+        const alignmentOffset = isHorizontalTurn
+          ? Math.abs(p.y - center.y)
+          : Math.abs(p.x - center.x);
+        const turnWindow = onIce ? 2.6 : TURN_TOLERANCE + 2.5;
         const canEnter = isPassableForPacman(
           this.maze,
           currentTile.col + wantVec.dx,
-          currentTile.row + wantVec.dy
+          currentTile.row + wantVec.dy,
         );
-        if (canEnter && alignmentOffset <= TURN_TOLERANCE + 2.5) {
-          // Snap perpendicular axis cleanly onto centerline
+        if (canEnter && alignmentOffset <= turnWindow) {
           if (isHorizontalTurn) {
             p.y = center.y;
           } else {
@@ -537,7 +856,24 @@ export class PacmanEngine {
     p.x = wrapped.x;
     p.y = wrapped.y;
 
-    // Gentle drift alignment to centerline while moving
+    // Teleporter pads (Haunted & Chaos worlds)
+    if (p.teleportCooldown <= 0 && this.maze.teleporters.length > 0) {
+      const tileNow = posToTile(p.x, p.y);
+      const tp = getTeleporterDestination(this.maze, tileNow.col, tileNow.row);
+      if (tp) {
+        const tc = tileCenter(tileNow.col, tileNow.row);
+        if (Math.hypot(p.x - tc.x, p.y - tc.y) < 7) {
+          const destCenter = tileCenter(tp.dest.col, tp.dest.row);
+          p.x = destCenter.x;
+          p.y = destCenter.y;
+          p.teleportCooldown = 0.85;
+          this.audio.playTeleport();
+          this.spawnPopup(destCenter.x, destCenter.y - 10, 'WARP!', tp.color);
+        }
+      }
+    }
+
+    // Centerline drift alignment
     const afterTile = posToTile(p.x, p.y);
     const afterCenter = tileCenter(afterTile.col, afterTile.row);
     if (vec.dx !== 0) {
@@ -546,9 +882,8 @@ export class PacmanEngine {
       p.x += (afterCenter.x - p.x) * Math.min(1, dt * 18);
     }
 
-    // Animate mouth at ~8 Hz while moving
     if (p.moving) {
-      p.mouthPhase += dt * 8 * Math.PI * 2;
+      p.mouthPhase += dt * (onIce ? 10 : 8) * Math.PI * 2;
       p.mouthAngle = this.computeMouthAngle(p.mouthPhase);
     } else {
       p.mouthAngle = 0.28;
@@ -558,7 +893,6 @@ export class PacmanEngine {
   }
 
   private computeMouthAngle(phase: number): number {
-    // Oscillates smoothly between ~5 degrees and ~45 degrees
     const minRad = (5 * Math.PI) / 180;
     const maxRad = (45 * Math.PI) / 180;
     const t = (Math.sin(phase) + 1) * 0.5;
@@ -600,35 +934,79 @@ export class PacmanEngine {
       this.activateFrightenedMode();
     }
 
-    // Bonus fruit spawn triggers at ~30% and ~70% pellets collected
-    const progress = this.totalLevelPellets > 0 ? this.pelletsCollectedLevel / this.totalLevelPellets : 0;
-    if (!this.fruitSpawnedFirst && progress >= 0.3) {
-      this.fruitSpawnedFirst = true;
-      this.spawnFruit();
-    } else if (!this.fruitSpawnedSecond && progress >= 0.7) {
-      this.fruitSpawnedSecond = true;
-      this.spawnFruit();
+    const progress =
+      this.totalLevelPellets > 0 ? this.pelletsCollectedLevel / this.totalLevelPellets : 0;
+
+    // Bonus fruit spawn triggers at 30% and 70% pellets collected
+    if (this.challengePhase !== 'FRUIT_KING' as string && this.challengePhase !== 'CATCH_KING') {
+      if (this.mode === 'CLASSIC') {
+        if (!this.fruitSpawnedFirst && progress >= 0.3) {
+          this.fruitSpawnedFirst = true;
+          this.spawnClassicFruit();
+        } else if (!this.fruitSpawnedSecond && progress >= 0.7) {
+          this.fruitSpawnedSecond = true;
+          this.spawnClassicFruit();
+        }
+      } else if (this.adventureDef.challengeKind === 'NONE') {
+        if (!this.fruitSpawnedFirst && progress >= 0.3) {
+          this.fruitSpawnedFirst = true;
+          this.spawnAdventureFruit(this.adventureDef.fruitType, false);
+        } else if (!this.fruitSpawnedSecond && progress >= 0.7) {
+          this.fruitSpawnedSecond = true;
+          const type = this.adventureDef.secondaryFruitType ?? this.adventureDef.fruitType;
+          this.spawnAdventureFruit(type, false);
+        }
+        // Rare Golden Fruit spawns once per eligible level around 52%
+        if (
+          this.adventureDef.hasGoldenBonus &&
+          !this.goldenSpawnedLevel &&
+          progress >= 0.52
+        ) {
+          this.goldenSpawnedLevel = true;
+          this.spawnAdventureFruit('golden', true);
+        }
+      }
     }
 
-    // Check level clear
+    // Adventure power-up spawns (~22% & ~60% pellets)
+    if (this.mode === 'ADVENTURE') {
+      if (!this.powerUpSpawnedFirst && progress >= 0.22) {
+        this.powerUpSpawnedFirst = true;
+        this.spawnRandomPowerUp();
+      } else if (!this.powerUpSpawnedSecond && progress >= 0.6) {
+        this.powerUpSpawnedSecond = true;
+        this.spawnRandomPowerUp();
+      }
+    }
+
+    // Check pellets cleared
     if (this.pelletsCollectedLevel >= this.totalLevelPellets) {
-      this.state = 'LEVEL_COMPLETE';
-      this.stateTimer = LEVEL_COMPLETE_DURATION_SECONDS;
-      this.fruit = null;
-      this.frightenedRemaining = 0;
-      this.audio.playLevelComplete();
-      this.pushHud(true);
+      if (this.mode === 'ADVENTURE' && this.challengePhase === 'PELLETS') {
+        // Unlock Fruit King catch phase (30 seconds!)
+        this.challengePhase = 'CATCH_KING';
+        this.challengeTimerRemaining = this.adventureDef.challengeTimeLimitSec || 30;
+        const king = this.fruits.find((f) => f.isKing && f.active);
+        if (king) {
+          king.shielded = false;
+          king.timer = this.challengeTimerRemaining;
+          king.maxTimer = this.challengeTimerRemaining;
+          this.spawnPopup(king.x, king.y - 16, 'CATCH THE KING!', '#FDE047');
+        } else {
+          this.spawnFruitKing(false);
+        }
+        this.audio.playGoldenFruit();
+        this.pushHud(true);
+      } else {
+        this.completeCurrentLevel(0);
+      }
     }
   }
 
   private activateFrightenedMode(): void {
-    // Overlapping power pellets reset frightened timer while preserving the ghost-eating combo chain!
-    const wasAlreadyFrightened = this.frightenedRemaining > 0;
     this.frightenedDuration = getFrightenedDuration(this.level);
     this.frightenedRemaining = this.frightenedDuration;
-    if (!wasAlreadyFrightened) {
-      this.ghostsEatenInChain = 0;
-    }
+    // Always reset the 200 -> 400 -> 800 -> 1600 bonus chain on every new power pellet
+    this.ghostsEatenInChain = 0;
 
     for (const id of GHOST_ORDER) {
       const g = this.ghosts[id];
@@ -636,56 +1014,297 @@ export class PacmanEngine {
         g.state = 'FRIGHTENED';
         g.frightenedTimer = this.frightenedDuration;
         g.reversePending = true;
+        g.invisibilityAlpha = 1;
       }
     }
     this.audio.startFrightenedLoop();
     this.pushHud(true);
   }
 
-  private spawnFruit(): void {
-    if (this.fruit?.active) return; // Only one bonus fruit active at a time
+  private spawnClassicFruit(): void {
+    if (this.fruits.some((f) => f.active)) return;
     const info = getFruitForLevel(this.level);
-    this.fruit = {
-      ...info,
-      x: this.maze.fruitSpawn.x,
-      y: this.maze.fruitSpawn.y,
-      timer: FRUIT_DURATION_SECONDS,
+    const tile = posToTile(this.maze.fruitSpawn.x, this.maze.fruitSpawn.y);
+    this.fruits.push(
+      createFruitEntity({
+        id: `fruit-${this.fruitSeq++}`,
+        type: info.type,
+        label: info.label,
+        points: info.points,
+        color: info.color,
+        accent: info.accent,
+        behavior: 'STATIC',
+        spawnTile: tile,
+        normalSpeed: 0,
+        fleeSpeed: 0,
+        lifetime: FRUIT_DURATION_SECONDS,
+      }),
+    );
+  }
+
+  private spawnAdventureFruit(type: FruitType, forceGolden: boolean): void {
+    const activeCount = this.fruits.filter((f) => f.active).length;
+    const maxConcurrent = this.adventureDef.allowMultiFruit ? 2 : 1;
+    if (activeCount >= maxConcurrent && !forceGolden) return;
+
+    const info = FRUIT_MAP[type] ?? getFruitForLevel(this.level);
+    const isGolden = forceGolden || type === 'golden';
+    const isStatic = this.adventureDef.fruitBehavior === 'STATIC' && !isGolden;
+    const pacTile = posToTile(this.pacman.x, this.pacman.y);
+    const spawnTile = isStatic
+      ? posToTile(this.maze.fruitSpawn.x, this.maze.fruitSpawn.y)
+      : pickEdgeSpawnTile(this.maze, pacTile);
+
+    const normalSpeed = isGolden
+      ? 110
+      : isStatic
+      ? 0
+      : this.adventureDef.fruitSpeed || 65;
+    const fleeSpeed = isGolden
+      ? 122
+      : isStatic
+      ? 0
+      : this.adventureDef.fruitFleeSpeed || 90;
+
+    this.fruits.push(
+      createFruitEntity({
+        id: `fruit-${this.fruitSeq++}`,
+        type: isGolden ? 'golden' : info.type,
+        label: isGolden ? 'Golden Fruit' : info.label,
+        points: isGolden ? Math.max(1000, getFruitForLevel(this.level).points) : info.points,
+        color: info.color,
+        accent: info.accent,
+        isGolden,
+        behavior: isGolden ? 'SMART_ESCAPE' : this.adventureDef.fruitBehavior,
+        spawnTile,
+        normalSpeed,
+        fleeSpeed,
+        lifetime: isStatic ? FRUIT_DURATION_SECONDS : this.adventureDef.fruitLifetime || WANDERING_FRUIT_DURATION_SECONDS,
+      }),
+    );
+
+    if (isGolden) {
+      const c = tileCenter(spawnTile.col, spawnTile.row);
+      this.spawnPopup(c.x, c.y - 12, 'GOLDEN!', '#FACC15');
+    }
+  }
+
+  private spawnFruitKing(shielded = true): void {
+    const spawnTile = posToTile(this.maze.fruitSpawn.x, this.maze.fruitSpawn.y);
+    this.fruits.push(
+      createFruitEntity({
+        id: `king-${this.fruitSeq++}`,
+        type: 'golden',
+        label: 'Fruit King',
+        points: 2500, // doubled to 5,000 by isGolden
+        color: '#FACC15',
+        accent: '#FEF9C3',
+        isGolden: true,
+        isKing: true,
+        shielded,
+        behavior: 'SMART_ESCAPE',
+        spawnTile,
+        normalSpeed: this.adventureDef.fruitSpeed || 88,
+        fleeSpeed: this.adventureDef.fruitFleeSpeed || 114,
+        lifetime: this.adventureDef.challengeTimeLimitSec || 30,
+      }),
+    );
+  }
+
+  private spawnRandomPowerUp(): void {
+    if (this.powerUpPickup?.active) return;
+    const pacTile = posToTile(this.pacman.x, this.pacman.y);
+    const spawnTile = pickEdgeSpawnTile(this.maze, pacTile);
+    const type =
+      POWERUP_ROTATION[(this.level + this.pelletsCollectedLevel) % POWERUP_ROTATION.length];
+    const center = tileCenter(spawnTile.col, spawnTile.row);
+    this.powerUpPickup = {
+      type,
+      x: center.x,
+      y: center.y,
+      timer: 14,
       active: true,
     };
   }
 
-  private updateFruit(dt: number): void {
-    if (!this.fruit || !this.fruit.active) return;
-    this.fruit.timer -= dt;
-    if (this.fruit.timer <= 0) {
-      this.fruit = null;
+  private updatePowerUpPickup(dt: number): void {
+    if (!this.powerUpPickup || !this.powerUpPickup.active) return;
+    this.powerUpPickup.timer -= dt;
+    if (this.powerUpPickup.timer <= 0) {
+      this.powerUpPickup = null;
       return;
     }
 
-    const dx = this.pacman.x - this.fruit.x;
-    const dy = this.pacman.y - this.fruit.y;
-    if (dx * dx + dy * dy <= 16 * 16) {
-      this.addScore(this.fruit.points);
-      this.fruitsCollectedRun++;
-      this.collectedFruits.push(this.fruit.type);
-      this.spawnPopup(this.fruit.x, this.fruit.y - 8, `+${this.fruit.points}`, '#FDE047');
-      this.audio.playFruit();
-      this.fruit = null;
+    const dx = this.pacman.x - this.powerUpPickup.x;
+    const dy = this.pacman.y - this.powerUpPickup.y;
+    if (dx * dx + dy * dy <= 18 * 18) {
+      const meta = POWERUP_CATALOG[this.powerUpPickup.type];
+      this.audio.playPowerUp();
+      this.spawnPopup(this.powerUpPickup.x, this.powerUpPickup.y - 10, meta.label.toUpperCase(), meta.color);
+
+      if (meta.type === 'EXTRA_LIFE') {
+        this.lives = Math.min(MAX_LIVES, this.lives + 1);
+        this.audio.playExtraLife();
+      } else {
+        this.activePowerTimers[meta.type] = meta.duration;
+        if (meta.type === 'RADAR' && this.fruits.filter((f) => f.active).length === 0) {
+          this.spawnAdventureFruit(this.adventureDef.fruitType, false);
+        }
+      }
+
+      this.powerUpPickup = null;
       this.pushHud(true);
     }
   }
 
+  private updateFruits(dt: number): void {
+    const pacTile = posToTile(this.pacman.x, this.pacman.y);
+    const magnetOn = (this.activePowerTimers.MAGNET ?? 0) > 0;
+    const doubleFruitOn = (this.activePowerTimers.DOUBLE_FRUIT ?? 0) > 0;
+
+    if (this.fruits.some((f) => f.active && !f.shielded)) {
+      this.timeWithoutFruit += dt;
+    } else {
+      this.timeWithoutFruit = 0;
+    }
+
+    for (const fruit of this.fruits) {
+      if (!fruit.active) continue;
+
+      if (magnetOn && !fruit.shielded) {
+        const dx = this.pacman.x - fruit.x;
+        const dy = this.pacman.y - fruit.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 4) {
+          const pullSpeed = 145;
+          fruit.x += (dx / dist) * Math.min(dist, pullSpeed * dt);
+          fruit.y += (dy / dist) * Math.min(dist, pullSpeed * dt);
+          fruit.gridPos = posToTile(fruit.x, fruit.y);
+        }
+      } else {
+        this.fruitAI.update(fruit, this.maze, pacTile, dt, this.movingWallVersion);
+      }
+
+      if (!fruit.active) continue;
+
+      // Collection collision (shielded Fruit King bounces away until pellets are cleared)
+      const dx = this.pacman.x - fruit.x;
+      const dy = this.pacman.y - fruit.y;
+      const catchRadius = fruit.isKing ? 20 : 17;
+      if (dx * dx + dy * dy <= catchRadius * catchRadius) {
+        if (fruit.shielded) continue;
+
+        fruit.state = 'COLLECTED';
+        fruit.active = false;
+        this.timeWithoutFruit = 0;
+
+        const combo = this.fruitCombo.registerCollection();
+        const powerMult = doubleFruitOn ? 2 : 1;
+        const awarded = Math.round(fruit.points * combo.multiplier * powerMult);
+
+        this.addScore(awarded);
+        this.fruitsCollectedRun++;
+        this.fruitsCollectedLevel++;
+        this.collectedFruits.push(fruit.type);
+
+        const suffix = combo.multiplier > 1 ? ` ${combo.multiplier}×` : '';
+        this.spawnPopup(
+          fruit.x,
+          fruit.y - 10,
+          `+${awarded}${suffix}`,
+          fruit.isGolden ? '#FDE047' : '#86EFAC',
+        );
+
+        if (fruit.isGolden) {
+          this.audio.playGoldenFruit();
+        } else {
+          this.audio.playFruit();
+        }
+
+        // Special challenge completion checks
+        if (this.mode === 'ADVENTURE' && this.challengePhase === 'FRENZY') {
+          this.challengeFruitsCollected++;
+          if (this.challengeFruitsCollected >= this.adventureDef.challengeFruitTarget) {
+            this.completeCurrentLevel(2500);
+            return;
+          }
+        } else if (this.mode === 'ADVENTURE' && this.challengePhase === 'CATCH_KING' && fruit.isKing) {
+          this.completeCurrentLevel(5000);
+          return;
+        }
+
+        this.pushHud(true);
+      }
+    }
+
+    this.fruits = this.fruits.filter((f) => f.active);
+  }
+
+  private updateHints(dt: number): void {
+    this.hintCalcTimer += dt;
+    if (this.hintCalcTimer < 0.25) return;
+    this.hintCalcTimer = 0;
+
+    const pacTile = posToTile(this.pacman.x, this.pacman.y);
+    const dangerousGhosts = GHOST_ORDER.map((id) => this.ghosts[id])
+      .filter(
+        (g) =>
+          g.state === 'CHASE' || g.state === 'SCATTER',
+      )
+      .map((g) => ({ x: g.x, y: g.y }));
+
+    this.hintState = computeHintOverlay({
+      maze: this.maze,
+      pacmanPos: pacTile,
+      pacmanPixelX: this.pacman.x,
+      pacmanPixelY: this.pacman.y,
+      activeFruits: this.fruits,
+      dangerousGhosts,
+      timeWithoutFruit: this.timeWithoutFruit,
+      radarActive: (this.activePowerTimers.RADAR ?? 0) > 0,
+      enabled: this.settings.showHints,
+    });
+  }
+
   private updateGhosts(dt: number): void {
+    const frozen = (this.activePowerTimers.FREEZE ?? 0) > 0;
     const speeds = getSpeedConfig(this.level);
+    const advMult =
+      this.mode === 'ADVENTURE' ? this.adventureDef.ghostSpeedMultiplier * 0.96 : 1;
+    const ghostBase = speeds.pacmanSpeed * this.ghostPowerSpeedFactor * advMult;
     const pelletsRemaining = Math.max(0, this.totalLevelPellets - this.pelletsCollectedLevel);
     const blinkyTile = posToTile(this.ghosts.blinky.x, this.ghosts.blinky.y);
     const exitCenter = tileCenter(this.maze.ghostExitTile.col, this.maze.ghostExitTile.row);
+    const pacTile = posToTile(this.pacman.x, this.pacman.y);
+    const invisEnabled = this.mode === 'ADVENTURE' && this.adventureDef.invisibilityEnabled;
 
-    for (const id of GHOST_ORDER) {
+    for (let idx = 0; idx < GHOST_ORDER.length; idx++) {
+      const id = GHOST_ORDER[idx];
       const g = this.ghosts[id];
+      if (g.teleportCooldown > 0) {
+        g.teleportCooldown = Math.max(0, g.teleportCooldown - dt);
+      }
+
+      // Phasing / invisibility update (Haunted & Chaos worlds)
+      if (invisEnabled && (g.state === 'CHASE' || g.state === 'SCATTER')) {
+        const gt = posToTile(g.x, g.y);
+        const distPac = Math.abs(gt.col - pacTile.col) + Math.abs(gt.row - pacTile.row);
+        if (distPac <= 3) {
+          g.invisibilityAlpha = 1;
+        } else {
+          const wave = Math.sin(this.elapsedTime * 1.4 + idx * 1.7);
+          g.invisibilityAlpha = wave < -0.25 ? 0.16 : 0.95;
+        }
+      } else {
+        g.invisibilityAlpha = 1;
+      }
+
+      if (frozen && g.state !== 'RETURNING_HOME' && g.state !== 'EATEN') {
+        continue;
+      }
+
       g.bobPhase += dt * 7;
 
-      // In-house bobbing until release delay or pellet threshold passes
       if (g.state === 'IN_HOUSE') {
         g.homeTimer -= dt;
         const spawn = this.maze.ghostSpawns[id];
@@ -696,9 +1315,8 @@ export class PacmanEngine {
         continue;
       }
 
-      // Leaving house smoothly through the gate center
       if (g.state === 'LEAVING_HOUSE') {
-        const leaveSpeed = speeds.ghostBaseSpeed * 0.72;
+        const leaveSpeed = ghostBase * 0.72;
         if (Math.abs(g.x - exitCenter.x) > 1.8) {
           g.x += Math.sign(exitCenter.x - g.x) * Math.min(leaveSpeed * dt, Math.abs(exitCenter.x - g.x));
           g.dir = g.x < exitCenter.x ? 'RIGHT' : 'LEFT';
@@ -717,7 +1335,6 @@ export class PacmanEngine {
         continue;
       }
 
-      // Eyes-only fast return straight into the ghost house
       if (g.state === 'RETURNING_HOME' || g.state === 'EATEN') {
         const target =
           Math.abs(g.x - exitCenter.x) > 6 && g.y < exitCenter.y + 4
@@ -727,7 +1344,6 @@ export class PacmanEngine {
         const dy = target.y - g.y;
         const dist = Math.hypot(dx, dy);
 
-        // If far from gate, navigate via maze tiles first until near exitTile
         if (
           Math.hypot(exitCenter.x - g.x, exitCenter.y - g.y) > TILE_SIZE * 1.1 &&
           g.y < this.maze.ghostGateRow * TILE_SIZE
@@ -748,11 +1364,11 @@ export class PacmanEngine {
         continue;
       }
 
-      // Determine active speed (with Blinky Cruise Elroy & tunnel slowdown)
       const gTile = posToTile(g.x, g.y);
-      let speed = speeds.ghostBaseSpeed;
+      let speed = ghostBase;
       if (g.state === 'FRIGHTENED') {
-        speed = speeds.ghostFrightenedSpeed;
+        // Smoothly follows the 75% power-up target factor via ghostBase
+        speed = Math.min(ghostBase, speeds.pacmanSpeed * Math.max(0.75, this.ghostPowerSpeedFactor) * advMult);
         g.frightenedTimer = this.frightenedRemaining;
       } else if (isTunnelTile(this.maze, gTile.col, gTile.row)) {
         speed = speeds.ghostTunnelSpeed;
@@ -770,7 +1386,7 @@ export class PacmanEngine {
     speed: number,
     dt: number,
     blinkyTile: { col: number; row: number },
-    canUseGate: boolean
+    canUseGate: boolean,
   ): void {
     if (g.reversePending) {
       g.dir = OPPOSITE_DIR[g.dir];
@@ -783,7 +1399,6 @@ export class PacmanEngine {
     const distToCenter = Math.hypot(g.x - center.x, g.y - center.y);
     const tileKey = `${tile.col},${tile.row}`;
 
-    // Make turning decisions precisely once per tile center crossing
     if (distToCenter <= Math.max(2.2, speed * dt * 1.1) && g.lastDecisionTileKey !== tileKey) {
       g.lastDecisionTileKey = tileKey;
 
@@ -806,7 +1421,6 @@ export class PacmanEngine {
     let nextX = g.x + vec.dx * speed * dt;
     let nextY = g.y + vec.dy * speed * dt;
 
-    // Wall clamp protection so ghosts never clip inside walls
     const aheadCol = tile.col + vec.dx;
     const aheadRow = tile.row + vec.dy;
     if (!isPassableForGhost(this.maze, aheadCol, aheadRow, canUseGate)) {
@@ -829,9 +1443,26 @@ export class PacmanEngine {
       g.y = wrapped.y;
       g.lastDecisionTileKey = '';
     }
+
+    // Ghost teleporter support
+    if (g.teleportCooldown <= 0 && !canUseGate && this.maze.teleporters.length > 0) {
+      const tileNow = posToTile(g.x, g.y);
+      const tp = getTeleporterDestination(this.maze, tileNow.col, tileNow.row);
+      if (tp) {
+        const tc = tileCenter(tileNow.col, tileNow.row);
+        if (Math.hypot(g.x - tc.x, g.y - tc.y) < 6) {
+          const destCenter = tileCenter(tp.dest.col, tp.dest.row);
+          g.x = destCenter.x;
+          g.y = destCenter.y;
+          g.teleportCooldown = 1.6;
+          g.lastDecisionTileKey = '';
+        }
+      }
+    }
   }
 
   private checkGhostCollisions(): void {
+    const frozen = (this.activePowerTimers.FREEZE ?? 0) > 0;
     const eatRadiusSq = 16 * 16;
     for (const id of GHOST_ORDER) {
       const g = this.ghosts[id];
@@ -842,23 +1473,27 @@ export class PacmanEngine {
       const dx = this.pacman.x - g.x;
       const dy = this.pacman.y - g.y;
       if (dx * dx + dy * dy <= eatRadiusSq) {
-        if (g.state === 'FRIGHTENED') {
+        if (g.state === 'FRIGHTENED' || frozen) {
           const pts = getGhostComboPoints(this.ghostsEatenInChain);
           this.ghostsEatenInChain++;
           this.ghostsEatenRun++;
           this.addScore(pts);
           g.state = 'RETURNING_HOME';
           g.frightenedTimer = 0;
-          this.hitStopTimer = 0.28;
-          this.spawnPopup(g.x, g.y - 6, `${pts}`, '#67E8F9');
+          g.invisibilityAlpha = 1;
+          this.hitStopTimer = 0.22;
+          this.spawnPopup(this.pacman.x, this.pacman.y - 4, `${pts}`, '#FEF08A', {
+            duration: 0.8,
+            isGhostBonus: true,
+          });
           this.audio.playGhostEaten();
           if (!this.settings.reducedMotion) {
             this.shakeTimer = 0.14;
           }
           this.pushHud(true);
         } else {
-          // Player hit by an active ghost
           this.lives = Math.max(0, this.lives - 1);
+          this.levelDeaths++;
           this.state = 'DYING';
           this.stateTimer = DYING_DURATION_SECONDS;
           this.deathProgress = 0;
@@ -874,6 +1509,45 @@ export class PacmanEngine {
     }
   }
 
+  private completeCurrentLevel(challengeBonus: number): void {
+    if (challengeBonus > 0) {
+      this.addScore(challengeBonus);
+      this.spawnPopup(this.pacman.x, this.pacman.y - 22, `BONUS +${challengeBonus}!`, '#FDE047');
+    }
+
+    this.state = 'LEVEL_COMPLETE';
+    this.stateTimer = LEVEL_COMPLETE_DURATION_SECONDS;
+    this.fruits = [];
+    this.powerUpPickup = null;
+    this.frightenedRemaining = 0;
+    this.audio.playLevelComplete();
+
+    if (this.mode === 'ADVENTURE') {
+      const stars =
+        this.levelDeaths === 0 && this.fruitsCollectedLevel >= 1
+          ? 3
+          : this.levelDeaths <= 1
+          ? 2
+          : 1;
+      const world = WORLD_THEMES[this.adventureDef.worldId];
+      this.levelClearSummary = {
+        mode: 'ADVENTURE',
+        level: this.level,
+        levelName: this.adventureDef.name,
+        worldName: world.name,
+        score: this.score,
+        stars,
+        fruitsCollected: this.fruitsCollectedLevel,
+        challengeBonus,
+        hasNextLevel: this.level < 30,
+        isCampaignComplete: this.level >= 30,
+      };
+      this.callbacks.onAdventureLevelClear(this.levelClearSummary);
+    }
+
+    this.pushHud(true);
+  }
+
   private addScore(points: number): void {
     this.score += points;
     if (this.score > this.highScore) {
@@ -887,31 +1561,41 @@ export class PacmanEngine {
     }
   }
 
-  private triggerGameOver(): void {
+  private triggerGameOver(reason: 'lives' | 'timeout' | 'victory'): void {
     this.state = 'GAME_OVER';
     this.audio.playGameOver();
     const isNewBest = this.score > 0 && this.score >= this.highScore;
     this.summary = {
+      mode: this.mode,
       score: this.score,
       level: this.level,
       pelletsCollected: this.pelletsCollectedRun,
       ghostsEaten: this.ghostsEatenRun,
       fruitsCollected: this.fruitsCollectedRun,
       isNewBest,
+      reason,
     };
     this.pushHud(true);
     this.callbacks.onGameOver(this.summary);
   }
 
-  private spawnPopup(x: number, y: number, text: string, color: string): void {
+  private spawnPopup(
+    x: number,
+    y: number,
+    text: string,
+    color: string,
+    options?: { duration?: number; isGhostBonus?: boolean },
+  ): void {
+    const duration = options?.duration ?? 1.0;
     this.popups.push({
       id: this.popupSeq++,
       x,
       y,
       text,
       color,
-      life: 0.9,
-      maxLife: 0.9,
+      life: duration,
+      maxLife: duration,
+      isGhostBonus: options?.isGhostBonus,
     });
   }
 
@@ -919,7 +1603,7 @@ export class PacmanEngine {
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const pop = this.popups[i];
       pop.life -= dt;
-      pop.y -= 18 * dt;
+      pop.y -= (pop.isGhostBonus ? 30 : 18) * dt;
       if (pop.life <= 0) {
         this.popups.splice(i, 1);
       }
@@ -928,11 +1612,42 @@ export class PacmanEngine {
 
   private pushHud(force: boolean): void {
     if (!force && this.state === 'PAUSED') return;
+
+    const world = WORLD_THEMES[this.adventureDef.worldId];
+    const activePowerUps = (Object.keys(this.activePowerTimers) as PowerUpType[])
+      .filter((k) => (this.activePowerTimers[k] ?? 0) > 0)
+      .map((k) => ({
+        type: k,
+        shortLabel: POWERUP_CATALOG[k].shortLabel,
+        label: POWERUP_CATALOG[k].label,
+        remaining: this.activePowerTimers[k] ?? 0,
+        duration: POWERUP_CATALOG[k].duration,
+        color: POWERUP_CATALOG[k].color,
+      }));
+
+    let hintMessage: string | null = null;
+    if (this.settings.showHints && this.state === 'PLAYING') {
+      if (this.hintState.dangerGhostTile && this.hintState.safeDir) {
+        hintMessage = `Pas op! Veilig: ${this.hintState.safeDir}`;
+      } else if (this.challengePhase === 'CATCH_KING') {
+        hintMessage = 'Vang de Fruit King!';
+      } else if (this.hintState.routePath.length > 0) {
+        hintMessage = 'Volg de gouden route naar het fruit';
+      } else if (this.hintState.fruitHighlight) {
+        hintMessage = 'Bonusfruit actief!';
+      }
+    }
+
     this.callbacks.onHudUpdate({
       state: this.state,
+      mode: this.mode,
       score: this.score,
       highScore: this.highScore,
       level: this.level,
+      levelName: this.mode === 'ADVENTURE' ? this.adventureDef.name : this.maze.name,
+      worldId: this.mode === 'ADVENTURE' ? this.adventureDef.worldId : 1,
+      worldName: this.mode === 'ADVENTURE' ? world.name : 'Classic Arcade',
+      mechanic: this.mode === 'ADVENTURE' ? this.adventureDef.mechanic : 'classic',
       lives: this.lives,
       pelletsRemaining: Math.max(0, this.totalLevelPellets - this.pelletsCollectedLevel),
       totalPellets: this.totalLevelPellets,
@@ -943,10 +1658,32 @@ export class PacmanEngine {
       collectedFruits: [...this.collectedFruits],
       muted: this.settings.muted,
       summary: this.summary,
-      activeFruit: this.fruit?.active
-        ? { label: this.fruit.label, points: this.fruit.points, remaining: this.fruit.timer }
-        : null,
+      levelClear: this.levelClearSummary,
+      activeFruits: this.fruits
+        .filter((f) => f.active)
+        .map((f) => ({
+          id: f.id,
+          type: f.type,
+          label: f.label,
+          points: f.points,
+          remaining: f.timer,
+          state: f.state,
+          isGolden: f.isGolden,
+          isKing: f.isKing,
+          shielded: f.shielded,
+        })),
       extraLifeAwarded: this.extraLifeAwarded,
+      comboCount: this.fruitCombo.getCount(),
+      comboMultiplier: this.fruitCombo.getMultiplier(),
+      comboRemaining: this.fruitCombo.getRemaining(),
+      challengeKind: this.mode === 'ADVENTURE' ? this.adventureDef.challengeKind : 'NONE',
+      challengeFruitsCollected: this.challengeFruitsCollected,
+      challengeFruitsTarget: this.mode === 'ADVENTURE' ? this.adventureDef.challengeFruitTarget : 0,
+      challengeTimerRemaining: this.challengeTimerRemaining,
+      challengePhase: this.challengePhase,
+      activePowerUps,
+      hintMessage,
+      movingWallsPhase: this.movingWallsPhase,
     });
   }
 
@@ -961,11 +1698,10 @@ export class PacmanEngine {
       ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
     }
 
-    // Background fill
-    ctx.fillStyle = this.settings.highContrast ? '#020617' : '#050811';
+    ctx.fillStyle = this.settings.highContrast ? '#020617' : this.maze.floorTint;
     ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-    // Subtle arcade dot grid on floor for depth
+    // Subtle arcade floor texture
     if (!this.settings.highContrast) {
       ctx.fillStyle = 'rgba(148, 163, 184, 0.04)';
       for (let r = 0; r < this.maze.rows; r++) {
@@ -977,18 +1713,106 @@ export class PacmanEngine {
       }
     }
 
+    this.drawIceOverlays(ctx);
+    this.drawTeleporters(ctx);
     this.drawMazeWalls(ctx);
+    this.drawMovingWalls(ctx);
+    this.drawHintRoute(ctx);
     this.drawPellets(ctx);
-    this.drawFruit(ctx);
+    this.drawPowerUpPickup(ctx);
+    this.drawFruits(ctx);
 
     if (this.state === 'DYING') {
       this.drawPacmanDeath(ctx);
     } else {
       this.drawGhosts(ctx);
       this.drawPacman(ctx);
+      this.drawDirectionHints(ctx);
     }
 
     this.drawPopups(ctx);
+    ctx.restore();
+  }
+
+  private drawIceOverlays(ctx: CanvasRenderingContext2D): void {
+    const iceTiles = getIceTiles(this.maze);
+    if (iceTiles.length === 0) return;
+    ctx.save();
+    for (const tile of iceTiles) {
+      const x = tile.col * TILE_SIZE;
+      const y = tile.row * TILE_SIZE;
+      ctx.fillStyle = 'rgba(103, 232, 249, 0.14)';
+      ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+      ctx.strokeStyle = 'rgba(165, 243, 252, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + 3, y + TILE_SIZE - 4);
+      ctx.lineTo(x + TILE_SIZE - 4, y + 3);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private drawTeleporters(ctx: CanvasRenderingContext2D): void {
+    if (this.maze.teleporters.length === 0) return;
+    ctx.save();
+    const spin = this.settings.reducedMotion ? 0 : this.elapsedTime * 3.5;
+
+    for (const tp of this.maze.teleporters) {
+      for (const node of [tp.a, tp.b]) {
+        const c = tileCenter(node.col, node.row);
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.fillStyle = `${tp.color}28`;
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = tp.color;
+        ctx.lineWidth = 2;
+        ctx.rotate(spin);
+        ctx.beginPath();
+        ctx.arc(0, 0, 8.5, 0, Math.PI * 1.45);
+        ctx.stroke();
+
+        ctx.rotate(-spin * 2);
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, 4.8, 0, Math.PI * 1.25);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  }
+
+  private drawMovingWalls(ctx: CanvasRenderingContext2D): void {
+    if (this.maze.movingWalls.length === 0) return;
+    const warnBlink =
+      this.movingWallsPhase === 'WARN' &&
+      !this.settings.reducedMotion &&
+      Math.floor(this.elapsedTime * 10) % 2 === 0;
+
+    ctx.save();
+    for (const mw of this.maze.movingWalls) {
+      const closed = isActiveMovingWall(this.maze, mw.col, mw.row);
+      const x = mw.col * TILE_SIZE;
+      const y = mw.row * TILE_SIZE;
+
+      if (closed) {
+        ctx.fillStyle = warnBlink ? '#FACC15' : '#4D7C0F';
+        ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+        ctx.strokeStyle = warnBlink ? '#FEF08A' : '#BEF264';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+      } else {
+        ctx.strokeStyle = warnBlink ? 'rgba(250, 204, 21, 0.85)' : 'rgba(163, 230, 53, 0.35)';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([3, 3]);
+        ctx.strokeRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+        ctx.setLineDash([]);
+      }
+    }
     ctx.restore();
   }
 
@@ -1066,10 +1890,35 @@ export class PacmanEngine {
     ctx.restore();
   }
 
+  private drawHintRoute(ctx: CanvasRenderingContext2D): void {
+    if (!this.settings.showHints || this.hintState.routePath.length === 0) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.moveTo(this.pacman.x, this.pacman.y);
+    for (let i = 0; i < this.hintState.routePath.length; i++) {
+      const node = this.hintState.routePath[i];
+      if (i > 0) {
+        const prev = this.hintState.routePath[i - 1];
+        if (Math.abs(node.col - prev.col) > 1) {
+          const nc = tileCenter(node.col, node.row);
+          ctx.moveTo(nc.x, nc.y);
+          continue;
+        }
+      }
+      const c = tileCenter(node.col, node.row);
+      ctx.lineTo(c.x, c.y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
   private drawPellets(ctx: CanvasRenderingContext2D): void {
-    const pulse = this.settings.reducedMotion
-      ? 1
-      : 0.78 + 0.28 * Math.sin(this.elapsedTime * 7);
+    const pulse = this.settings.reducedMotion ? 1 : 0.78 + 0.28 * Math.sin(this.elapsedTime * 7);
+    const hintPellet = this.hintState.nearestPowerPellet;
 
     ctx.save();
     for (let r = 0; r < this.maze.rows; r++) {
@@ -1082,16 +1931,23 @@ export class PacmanEngine {
         if (tile === 'pellet') {
           ctx.fillStyle = this.settings.highContrast ? '#FFFFFF' : '#FDE68A';
           ctx.beginPath();
-          ctx.arc(cx, cy, this.settings.highContrast ? 3 : 2.6, 0, Math.PI * 2);
+          ctx.arc(cx, cy, this.settings.highContrast ? 3 : 2.5, 0, Math.PI * 2);
           ctx.fill();
         } else {
+          if (hintPellet && hintPellet.col === c && hintPellet.row === r) {
+            ctx.strokeStyle = 'rgba(74, 222, 128, 0.85)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 10 * pulse, 0, Math.PI * 2);
+            ctx.stroke();
+          }
           ctx.fillStyle = this.settings.highContrast ? '#FEF08A' : '#FFF7D6';
           if (!this.settings.reducedMotion) {
             ctx.shadowColor = '#FACC15';
             ctx.shadowBlur = 10 * pulse;
           }
           ctx.beginPath();
-          ctx.arc(cx, cy, 6.2 * pulse, 0, Math.PI * 2);
+          ctx.arc(cx, cy, 6.1 * pulse, 0, Math.PI * 2);
           ctx.fill();
           ctx.shadowBlur = 0;
         }
@@ -1100,79 +1956,231 @@ export class PacmanEngine {
     ctx.restore();
   }
 
-  private drawFruit(ctx: CanvasRenderingContext2D): void {
-    if (!this.fruit || !this.fruit.active) return;
-    const { x, y, type, color, accent, timer } = this.fruit;
-    if (timer < 2.2 && !this.settings.reducedMotion && Math.floor(timer * 8) % 2 === 0) {
-      return;
-    }
+  private drawPowerUpPickup(ctx: CanvasRenderingContext2D): void {
+    if (!this.powerUpPickup || !this.powerUpPickup.active) return;
+    const { x, y, type, timer } = this.powerUpPickup;
+    if (timer < 3 && !this.settings.reducedMotion && Math.floor(timer * 8) % 2 === 0) return;
 
+    const meta = POWERUP_CATALOG[type];
+    const pulse = this.settings.reducedMotion ? 1 : 0.92 + 0.1 * Math.sin(this.elapsedTime * 6);
     ctx.save();
     ctx.translate(x, y);
+    ctx.scale(pulse, pulse);
     if (!this.settings.reducedMotion) {
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 8;
+      ctx.shadowColor = meta.color;
+      ctx.shadowBlur = 12;
     }
+    ctx.fillStyle = '#050811';
+    ctx.strokeStyle = meta.color;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 9.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.shadowBlur = 0;
 
-    switch (type) {
-      case 'cherry':
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-4, 2);
-        ctx.quadraticCurveTo(0, -10, 4, -8);
-        ctx.moveTo(4, 3);
-        ctx.quadraticCurveTo(3, -5, 4, -8);
-        ctx.stroke();
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(-4.5, 4, 4.2, 0, Math.PI * 2);
-        ctx.arc(4.5, 4.5, 4.2, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      case 'key':
-        ctx.strokeStyle = color;
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.arc(0, -4.5, 4, 0, Math.PI * 2);
-        ctx.moveTo(0, -0.5);
-        ctx.lineTo(0, 8);
-        ctx.lineTo(4, 8);
-        ctx.moveTo(0, 4.5);
-        ctx.lineTo(3.5, 4.5);
-        ctx.stroke();
-        break;
-      case 'bell':
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(-7, 6);
-        ctx.quadraticCurveTo(-6, -6, 0, -7);
-        ctx.quadraticCurveTo(6, -6, 7, 6);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = accent;
-        ctx.beginPath();
-        ctx.arc(0, 7, 2.2, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-      default:
-        // Round stylized fruit (strawberry/orange/apple/melon/galaxian)
-        ctx.fillStyle = color;
-        ctx.beginPath();
-        ctx.arc(0, 1.5, 7, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = accent;
-        ctx.beginPath();
-        ctx.ellipse(0, -5.5, 4.5, 2.2, -0.25, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.45)';
-        ctx.beginPath();
-        ctx.arc(-2.5, -1, 1.7, 0, Math.PI * 2);
-        ctx.fill();
-        break;
-    }
-
+    ctx.fillStyle = meta.accent;
+    ctx.font = 'bold 7.5px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(meta.shortLabel, 0, 0.5);
     ctx.restore();
+  }
+
+  private drawFruits(ctx: CanvasRenderingContext2D): void {
+    const magnetOn = (this.activePowerTimers.MAGNET ?? 0) > 0;
+
+    for (const fruit of this.fruits) {
+      if (!fruit.active) continue;
+      const { x, y, type, color, accent, timer, isGolden, isKing, shielded, state } = fruit;
+
+      if (
+        !shielded &&
+        timer < 2.5 &&
+        !this.settings.reducedMotion &&
+        Math.floor(timer * 8) % 2 === 0
+      ) {
+        continue;
+      }
+
+      // Draw magnet beam when pulling fruit
+      if (magnetOn && !shielded) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(236, 72, 153, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(this.pacman.x, this.pacman.y);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      ctx.save();
+      ctx.translate(x, y);
+
+      const scale = isKing ? 1.28 : 1;
+      const spawnScale =
+        state === 'SPAWNING'
+          ? 0.5 + 0.5 * (1 - fruit.spawnTimer / 0.45)
+          : 1;
+      ctx.scale(scale * spawnScale, scale * spawnScale);
+
+      // Hint glow ring when fruit highlight active
+      if (this.hintState.fruitHighlight && !shielded) {
+        const ring = this.settings.reducedMotion ? 13 : 12 + Math.sin(this.elapsedTime * 8) * 3;
+        ctx.strokeStyle = '#FDE047';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, ring, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Golden / Fleeing / Shielded aura
+      if (shielded) {
+        ctx.strokeStyle = '#38BDF8';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 0, 12.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (isGolden || state === 'FLEEING') {
+        ctx.strokeStyle = isGolden ? 'rgba(250, 204, 21, 0.7)' : 'rgba(248, 113, 113, 0.5)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (!this.settings.reducedMotion) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = isGolden ? 14 : 8;
+      }
+
+      switch (type) {
+        case 'cherry':
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(-4, 2);
+          ctx.quadraticCurveTo(0, -10, 4, -8);
+          ctx.moveTo(4, 3);
+          ctx.quadraticCurveTo(3, -5, 4, -8);
+          ctx.stroke();
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(-4.5, 4, 4.2, 0, Math.PI * 2);
+          ctx.arc(4.5, 4.5, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        case 'key':
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(0, -4.5, 4, 0, Math.PI * 2);
+          ctx.moveTo(0, -0.5);
+          ctx.lineTo(0, 8);
+          ctx.lineTo(4, 8);
+          ctx.moveTo(0, 4.5);
+          ctx.lineTo(3.5, 4.5);
+          ctx.stroke();
+          break;
+        case 'bell':
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(-7, 6);
+          ctx.quadraticCurveTo(-6, -6, 0, -7);
+          ctx.quadraticCurveTo(6, -6, 7, 6);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = accent;
+          ctx.beginPath();
+          ctx.arc(0, 7, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        case 'galaxian':
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(0, -7);
+          ctx.lineTo(7, 5);
+          ctx.lineTo(0, 1.5);
+          ctx.lineTo(-7, 5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = accent;
+          ctx.fillRect(-1.5, -3, 3, 6);
+          break;
+        case 'golden':
+          ctx.fillStyle = '#FACC15';
+          ctx.beginPath();
+          ctx.arc(0, 1.5, 7.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#FEF9C3';
+          ctx.beginPath();
+          ctx.arc(-2.4, -1, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+          // Golden crown
+          ctx.fillStyle = '#FDE047';
+          ctx.beginPath();
+          ctx.moveTo(-5.5, -5.5);
+          ctx.lineTo(-4.5, -10.5);
+          ctx.lineTo(-1.2, -7.2);
+          ctx.lineTo(0, -11.5);
+          ctx.lineTo(1.2, -7.2);
+          ctx.lineTo(4.5, -10.5);
+          ctx.lineTo(5.5, -5.5);
+          ctx.closePath();
+          ctx.fill();
+          break;
+        default:
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(0, 1.5, 7, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = accent;
+          ctx.beginPath();
+          ctx.ellipse(0, -5.5, 4.5, 2.2, -0.25, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.45)';
+          ctx.beginPath();
+          ctx.arc(-2.5, -1, 1.7, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+      }
+
+      ctx.restore();
+    }
+  }
+
+  private drawDirectionHints(ctx: CanvasRenderingContext2D): void {
+    if (!this.settings.showHints || this.state !== 'PLAYING') return;
+
+    const drawChevron = (dir: CardinalDirection, color: string, dist: number) => {
+      const v = DIR_VECTOR[dir];
+      const angle =
+        dir === 'RIGHT' ? 0 : dir === 'DOWN' ? Math.PI / 2 : dir === 'LEFT' ? Math.PI : -Math.PI / 2;
+      ctx.save();
+      ctx.translate(this.pacman.x + v.dx * dist, this.pacman.y + v.dy * dist);
+      ctx.rotate(angle);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-4, -5);
+      ctx.lineTo(3, 0);
+      ctx.lineTo(-4, 5);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    if (this.hintState.safeDir) {
+      drawChevron(this.hintState.safeDir, '#4ADE80', 18);
+    } else if (this.hintState.fruitHighlight && this.hintState.fruitArrowDir) {
+      drawChevron(this.hintState.fruitArrowDir, '#FDE047', 19);
+    }
   }
 
   private drawPacman(ctx: CanvasRenderingContext2D): void {
@@ -1185,13 +2193,38 @@ export class PacmanEngine {
 
     const mouth = this.state === 'READY' ? 0.22 : p.mouthAngle;
     const radius = 9.8;
+    const speedBoost = (this.activePowerTimers.SPEED ?? 0) > 0;
+    const powerActive = this.frightenedRemaining > 0;
 
     ctx.save();
     ctx.translate(p.x, p.y);
+
+    // Subtle yellow glow aura around Pac-Man during power-up
+    if (powerActive) {
+      const pulse = this.settings.reducedMotion
+        ? 1
+        : 0.92 + 0.14 * Math.sin(this.elapsedTime * 10);
+      const auraRadius = radius * 1.95 * pulse;
+      const grad = ctx.createRadialGradient(0, 0, radius * 0.4, 0, 0, auraRadius);
+      grad.addColorStop(0, 'rgba(254, 240, 138, 0.36)');
+      grad.addColorStop(0.55, 'rgba(250, 204, 21, 0.16)');
+      grad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, auraRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
     ctx.rotate(rotation);
     if (!this.settings.reducedMotion) {
-      ctx.shadowColor = '#FACC15';
-      ctx.shadowBlur = 10;
+      ctx.shadowColor = speedBoost
+        ? '#38BDF8'
+        : p.slidingOnIce
+        ? '#67E8F9'
+        : powerActive
+        ? '#FEF08A'
+        : '#FACC15';
+      ctx.shadowBlur = speedBoost ? 16 : powerActive ? 18 : 10;
     }
     ctx.fillStyle = this.settings.highContrast ? '#FFEE00' : '#FFD400';
     ctx.beginPath();
@@ -1200,7 +2233,6 @@ export class PacmanEngine {
     ctx.closePath();
     ctx.fill();
 
-    // Crisp dark border in high contrast mode
     if (this.settings.highContrast) {
       ctx.lineWidth = 1.5;
       ctx.strokeStyle = '#020617';
@@ -1226,7 +2258,6 @@ export class PacmanEngine {
       ctx.closePath();
       ctx.fill();
     } else if (!this.settings.reducedMotion) {
-      // Classic pop burst lines
       ctx.strokeStyle = '#FDE047';
       ctx.lineWidth = 2;
       for (let i = 0; i < 8; i++) {
@@ -1241,6 +2272,7 @@ export class PacmanEngine {
   }
 
   private drawGhosts(ctx: CanvasRenderingContext2D): void {
+    const frozen = (this.activePowerTimers.FREEZE ?? 0) > 0;
     const flash =
       this.frightenedRemaining > 0 &&
       this.frightenedRemaining <= 2.2 &&
@@ -1257,8 +2289,11 @@ export class PacmanEngine {
       ctx.translate(g.x, g.y);
 
       if (!isEyesOnly) {
+        ctx.globalAlpha = g.invisibilityAlpha;
         const r = 9.6;
-        const bodyColor = isFrightened
+        const bodyColor = frozen
+          ? '#38BDF8'
+          : isFrightened
           ? flash
             ? '#F8FAFC'
             : '#2563EB'
@@ -1268,12 +2303,14 @@ export class PacmanEngine {
 
         ctx.fillStyle = bodyColor;
         if (!this.settings.reducedMotion) {
-          ctx.shadowColor = isFrightened ? '#60A5FA' : bodyColor;
+          ctx.shadowColor = frozen ? '#BAE6FD' : isFrightened ? '#60A5FA' : bodyColor;
           ctx.shadowBlur = 6;
         }
 
-        // Classic dome + wavy skirt
-        const wave = this.settings.reducedMotion ? 0 : Math.sin(this.elapsedTime * 14 + g.bobPhase) * 1.6;
+        const wave =
+          this.settings.reducedMotion || frozen
+            ? 0
+            : Math.sin(this.elapsedTime * 14 + g.bobPhase) * 1.6;
         ctx.beginPath();
         ctx.arc(0, -1.5, r, Math.PI, 0, false);
         ctx.lineTo(r, 9);
@@ -1291,11 +2328,11 @@ export class PacmanEngine {
           ctx.lineWidth = 1.2;
           ctx.stroke();
         }
+        ctx.globalAlpha = 1;
       }
 
-      // Eyes / frightened face
-      if (isFrightened) {
-        const dotColor = flash ? '#EF4444' : '#FEF08A';
+      if (isFrightened || frozen) {
+        const dotColor = frozen ? '#E0F2FE' : flash ? '#EF4444' : '#FEF08A';
         ctx.fillStyle = dotColor;
         ctx.beginPath();
         ctx.arc(-3.5, -2.5, 1.8, 0, Math.PI * 2);
@@ -1328,7 +2365,6 @@ export class PacmanEngine {
         ctx.arc(3.6 + px, -2.2 + py, 1.7, 0, Math.PI * 2);
         ctx.fill();
 
-        // Color-independent ghost letter badge for accessibility in high-contrast mode
         if (this.settings.highContrast && !isEyesOnly) {
           ctx.fillStyle = '#020617';
           ctx.font = 'bold 8px "JetBrains Mono", monospace';
@@ -1336,6 +2372,12 @@ export class PacmanEngine {
           ctx.textBaseline = 'middle';
           ctx.fillText(meta.badge, 0, 5);
         }
+      }
+
+      if (frozen && !isEyesOnly) {
+        ctx.strokeStyle = '#E0F2FE';
+        ctx.lineWidth = 1.4;
+        ctx.strokeRect(-10.5, -10.5, 21, 21);
       }
 
       ctx.restore();
@@ -1346,15 +2388,43 @@ export class PacmanEngine {
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 12px "JetBrains Mono", monospace';
 
     for (const pop of this.popups) {
-      const alpha = Math.max(0, pop.life / pop.maxLife);
-      ctx.globalAlpha = alpha;
-      ctx.fillStyle = '#020617';
-      ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
-      ctx.fillStyle = pop.color;
-      ctx.fillText(pop.text, pop.x, pop.y);
+      const progress = Math.min(1, Math.max(0, 1 - pop.life / pop.maxLife));
+      if (pop.isGhostBonus) {
+        // Scale up quickly on spawn, settle slightly, glow brightly, then fade out over 800ms
+        const scale =
+          this.settings.reducedMotion
+            ? 1.08
+            : progress < 0.22
+            ? 0.9 + (progress / 0.22) * 0.42
+            : 1.32 - ((progress - 0.22) / 0.78) * 0.24;
+        const alpha = progress < 0.45 ? 1 : Math.max(0, 1 - (progress - 0.45) / 0.55);
+
+        ctx.save();
+        ctx.translate(pop.x, pop.y);
+        ctx.scale(scale, scale);
+        ctx.globalAlpha = alpha;
+        ctx.font = '800 14px "JetBrains Mono", monospace';
+        if (!this.settings.reducedMotion) {
+          ctx.shadowColor = '#FACC15';
+          ctx.shadowBlur = 12 * (1 - progress * 0.5);
+        }
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#020617';
+        ctx.strokeText(pop.text, 0, 0);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, 0, 0);
+        ctx.restore();
+      } else {
+        const alpha = Math.max(0, pop.life / pop.maxLife);
+        ctx.globalAlpha = alpha;
+        ctx.font = '700 12px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#020617';
+        ctx.fillText(pop.text, pop.x + 1, pop.y + 1);
+        ctx.fillStyle = pop.color;
+        ctx.fillText(pop.text, pop.x, pop.y);
+      }
     }
 
     ctx.restore();

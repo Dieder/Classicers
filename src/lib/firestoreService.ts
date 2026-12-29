@@ -16,6 +16,7 @@ import {
 } from 'firebase/firestore';
 import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from './firebase';
+import { isRoomExpired, TABLE_EXPIRED_REASON } from './roomExpiry';
 import type {
   AnyRoomState,
   GameRoom,
@@ -64,6 +65,8 @@ export function getInitialStateForGame(gameType: GameType): AnyRoomState {
         maxTurns: 10,
       };
     case 'yahtzee':
+    case 'encore':
+    case 'catan':
     case 'breakout':
     case 'pacman':
     case 'suko':
@@ -171,7 +174,7 @@ export async function createGameRoom(params: {
   const roomPath = `rooms/${roomId}`;
   let state = getInitialStateForGame(gameType);
 
-  if (gameType === 'yahtzee') {
+  if (gameType === 'yahtzee' || gameType === 'encore' || gameType === 'catan') {
     const cap = Math.min(5, Math.max(2, Math.round(yahtzeeMaxPlayers ?? 5)));
     state = {
       dice: [1, 2, 3, 4, 5],
@@ -250,11 +253,11 @@ export async function fetchRoom(roomId: string): Promise<GameRoom | null> {
 }
 
 export async function joinGameRoom(room: GameRoom, user: User): Promise<void> {
-  if (room.status !== 'waiting') return;
+  if (room.status !== 'waiting' || isRoomExpired(room)) return;
   const path = `rooms/${room.id}`;
   const guestName = clampString(user.displayName, 80, 'Player');
 
-  if (room.gameType === 'yahtzee') {
+  if (room.gameType === 'yahtzee' || room.gameType === 'encore' || room.gameType === 'catan') {
     const yState = room.state as import('../types/game').YahtzeeState;
     const currentSeats = Array.isArray(yState.seats)
       ? yState.seats
@@ -310,7 +313,7 @@ export async function joinGameRoom(room: GameRoom, user: User): Promise<void> {
 }
 
 export async function startYahtzeeRoom(room: GameRoom): Promise<void> {
-  if (room.gameType !== 'yahtzee' || room.status !== 'waiting') return;
+  if ((room.gameType !== 'yahtzee' && room.gameType !== 'encore' && room.gameType !== 'catan') || room.status !== 'waiting' || isRoomExpired(room)) return;
   const path = `rooms/${room.id}`;
   try {
     await updateDoc(doc(db, 'rooms', room.id), {
@@ -361,6 +364,21 @@ export async function resignOrAbandonRoom(params: {
       status: isWaiting ? 'abandoned' : 'finished',
       winnerId: isWaiting ? '' : opponentId,
       winReason: isWaiting ? 'Host closed table' : 'Opponent resigned',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+export async function closeExpiredRoom(room: GameRoom): Promise<void> {
+  if (room.status !== 'waiting' && room.status !== 'playing') return;
+  const path = `rooms/${room.id}`;
+  try {
+    await updateDoc(doc(db, 'rooms', room.id), {
+      status: 'abandoned',
+      winnerId: '',
+      winReason: TABLE_EXPIRED_REASON,
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -424,6 +442,7 @@ export function subscribeToPublicWaitingRooms(
     (snap) => {
       const items = snap.docs
         .map((d) => d.data() as GameRoom)
+        .filter((r) => !isRoomExpired(r))
         .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
       onData(items);
     },

@@ -1,43 +1,62 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Cherry,
+  Crown,
   Gamepad2,
+  Lock,
   Maximize2,
   Minimize2,
   Pause,
   Play,
   RotateCcw,
   Settings,
+  Star,
   Trophy,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
+import { useI18n } from '../../i18n/LanguageContext';
 import { PacmanEngine } from './engine';
 import {
+  ADVENTURE_LEVELS,
+  getAdventureLevel,
+  getLevelsForWorld,
+  WORLD_ORDER,
+  WORLD_THEMES,
+} from './levels';
+import {
+  loadAdventureProgress,
   loadPacmanHighScores,
   loadPacmanLocalStats,
   loadPacmanSettings,
+  recordAdventureLevelClear,
   savePacmanHighScore,
   savePacmanSettings,
+  setLastPacmanMode,
   updatePacmanLocalStats,
 } from './storage';
 import {
   FRUIT_CATALOG,
+  FRUIT_COMBO_WINDOW_SECONDS,
+  FRUIT_MAP,
   GHOST_META,
   GHOST_ORDER,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
   STARTING_LIVES,
   type CardinalDirection,
+  type PacmanAdventureProgress,
   type PacmanHighScore,
   type PacmanHudSnapshot,
   type PacmanLocalStats,
   type PacmanSettings,
+  type WorldId,
 } from './types';
 import { fetchLeaderboard, recordMatchResult } from '../../lib/firestoreService';
 import type { PlayerStats } from '../../types/game';
@@ -47,38 +66,66 @@ interface PacmanGameProps {
   onBack: () => void;
 }
 
-type ModalPanel = null | 'settings' | 'highscores' | 'howtoplay';
+type ModalPanel = null | 'levels' | 'settings' | 'highscores' | 'howtoplay';
 
 export function PacmanGame({ user, onBack }: PacmanGameProps) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<PacmanEngine | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const [settings, setSettings] = useState<PacmanSettings>(() => loadPacmanSettings());
+  const [adventure, setAdventure] = useState<PacmanAdventureProgress>(() => loadAdventureProgress());
+  const [selectedWorld, setSelectedWorld] = useState<WorldId>(() => {
+    const unlocked = loadAdventureProgress().unlockedLevel;
+    return getAdventureLevel(unlocked).worldId;
+  });
   const [highScores, setHighScores] = useState<PacmanHighScore[]>(() => loadPacmanHighScores());
   const [localStats, setLocalStats] = useState<PacmanLocalStats>(() => loadPacmanLocalStats());
   const [cloudLeaders, setCloudLeaders] = useState<PlayerStats[]>([]);
   const [modal, setModal] = useState<ModalPanel>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  const initialLevelDef = useMemo(
+    () => getAdventureLevel(adventure.unlockedLevel),
+    [adventure.unlockedLevel],
+  );
+
   const [hud, setHud] = useState<PacmanHudSnapshot>({
     state: 'MAIN_MENU',
+    mode: 'ADVENTURE',
     score: 0,
     highScore: loadPacmanLocalStats().highestScore,
-    level: 1,
+    level: initialLevelDef.id,
+    levelName: initialLevelDef.name,
+    worldId: initialLevelDef.worldId,
+    worldName: WORLD_THEMES[initialLevelDef.worldId].name,
+    mechanic: initialLevelDef.mechanic,
     lives: STARTING_LIVES,
     pelletsRemaining: 0,
     totalPellets: 0,
-    mazeName: 'Classic Arcade',
+    mazeName: initialLevelDef.name,
     frightenedRemaining: 0,
     frightenedDuration: 8,
     ghostMode: 'SCATTER',
     collectedFruits: [],
     muted: loadPacmanSettings().muted,
     summary: null,
-    activeFruit: null,
+    levelClear: null,
+    activeFruits: [],
     extraLifeAwarded: false,
+    comboCount: 0,
+    comboMultiplier: 1,
+    comboRemaining: 0,
+    challengeKind: initialLevelDef.challengeKind,
+    challengeFruitsCollected: 0,
+    challengeFruitsTarget: initialLevelDef.challengeFruitTarget,
+    challengeTimerRemaining: null,
+    challengePhase: 'NONE',
+    activePowerUps: [],
+    hintMessage: null,
+    movingWallsPhase: 'NONE',
   });
 
   // Load synced Tablehouse Pac-Man leaderboard on mount
@@ -107,15 +154,26 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
       loadPacmanLocalStats().highestScore,
       loadPacmanHighScores()[0]?.score ?? 0,
     );
+    const initialAdv = loadAdventureProgress();
 
     const engine = new PacmanEngine(canvas, settings, initialBest, {
       onHudUpdate: (snap) => setHud(snap),
+      onAdventureLevelClear: (summary) => {
+        const updated = recordAdventureLevelClear(
+          summary.level,
+          summary.score,
+          summary.stars,
+          summary.fruitsCollected,
+        );
+        setAdventure(updated);
+      },
       onGameOver: (summary) => {
         const playerName = user.displayName || 'Player';
         const nextScores = savePacmanHighScore({
           playerName,
           score: summary.score,
           level: summary.level,
+          mode: summary.mode,
         });
         setHighScores(nextScores);
 
@@ -132,7 +190,10 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
           user,
           gameType: 'pacman',
           mode: 'solo',
-          difficulty: `Level ${summary.level}`,
+          difficulty:
+            summary.mode === 'ADVENTURE'
+              ? `Adventure Lv ${summary.level}`
+              : `Classic Lv ${summary.level}`,
           opponentName: 'Arcade Cabinet',
           result: summary.level >= 3 ? 'win' : 'loss',
           scoreLabel: `${summary.score.toLocaleString()} pts · Lv ${summary.level}`,
@@ -152,6 +213,7 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
       },
     });
     engineRef.current = engine;
+    engine.previewMenuLevel(initialAdv.unlockedLevel);
     engine.startLoop();
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -166,8 +228,18 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
 
       if (e.code === 'Enter') {
         const cur = engine.getState();
-        if (cur === 'MAIN_MENU' || cur === 'GAME_OVER') {
+        if (cur === 'MAIN_MENU') {
+          const latest = loadAdventureProgress().unlockedLevel;
+          setLastPacmanMode('ADVENTURE');
+          engine.startAdventureLevel(latest, false);
+          return;
+        }
+        if (cur === 'GAME_OVER') {
           engine.startNewGame();
+          return;
+        }
+        if (cur === 'LEVEL_COMPLETE' && engine.getMode() === 'ADVENTURE') {
+          engine.startNextAdventureLevel();
           return;
         }
       }
@@ -208,7 +280,6 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Push settings into engine + persist locally
   useEffect(() => {
     savePacmanSettings(settings);
     engineRef.current?.updateSettings(settings);
@@ -216,6 +287,19 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
 
   function updateSetting<K extends keyof PacmanSettings>(key: K, value: PacmanSettings[K]) {
     setSettings((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function handlePlayAdventure(levelId?: number) {
+    const target = levelId ?? adventure.unlockedLevel;
+    setLastPacmanMode('ADVENTURE');
+    setModal(null);
+    engineRef.current?.startAdventureLevel(target, false);
+  }
+
+  function handlePlayClassic() {
+    setLastPacmanMode('CLASSIC');
+    setModal(null);
+    engineRef.current?.startClassicGame();
   }
 
   function handleTouchStart(e: React.TouchEvent<HTMLCanvasElement>) {
@@ -259,6 +343,15 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
     cloudLeaders[0]?.pacmanBest ?? 0,
   );
 
+  const worldTheme = WORLD_THEMES[hud.worldId];
+  const worldLevels = useMemo(() => getLevelsForWorld(selectedWorld), [selectedWorld]);
+  const totalStars = useMemo(
+    () =>
+      Object.values(adventure.levels).reduce((sum, entry) => sum + (entry.stars || 0), 0),
+    [adventure.levels],
+  );
+  const resumeLevelDef = getAdventureLevel(adventure.unlockedLevel);
+
   return (
     <div className="max-w-4xl mx-auto space-y-4">
       {/* Top control strip */}
@@ -270,14 +363,16 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-[#2F3B35] bg-white border border-[#D4CEC1] rounded-lg hover:border-[#0F4C35] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            Parlor
+            {t.quickGame.back}
           </button>
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-semibold text-[#17201C] truncate">
               Pac-Man
             </h1>
             <p className="text-xs text-[#5C6963] truncate">
-              Single-player arcade · Level {hud.level} ({hud.mazeName})
+              {hud.mode === 'ADVENTURE'
+                ? `${hud.worldName} · Lv ${hud.level} ${hud.levelName}`
+                : `${t.quickGame.classic} · Level ${hud.level}`}
             </p>
           </div>
         </div>
@@ -313,7 +408,7 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium bg-white border border-[#D4CEC1] text-[#17201C] rounded-lg hover:border-[#0F4C35] transition-colors whitespace-nowrap cursor-pointer"
           >
             <Trophy className="w-4 h-4 text-[#B58A44]" />
-            High Scores
+            {t.quickGame.scores}
           </button>
           <button
             type="button"
@@ -321,7 +416,7 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
               engineRef.current?.pauseIfActive();
               setModal('settings');
             }}
-            aria-label="Settings"
+            aria-label={t.quickGame.settings}
             className="p-2 rounded-lg bg-white border border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35] transition-colors cursor-pointer"
           >
             <Settings className="w-4 h-4" />
@@ -344,16 +439,16 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
       >
         {/* In-game HUD header */}
         <div className="bg-[#050811] border border-white/10 rounded-lg px-3.5 py-2 flex items-center justify-between gap-2 text-slate-100">
-          <div className="flex items-center gap-4 text-sm font-mono tabular-nums min-w-0">
+          <div className="flex items-center gap-3 sm:gap-4 text-sm font-mono tabular-nums min-w-0">
             <div>
               <span className="block text-[9px] uppercase tracking-wider text-slate-400 font-sans">
-                Score
+                {t.quickGame.score}
               </span>
               <span className="font-semibold text-white">{hud.score.toLocaleString()}</span>
             </div>
             <div>
               <span className="block text-[9px] uppercase tracking-wider text-slate-400 font-sans">
-                High
+                {t.quickGame.best}
               </span>
               <span className="font-semibold text-[#E9C982]">
                 {maxScoreDisplay.toLocaleString()}
@@ -361,10 +456,23 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
             </div>
             <div>
               <span className="block text-[9px] uppercase tracking-wider text-slate-400 font-sans">
-                Level
+                Lv
               </span>
-              <span className="font-semibold text-yellow-300">{hud.level}</span>
+              <span className="font-semibold text-yellow-300">
+                {hud.level}
+                {hud.mode === 'ADVENTURE' && <span className="text-slate-500 text-xs">/30</span>}
+              </span>
             </div>
+            {hud.comboMultiplier > 1 && hud.comboRemaining > 0 && (
+              <div>
+                <span className="block text-[9px] uppercase tracking-wider text-emerald-400 font-sans">
+                  Combo
+                </span>
+                <span className="font-semibold text-emerald-300">
+                  {hud.comboMultiplier}×
+                </span>
+              </div>
+            )}
             {hud.frightenedRemaining > 0 && (
               <div className="hidden sm:block">
                 <span className="block text-[9px] uppercase tracking-wider text-sky-400 font-sans">
@@ -385,11 +493,67 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-medium text-white cursor-pointer"
               >
                 {hud.state === 'PAUSED' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                {hud.state === 'PAUSED' ? 'Resume' : 'Pause'}
+                {hud.state === 'PAUSED' ? t.quickGame.resume : t.quickGame.pause}
               </button>
             )}
           </div>
         </div>
+
+        {/* Dynamic challenge / power-up strip (only shown when active during play) */}
+        {(hud.state === 'PLAYING' || hud.state === 'READY') &&
+          (hud.challengePhase !== 'NONE' ||
+            hud.activePowerUps.length > 0 ||
+            (hud.comboMultiplier > 1 && hud.comboRemaining > 0) ||
+            hud.hintMessage) && (
+            <div className="bg-[#090F1E] border border-white/10 rounded-lg px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
+              <div className="flex items-center gap-2 flex-wrap">
+                {hud.challengePhase === 'FRENZY' && (
+                  <span className="text-amber-300 font-semibold">
+                    <Cherry className="w-3 h-3 inline mr-1 -mt-0.5" />
+                    {hud.challengeFruitsCollected}/{hud.challengeFruitsTarget} ·{' '}
+                    {Math.ceil(hud.challengeTimerRemaining ?? 0)}s
+                  </span>
+                )}
+                {hud.challengePhase === 'PELLETS' && (
+                  <span className="text-sky-300 font-semibold">
+                    <Crown className="w-3 h-3 inline mr-1 -mt-0.5" />
+                    Pellets → King
+                  </span>
+                )}
+                {hud.challengePhase === 'CATCH_KING' && (
+                  <span className="text-yellow-300 font-semibold animate-pulse">
+                    <Crown className="w-3 h-3 inline mr-1 -mt-0.5" />
+                    {Math.ceil(hud.challengeTimerRemaining ?? 0)}s
+                  </span>
+                )}
+                {hud.activePowerUps.map((pu) => (
+                  <span
+                    key={pu.type}
+                    className="px-1.5 py-0.5 rounded bg-white/10 font-semibold"
+                    style={{ color: pu.color }}
+                  >
+                    {pu.shortLabel} {Math.ceil(pu.remaining)}s
+                  </span>
+                ))}
+                {hud.comboMultiplier > 1 && hud.comboRemaining > 0 && (
+                  <span className="inline-flex items-center gap-1 text-emerald-300">
+                    {hud.comboMultiplier}×
+                    <span className="inline-block w-10 h-1 bg-white/15 rounded overflow-hidden">
+                      <span
+                        className="block h-full bg-emerald-400"
+                        style={{
+                          width: `${Math.min(100, (hud.comboRemaining / FRUIT_COMBO_WINDOW_SECONDS) * 100)}%`,
+                        }}
+                      />
+                    </span>
+                  </span>
+                )}
+              </div>
+              {hud.hintMessage && (
+                <span className="text-amber-200/90 truncate max-w-[230px]">{hud.hintMessage}</span>
+              )}
+            </div>
+          )}
 
         {/* Playfield */}
         <div
@@ -404,78 +568,88 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
             aria-label="Pac-Man arcade maze"
           />
 
-          {/* READY banner positioned directly beneath the ghost house */}
+          {/* READY banner positioned beneath the ghost house */}
           {hud.state === 'READY' && (
-            <div className="pointer-events-none absolute inset-x-0 top-[55.5%] flex justify-center">
-              <span className="font-mono text-base sm:text-lg font-bold tracking-[0.22em] text-yellow-300 bg-[#050811]/80 px-3 py-0.5 rounded">
+            <div className="pointer-events-none absolute inset-x-0 top-[56%] flex justify-center">
+              <span className="font-mono text-base sm:text-lg font-bold tracking-[0.22em] text-yellow-300 bg-[#050811]/85 px-3 py-0.5 rounded">
                 READY!
               </span>
             </div>
           )}
 
-          {/* MAIN MENU overlay */}
+          {/* MAIN MENU overlay — clean & direct: 1 big PLAY button + Classic / Levels / Settings */}
           {hud.state === 'MAIN_MENU' && (
-            <div className="absolute inset-0 bg-[#050811]/74 backdrop-blur-[2px] flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-[#050811]/78 backdrop-blur-[2px] flex items-center justify-center p-4">
               <div className="max-w-sm w-full text-center space-y-5">
                 <div>
                   <h2 className="font-display text-4xl sm:text-5xl font-semibold text-yellow-300 tracking-tight">
                     Pac-Man
                   </h2>
-                  <p className="text-xs sm:text-sm text-slate-300 mt-2">
-                    Clear the maze · Outsmart Blinky, Pinky, Inky & Clyde
+                  <p className="text-xs sm:text-sm text-slate-300 mt-1.5">
+                    30 Levels · 6 Worlds · Wandering Fruit
                   </p>
                 </div>
 
-                {/* Ghost roster */}
-                <div className="grid grid-cols-4 gap-2 text-[11px] font-mono">
-                  {GHOST_ORDER.map((id) => {
-                    const g = GHOST_META[id];
-                    return (
-                      <div
-                        key={id}
-                        className="bg-white/5 border border-white/10 rounded-lg py-1.5 px-1 text-center"
-                      >
-                        <span
-                          className="inline-block w-2.5 h-2.5 rounded-full mb-1"
-                          style={{ backgroundColor: g.color }}
-                        />
-                        <span className="block text-slate-200">{g.name}</span>
-                      </div>
-                    );
-                  })}
+                <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-left flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <span
+                      className="block text-[10px] font-mono uppercase tracking-wider"
+                      style={{ color: WORLD_THEMES[resumeLevelDef.worldId].accent }}
+                    >
+                      {WORLD_THEMES[resumeLevelDef.worldId].name}
+                    </span>
+                    <span className="block text-sm font-semibold text-white truncate">
+                      Level {resumeLevelDef.id} · {resumeLevelDef.name}
+                    </span>
+                  </div>
+                  <div className="text-right shrink-0 font-mono text-xs text-amber-300">
+                    <Star className="w-3.5 h-3.5 inline -mt-0.5 mr-0.5 fill-amber-300" />
+                    {totalStars}/{ADVENTURE_LEVELS.length * 3}
+                  </div>
                 </div>
 
-                <div className="flex flex-col gap-2.5 max-w-[260px] mx-auto">
+                <div className="flex flex-col gap-2.5 max-w-[270px] mx-auto">
                   <button
                     type="button"
-                    onClick={() => engineRef.current?.startNewGame()}
-                    className="w-full py-3 px-5 rounded-lg bg-yellow-400 text-[#050811] text-sm font-bold hover:bg-yellow-300 transition-colors cursor-pointer"
+                    onClick={() => handlePlayAdventure()}
+                    className="w-full py-3.5 px-5 rounded-xl bg-yellow-400 text-[#050811] text-base font-extrabold tracking-wide hover:bg-yellow-300 transition-colors cursor-pointer inline-flex items-center justify-center gap-2 shadow-lg"
                   >
-                    Start Game
+                    <Play className="w-5 h-5 fill-current" />
+                    {t.quickGame.play}
                   </button>
                   <div className="grid grid-cols-3 gap-2">
                     <button
                       type="button"
-                      onClick={() => setModal('highscores')}
-                      className="py-2 px-1.5 rounded-lg bg-white/10 text-slate-100 text-xs font-medium hover:bg-white/20 cursor-pointer"
+                      onClick={handlePlayClassic}
+                      className="py-2.5 px-1.5 rounded-lg bg-white/10 text-slate-100 text-xs font-medium hover:bg-white/20 cursor-pointer"
                     >
-                      Scores
+                      {t.quickGame.classic}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedWorld(resumeLevelDef.worldId);
+                        setModal('levels');
+                      }}
+                      className="py-2.5 px-1.5 rounded-lg bg-white/10 text-slate-100 text-xs font-medium hover:bg-white/20 cursor-pointer"
+                    >
+                      {t.quickGame.levels}
                     </button>
                     <button
                       type="button"
                       onClick={() => setModal('settings')}
-                      className="py-2 px-1.5 rounded-lg bg-white/10 text-slate-100 text-xs font-medium hover:bg-white/20 cursor-pointer"
+                      className="py-2.5 px-1.5 rounded-lg bg-white/10 text-slate-100 text-xs font-medium hover:bg-white/20 cursor-pointer"
                     >
-                      Settings
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setModal('howtoplay')}
-                      className="py-2 px-1.5 rounded-lg bg-white/10 text-slate-100 text-xs font-medium hover:bg-white/20 cursor-pointer"
-                    >
-                      Rules
+                      {t.quickGame.settings}
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setModal('howtoplay')}
+                    className="text-xs text-slate-400 hover:text-slate-200 underline-offset-4 hover:underline cursor-pointer pt-1"
+                  >
+                    {t.quickGame.help}
+                  </button>
                 </div>
               </div>
             </div>
@@ -485,49 +659,113 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
           {hud.state === 'PAUSED' && !modal && (
             <div className="absolute inset-0 bg-[#050811]/78 backdrop-blur-[2px] flex items-center justify-center p-4">
               <div className="max-w-xs w-full bg-[#0F172A] border border-white/15 rounded-2xl p-6 text-center space-y-3">
-                <h2 className="font-display text-2xl font-semibold text-white">Paused</h2>
+                <h2 className="font-display text-2xl font-semibold text-white">
+                  {t.quickGame.pause}
+                </h2>
                 <button
                   type="button"
                   onClick={() => engineRef.current?.togglePause()}
                   className="w-full py-2.5 rounded-lg bg-yellow-400 text-[#050811] text-sm font-bold hover:bg-yellow-300 cursor-pointer"
                 >
-                  Resume
+                  {t.quickGame.resume}
                 </button>
                 <button
                   type="button"
                   onClick={() => engineRef.current?.startNewGame()}
                   className="w-full py-2.5 rounded-lg bg-white/10 text-white text-sm font-medium hover:bg-white/20 cursor-pointer"
                 >
-                  Restart
+                  {t.quickGame.restart}
                 </button>
                 <button
                   type="button"
                   onClick={() => setModal('settings')}
                   className="w-full py-2.5 rounded-lg bg-white/10 text-white text-sm font-medium hover:bg-white/20 cursor-pointer"
                 >
-                  Settings
+                  {t.quickGame.settings}
                 </button>
                 <button
                   type="button"
-                  onClick={() => engineRef.current?.returnToMenu()}
+                  onClick={() => engineRef.current?.returnToMenu(adventure.unlockedLevel)}
                   className="w-full py-2.5 rounded-lg border border-white/15 text-slate-300 text-sm font-medium hover:text-white cursor-pointer"
                 >
-                  Main Menu
+                  {t.quickGame.mainMenu}
                 </button>
               </div>
             </div>
           )}
 
-          {/* LEVEL COMPLETE subtle badge */}
+          {/* LEVEL COMPLETE overlay */}
           {hud.state === 'LEVEL_COMPLETE' && (
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="bg-[#050811]/85 border border-yellow-400/50 px-6 py-4 rounded-xl text-center">
-                <p className="font-display text-2xl font-semibold text-yellow-300">
-                  Level {hud.level} Clear!
+            <div className="absolute inset-0 bg-[#050811]/72 backdrop-blur-[2px] flex items-center justify-center p-4">
+              <div className="max-w-xs w-full bg-[#0F172A] border border-yellow-400/50 rounded-2xl p-6 text-center space-y-3.5">
+                <p
+                  className="text-[11px] font-mono uppercase tracking-wider"
+                  style={{ color: worldTheme.accent }}
+                >
+                  {hud.worldName}
                 </p>
-                <p className="text-xs font-mono text-slate-200 mt-1">
-                  Loading next maze...
-                </p>
+                <h2 className="font-display text-2xl font-semibold text-yellow-300">
+                  {t.quickGame.levelComplete.replace('{n}', String(hud.level))}
+                </h2>
+
+                {hud.mode === 'ADVENTURE' && hud.levelClear ? (
+                  <>
+                    <div className="flex justify-center gap-1.5 py-1">
+                      {[1, 2, 3].map((n) => (
+                        <Star
+                          key={n}
+                          className={`w-7 h-7 ${
+                            n <= hud.levelClear!.stars
+                              ? 'text-yellow-400 fill-yellow-400'
+                              : 'text-slate-600'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <div className="text-xs font-mono text-slate-300 space-y-1">
+                      <p className="text-lg font-semibold text-white">
+                        {hud.score.toLocaleString()} pts
+                      </p>
+                      <p>Fruits collected: {hud.levelClear.fruitsCollected}</p>
+                      {hud.levelClear.challengeBonus > 0 && (
+                        <p className="text-amber-300">
+                          Challenge bonus: +{hud.levelClear.challengeBonus.toLocaleString()}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-2 pt-1">
+                      {hud.levelClear.hasNextLevel ? (
+                        <button
+                          type="button"
+                          onClick={() => engineRef.current?.startNextAdventureLevel()}
+                          className="w-full py-2.5 rounded-lg bg-yellow-400 text-[#050811] text-sm font-bold hover:bg-yellow-300 cursor-pointer"
+                        >
+                          {t.quickGame.nextLevel} ({hud.level + 1})
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setModal('levels');
+                            engineRef.current?.returnToMenu(1);
+                          }}
+                          className="w-full py-2.5 rounded-lg bg-yellow-400 text-[#050811] text-sm font-bold hover:bg-yellow-300 cursor-pointer"
+                        >
+                          Campaign Complete!
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => engineRef.current?.returnToMenu(adventure.unlockedLevel)}
+                        className="w-full py-2 rounded-lg bg-white/10 text-slate-200 text-xs font-medium hover:bg-white/20 cursor-pointer"
+                      >
+                        {t.quickGame.mainMenu}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs font-mono text-slate-200">Loading next maze...</p>
+                )}
               </div>
             </div>
           )}
@@ -536,7 +774,9 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
           {hud.state === 'GAME_OVER' && (
             <div className="absolute inset-0 bg-[#050811]/82 backdrop-blur-[2px] flex items-center justify-center p-4">
               <div className="max-w-sm w-full bg-[#0F172A] border border-rose-400/35 rounded-2xl p-6 text-center space-y-4">
-                <h2 className="font-display text-3xl font-semibold text-rose-300">Game Over</h2>
+                <h2 className="font-display text-3xl font-semibold text-rose-300">
+                  {hud.summary?.reason === 'timeout' ? 'Time Up!' : t.quickGame.gameOver}
+                </h2>
                 {hud.summary?.isNewBest && (
                   <p className="text-xs font-semibold text-[#E9C982]">
                     New personal high score!
@@ -546,9 +786,12 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
                   <p className="text-2xl font-semibold text-white">
                     {hud.score.toLocaleString()} pts
                   </p>
-                  <p>Level {hud.summary?.level ?? hud.level}</p>
+                  <p>
+                    {hud.worldName} · Lv {hud.summary?.level ?? hud.level}
+                  </p>
                   <p className="text-xs text-slate-400">
-                    Pellets: {hud.summary?.pelletsCollected ?? 0} · Ghosts: {hud.summary?.ghostsEaten ?? 0} · Fruits: {hud.summary?.fruitsCollected ?? 0}
+                    Pellets: {hud.summary?.pelletsCollected ?? 0} · Ghosts:{' '}
+                    {hud.summary?.ghostsEaten ?? 0} · Fruits: {hud.summary?.fruitsCollected ?? 0}
                   </p>
                 </div>
                 <div className="flex flex-col gap-2 pt-1">
@@ -558,14 +801,14 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
                     className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-lg bg-yellow-400 text-[#050811] text-sm font-bold hover:bg-yellow-300 cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" />
-                    Play Again
+                    {t.quickGame.retry}
                   </button>
                   <button
                     type="button"
-                    onClick={() => engineRef.current?.returnToMenu()}
+                    onClick={() => engineRef.current?.returnToMenu(adventure.unlockedLevel)}
                     className="w-full py-2.5 rounded-lg bg-white/10 text-white text-sm font-medium hover:bg-white/20 cursor-pointer"
                   >
-                    Main Menu
+                    {t.quickGame.mainMenu}
                   </button>
                 </div>
               </div>
@@ -573,7 +816,7 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
           )}
         </div>
 
-        {/* Cabinet Footer: Lives + Collected Fruits */}
+        {/* Cabinet Footer: Lives + Active/Collected Fruits */}
         <div className="bg-[#050811] border border-white/10 rounded-lg px-3.5 py-2 flex items-center justify-between gap-3">
           <div className="flex items-center gap-1.5" aria-label={`${hud.lives} lives remaining`}>
             <span className="text-[10px] uppercase tracking-wider text-slate-400 mr-1">Lives</span>
@@ -589,33 +832,40 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
             ))}
           </div>
 
-          <div className="flex items-center gap-2 text-[11px] font-mono text-slate-300">
-            {hud.activeFruit && (
-              <span className="text-yellow-300">
-                {hud.activeFruit.label} {hud.activeFruit.points}
+          <div className="flex items-center gap-2 text-[11px] font-mono text-slate-300 min-w-0">
+            {hud.activeFruits.length > 0 && (
+              <span className="text-yellow-300 truncate">
+                {hud.activeFruits[0].isKing
+                  ? 'KING'
+                  : hud.activeFruits[0].isGolden
+                  ? 'GOLD'
+                  : hud.activeFruits[0].label}{' '}
+                {hud.activeFruits[0].shielded
+                  ? ''
+                  : `${Math.ceil(hud.activeFruits[0].remaining)}s`}
               </span>
             )}
             <div className="flex items-center gap-1" aria-label="Collected bonus fruits">
               {hud.collectedFruits.slice(-6).map((ft, idx) => {
-                const info = FRUIT_CATALOG.find((f) => f.type === ft);
+                const info = FRUIT_MAP[ft] ?? FRUIT_CATALOG[0];
                 return (
                   <span
                     key={`${ft}-${idx}`}
-                    title={info?.label ?? ft}
+                    title={info.label}
                     className="w-3 h-3 rounded-full inline-block border border-white/30"
-                    style={{ backgroundColor: info?.color ?? '#facc15' }}
+                    style={{ backgroundColor: info.color }}
                   />
                 );
               })}
             </div>
-            <span className="text-slate-400 tabular-nums">
+            <span className="text-slate-400 tabular-nums shrink-0">
               {hud.pelletsRemaining} left
             </span>
           </div>
         </div>
       </div>
 
-      {/* Optional On-Screen D-Pad for Touch / Mobile */}
+      {/* Optional On-Screen D-Pad */}
       {settings.showDPad && (
         <div className="max-w-[200px] mx-auto grid grid-cols-3 gap-2 pt-1 select-none">
           <div />
@@ -657,11 +907,11 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
 
       {/* Compact controls hint */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C6963] px-1 max-w-[580px] mx-auto">
-        <span>Arrows / WASD or swipe to steer · P / Esc pauses · Enter starts</span>
+        <span>Arrows / WASD or swipe · P / Esc pauses · Enter plays</span>
         <span className="font-mono tabular-nums">1UP at 10,000 pts</span>
       </div>
 
-      {/* Modals: High Scores, Settings, How to Play */}
+      {/* Modals: Levels, High Scores, Settings, How to Play */}
       {modal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
@@ -670,17 +920,134 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
           onClick={() => setModal(null)}
         >
           <div
-            className="w-full max-w-lg bg-[#F9F7F2] border border-[#D4CEC1] rounded-2xl p-6 relative shadow-xl max-h-[85vh] overflow-y-auto"
+            className="w-full max-w-2xl bg-[#F9F7F2] border border-[#D4CEC1] rounded-2xl p-6 relative shadow-xl max-h-[86vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               type="button"
               onClick={() => setModal(null)}
-              aria-label="Close modal"
+              aria-label={t.quickGame.close}
               className="absolute top-4 right-4 p-2 rounded-lg text-[#5C6963] hover:bg-[#ECE8DF] cursor-pointer"
             >
               <X className="w-5 h-5" />
             </button>
+
+            {modal === 'levels' && (
+              <div className="space-y-4">
+                <div>
+                  <h2 className="font-display text-2xl font-semibold text-[#17201C]">
+                    Adventure Levels
+                  </h2>
+                  <p className="text-xs text-[#5C6963] mt-0.5">
+                    6 worlds · 30 levels · {totalStars}/{ADVENTURE_LEVELS.length * 3} stars earned
+                  </p>
+                </div>
+
+                {/* 6 World selector tabs */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {WORLD_ORDER.map((wId) => {
+                    const wt = WORLD_THEMES[wId];
+                    const isSelected = selectedWorld === wId;
+                    const firstLevelId = (wId - 1) * 5 + 1;
+                    const unlocked = adventure.unlockedLevel >= firstLevelId;
+                    return (
+                      <button
+                        key={wId}
+                        type="button"
+                        onClick={() => setSelectedWorld(wId)}
+                        className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
+                          isSelected
+                            ? 'bg-[#0F172A] text-white border-[#0F172A]'
+                            : 'bg-white text-[#17201C] border-[#DED9CD] hover:border-[#0F4C35]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-semibold truncate">{wt.name}</span>
+                          {!unlocked && <Lock className="w-3 h-3 opacity-60 shrink-0" />}
+                        </div>
+                        <span
+                          className={`block text-[10px] truncate ${
+                            isSelected ? 'text-slate-300' : 'text-[#5C6963]'
+                          }`}
+                        >
+                          Lv {firstLevelId}–{firstLevelId + 4} · {wt.mechanicLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 5 Levels inside selected world */}
+                <div className="grid grid-cols-1 gap-2.5">
+                  {worldLevels.map((lvl) => {
+                    const prog = adventure.levels[lvl.id];
+                    const isUnlocked = lvl.id <= adventure.unlockedLevel;
+                    const fruitInfo = FRUIT_MAP[lvl.fruitType] ?? FRUIT_CATALOG[0];
+                    const wt = WORLD_THEMES[lvl.worldId];
+
+                    return (
+                      <button
+                        key={lvl.id}
+                        type="button"
+                        disabled={!isUnlocked}
+                        onClick={() => handlePlayAdventure(lvl.id)}
+                        className={`w-full text-left p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-all ${
+                          isUnlocked
+                            ? 'bg-white border-[#DED9CD] hover:border-[#0F4C35] hover:shadow-sm cursor-pointer'
+                            : 'bg-[#EFECE4] border-[#DED9CD] opacity-65 cursor-not-allowed'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className="w-10 h-10 rounded-lg font-mono font-bold text-sm flex items-center justify-center shrink-0 text-white"
+                            style={{ backgroundColor: isUnlocked ? wt.wallColor : '#94A3B8' }}
+                          >
+                            {isUnlocked ? lvl.id : <Lock className="w-4 h-4" />}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="font-semibold text-sm text-[#17201C] truncate">
+                                {lvl.name}
+                              </span>
+                              {lvl.challengeKind !== 'NONE' && (
+                                <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                              )}
+                            </div>
+                            <p className="text-xs text-[#5C6963] truncate">{lvl.description}</p>
+                            <div className="flex items-center gap-2 mt-1 text-[10px] font-mono text-[#5C6963]">
+                              <span className="inline-flex items-center gap-1">
+                                <span
+                                  className="w-2.5 h-2.5 rounded-full inline-block"
+                                  style={{ backgroundColor: fruitInfo.color }}
+                                />
+                                {fruitInfo.label}
+                              </span>
+                              <span>· {lvl.fruitBehavior.replace('_', ' ')}</span>
+                              {prog?.bestScore ? (
+                                <span>· {prog.bestScore.toLocaleString()} pts</span>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {[1, 2, 3].map((n) => (
+                            <Star
+                              key={n}
+                              className={`w-4 h-4 ${
+                                (prog?.stars ?? 0) >= n
+                                  ? 'text-amber-400 fill-amber-400'
+                                  : 'text-[#D4CEC1]'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {modal === 'highscores' && (
               <div className="space-y-5">
@@ -690,7 +1057,7 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
 
                 <div>
                   <h3 className="text-xs font-semibold text-[#5C6963] mb-2">
-                    Tablehouse Global Best
+                    Classicers Global Best
                   </h3>
                   {cloudLeaders.length === 0 ? (
                     <p className="text-sm text-[#5C6963]">No cloud high scores recorded yet.</p>
@@ -752,7 +1119,8 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
                 </div>
 
                 <p className="text-xs text-[#64706A] font-mono tabular-nums">
-                  Games: {localStats.totalGamesPlayed} · Highest Lv: {localStats.highestLevel} · Ghosts eaten: {localStats.totalGhostsEaten} · Pellets: {localStats.totalPelletsCollected}
+                  Games: {localStats.totalGamesPlayed} · Highest Lv: {localStats.highestLevel} ·
+                  Ghosts: {localStats.totalGhostsEaten} · Fruits: {localStats.totalFruitsCollected}
                 </p>
               </div>
             )}
@@ -760,7 +1128,7 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
             {modal === 'settings' && (
               <div className="space-y-4">
                 <h2 className="font-display text-2xl font-semibold text-[#17201C]">
-                  Pac-Man Settings
+                  Pac-Man {t.quickGame.settings}
                 </h2>
 
                 <div className="space-y-3 text-sm">
@@ -799,6 +1167,17 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
                   </label>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
+                    <label className="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-[#E3DDD0] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={settings.showHints}
+                        onChange={(e) => updateSetting('showHints', e.target.checked)}
+                        className="accent-[#0F4C35]"
+                      />
+                      <span className="text-xs font-medium text-[#17201C]">
+                        Automatic hints (fruit & safety)
+                      </span>
+                    </label>
                     <label className="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-[#E3DDD0] cursor-pointer">
                       <input
                         type="checkbox"
@@ -848,22 +1227,34 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
                   How to Play Pac-Man
                 </h2>
                 <ul className="text-sm text-[#2F3B35] space-y-2 list-disc pl-5">
-                  <li>Steer with Arrow keys, WASD, touch swipes, or the optional on-screen D-Pad. Inputs buffer ahead of corners.</li>
-                  <li>Regular pellets award 10 pts. Power Pellets award 50 pts and frighten ghosts for a combo chain (200 → 400 → 800 → 1,600).</li>
-                  <li>Bonus fruits appear beneath the ghost house at 30% and 70% pellets cleared, scaling from Cherry (100) to Key (5,000).</li>
-                  <li>Earn one extra life at 10,000 points. Use the side tunnels to wrap across the maze and outrun pursuers.</li>
+                  <li>
+                    <strong>30 Levels, 6 Worlds:</strong> Classic Maze, Fruit Garden, Frozen Maze
+                    (slippery ice), Haunted Maze (teleporters & phasing ghosts), Jungle Maze
+                    (moving walls), and Chaos Maze (all mechanics combined).
+                  </li>
+                  <li>
+                    <strong>Wandering & Golden Fruit:</strong> Starting at level 3, bonus fruit
+                    moves through the maze and flees when you get within 4 tiles. Rare Golden Fruit
+                    awards double points.
+                  </li>
+                  <li>
+                    <strong>Combos & Power-Ups:</strong> Collect fruit within 15 seconds for 1.5× →
+                    2× → 3× → 5× multipliers. Adventure Mode also drops Magnet, Freeze, Speed, Radar,
+                    Double Fruit, and Extra Life pickups.
+                  </li>
+                  <li>
+                    <strong>Special Challenges:</strong> Every 5th level is a Fruit Frenzy or Fruit
+                    King challenge with big bonus points.
+                  </li>
+                  <li>
+                    <strong>Automatic Hints:</strong> After 10s the active fruit glows with an
+                    arrow; after 15s a golden route appears; danger arrows point away from nearby
+                    ghosts.
+                  </li>
                 </ul>
-                <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                   {GHOST_ORDER.map((id) => {
                     const g = GHOST_META[id];
-                    const desc =
-                      id === 'blinky'
-                        ? 'Direct chaser'
-                        : id === 'pinky'
-                        ? 'Ambushes 4 tiles ahead'
-                        : id === 'inky'
-                        ? 'Flanks with Blinky'
-                        : 'Shy within 8 tiles';
                     return (
                       <div
                         key={id}
@@ -875,10 +1266,7 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
                         >
                           {g.badge}
                         </span>
-                        <div>
-                          <span className="font-semibold text-[#17201C] block">{g.name}</span>
-                          <span className="text-[#5C6963]">{desc}</span>
-                        </div>
+                        <span className="font-semibold text-[#17201C]">{g.name}</span>
                       </div>
                     );
                   })}

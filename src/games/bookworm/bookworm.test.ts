@@ -19,7 +19,9 @@ import {
   generatePlayableBoard,
   getComboMultiplier,
   getExtraSecondsForWord,
+  getLongWordFireFactor,
   getProgressiveParams,
+  getScarcityDotCount,
   isAdjacent,
   maybeAwardPowerUp,
   scrambleBoardLetters,
@@ -85,7 +87,43 @@ const scoreResult = calculateWordScore(
 );
 assert.equal(scoreResult.tileMult, 10);
 assert.equal(scoreResult.comboMult, 2);
+assert.equal(scoreResult.bonusWordMult, 1);
 assert.equal(scoreResult.total, Math.round(10 * 1.5 * 10 * 1 * 2 * 2));
+
+const doubledBonusResult = calculateWordScore(
+  [
+    createTile('B', 0, 0, 'en', 'NORMAL'),
+    createTile('O', 0, 1, 'en', 'NORMAL'),
+    createTile('O', 0, 2, 'en', 'NORMAL'),
+    createTile('K', 0, 3, 'en', 'NORMAL'),
+    createTile('S', 0, 4, 'en', 'NORMAL'),
+  ],
+  1,
+  { isBonusWord: true },
+);
+const normalResult = calculateWordScore(
+  [
+    createTile('B', 0, 0, 'en', 'NORMAL'),
+    createTile('O', 0, 1, 'en', 'NORMAL'),
+    createTile('O', 0, 2, 'en', 'NORMAL'),
+    createTile('K', 0, 3, 'en', 'NORMAL'),
+    createTile('S', 0, 4, 'en', 'NORMAL'),
+  ],
+  1,
+);
+assert.equal(doubledBonusResult.bonusWordMult, 2);
+assert.equal(doubledBonusResult.total, normalResult.total * 2, 'Bonus word doubles word score');
+
+// 4b. Scarcity yellow dots & longer words reducing fire spawn rate
+assert.equal(getScarcityDotCount(1), 0);
+assert.equal(getScarcityDotCount(2), 1);
+assert.equal(getScarcityDotCount(3), 2);
+assert.equal(getScarcityDotCount(5), 3);
+assert.equal(getScarcityDotCount(10), 4);
+assert.ok(getLongWordFireFactor(3) > getLongWordFireFactor(4));
+assert.ok(getLongWordFireFactor(4) > getLongWordFireFactor(5));
+assert.ok(getLongWordFireFactor(5) > getLongWordFireFactor(6));
+assert.ok(getLongWordFireFactor(6) > getLongWordFireFactor(7));
 
 // 5. Adjacency & validation
 assert.ok(isAdjacent({ row: 1, col: 1 }, { row: 2, col: 2 }));
@@ -148,8 +186,11 @@ assert.ok(h2 && h2.highlightedCoords.length >= 2, 'Hint 2 highlights 2 adjacent 
 const h4 = pickProgressiveHint(boardA, enDict, 3, 4);
 assert.ok(h4 && h4.highlightedCoords.length >= 3);
 
-// 9. Bonus tile thresholds, scramble & XP
-assert.equal(determineBonusTileType(8, false, 'NORMAL', new SeededRng(1)), 'DIAMOND');
+// 9. Bonus tile thresholds (5+ -> Gold, 2+ Gold/Green -> Sapphire/Diamond), scramble & XP
+assert.equal(determineBonusTileType(8, 0, 'NORMAL', new SeededRng(1)), 'DIAMOND');
+assert.equal(determineBonusTileType(5, 0, 'NORMAL', new SeededRng(1)), 'GOLD');
+const comboGem = determineBonusTileType(4, 2, 'NORMAL', new SeededRng(42));
+assert.ok(comboGem === 'SAPPHIRE' || comboGem === 'DIAMOND', '2+ Gold/Green tiles spawn Sapphire or Diamond');
 const scrambled = scrambleBoardLetters(boardA, 'en', enDict, 3, new SeededRng(99));
 assert.equal(scrambled.length, GRID_ROWS);
 assert.equal(xpRequiredForLevel(1), 1000);

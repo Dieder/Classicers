@@ -3,6 +3,8 @@ import { ArrowRight, Plus } from 'lucide-react';
 import { getGameById } from '../data/games';
 import type { GameRoom } from '../types/game';
 import { useI18n } from '../i18n/LanguageContext';
+import { isRoomExpired, useNow } from '../lib/roomExpiry';
+import { TableExpiryBadge } from './TableExpiryBanner';
 
 interface LiveRoomsSectionProps {
   publicRooms: GameRoom[];
@@ -26,7 +28,14 @@ export function LiveRoomsSection({
   const { t, format, getLocalizedGame } = useI18n();
   const [codeInput, setCodeInput] = useState('');
 
-  const activeMine = myRooms.filter((r) => r.status === 'waiting' || r.status === 'playing');
+  const hasActiveRooms =
+    publicRooms.length > 0 ||
+    myRooms.some((r) => r.status === 'waiting' || r.status === 'playing');
+  const nowMs = useNow(hasActiveRooms, 1000);
+  const visiblePublicRooms = publicRooms.filter((r) => !isRoomExpired(r, nowMs));
+  const activeMine = myRooms.filter(
+    (r) => (r.status === 'waiting' || r.status === 'playing') && !isRoomExpired(r, nowMs),
+  );
 
   function handleSubmitCode(e: React.FormEvent) {
     e.preventDefault();
@@ -100,10 +109,13 @@ export function LiveRoomsSection({
                         {room.id}
                       </span>
                     </div>
-                    <p className="text-xs text-[#5C6963] mt-0.5">
-                      {room.status === 'waiting'
-                        ? t.rooms.waitingOpponent
-                        : `vs ${isHost ? room.guestName : room.hostName} · ${isMyTurn ? t.rooms.yourTurn : t.rooms.opponentTurn}`}
+                    <p className="text-xs text-[#5C6963] mt-0.5 flex flex-wrap items-center gap-2">
+                      <span>
+                        {room.status === 'waiting'
+                          ? t.rooms.waitingOpponent
+                          : `vs ${isHost ? room.guestName : room.hostName} · ${isMyTurn ? t.rooms.yourTurn : t.rooms.opponentTurn}`}
+                      </span>
+                      <TableExpiryBadge room={room} nowMs={nowMs} />
                     </p>
                   </div>
                   <button
@@ -123,7 +135,7 @@ export function LiveRoomsSection({
 
       <div className="space-y-3">
         <h3 className="text-sm font-semibold text-[#17201C]">{t.rooms.openLobbyTables}</h3>
-        {publicRooms.length === 0 ? (
+        {visiblePublicRooms.length === 0 ? (
           <div className="bg-white border border-[#D4CEC1] rounded-xl p-10 text-center">
             <p className="font-display text-xl text-[#17201C] mb-1">{t.rooms.noOpenTables}</p>
             <p className="text-sm text-[#5C6963] mb-5">{t.rooms.noOpenTablesDesc}</p>
@@ -137,7 +149,7 @@ export function LiveRoomsSection({
           </div>
         ) : (
           <div className="bg-white border border-[#D4CEC1] rounded-xl divide-y divide-[#ECE8DF]">
-            {publicRooms.map((room) => {
+            {visiblePublicRooms.map((room) => {
               const game = getLocalizedGame(getGameById(room.gameType));
               const isMine = currentUid === room.hostId;
               return (
@@ -153,17 +165,20 @@ export function LiveRoomsSection({
                         {room.id}
                       </span>
                     </div>
-                    <p className="text-xs text-[#5C6963] mt-0.5">
-                      {(() => {
-                        const hosted = format(t.rooms.hostedBy, { host: room.hostName });
-                        if (room.gameType === 'yahtzee') {
-                          const y = room.state as import('../types/game').YahtzeeState;
-                          const seated = y.seats?.length ?? 1;
-                          const cap = y.maxPlayers ?? 5;
-                          return `${hosted} · ${format(t.rooms.playersSeated, { seated, cap })} · ${game.duration}`;
-                        }
-                        return `${hosted} · ${game.duration} · ${t.rooms.waitingOpponent}`;
-                      })()}
+                    <p className="text-xs text-[#5C6963] mt-0.5 flex flex-wrap items-center gap-2">
+                      <span>
+                        {(() => {
+                          const hosted = format(t.rooms.hostedBy, { host: room.hostName });
+                          if (room.gameType === 'yahtzee' || room.gameType === 'encore' || room.gameType === 'catan') {
+                            const y = room.state as import('../types/game').YahtzeeState;
+                            const seated = y.seats?.length ?? 1;
+                            const cap = y.maxPlayers ?? 5;
+                            return `${hosted} · ${format(t.rooms.playersSeated, { seated, cap })} · ${game.duration}`;
+                          }
+                          return `${hosted} · ${game.duration} · ${t.rooms.waitingOpponent}`;
+                        })()}
+                      </span>
+                      <TableExpiryBadge room={room} nowMs={nowMs} />
                     </p>
                   </div>
 

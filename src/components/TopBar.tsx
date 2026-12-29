@@ -48,16 +48,16 @@ export function TopBar({
 
   return (
     <header className="sticky top-0 z-40 bg-[#F4F2EC]/95 backdrop-blur-sm border-b border-[#DED9CD]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-11 flex items-center justify-between gap-3 sm:gap-6">
         <button
           type="button"
           onClick={onBrandClick}
-          className="font-display text-2xl font-semibold tracking-tight text-[#17201C] whitespace-nowrap shrink-0 hover:text-[#0F4C35] transition-colors cursor-pointer"
+          className="font-display text-lg font-semibold tracking-tight text-[#17201C] whitespace-nowrap shrink-0 hover:text-[#0F4C35] transition-colors cursor-pointer"
         >
-          Tablehouse
+          Classicers
         </button>
 
-        <nav className="hidden md:flex items-center gap-7" aria-label="Primary navigation">
+        <nav className="hidden md:flex items-center gap-6" aria-label="Primary navigation">
           {links.map((link) => {
             const active = activeSection === link.id;
             return (
@@ -65,7 +65,7 @@ export function TopBar({
                 key={link.id}
                 type="button"
                 onClick={() => onNavigate(link.id)}
-                className={`text-sm font-medium whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors cursor-pointer ${
+                className={`text-xs font-semibold whitespace-nowrap shrink-0 py-0.5 border-b-2 transition-colors cursor-pointer ${
                   active
                     ? 'text-[#0F4C35] border-[#0F4C35]'
                     : 'text-[#4D5A54] border-transparent hover:text-[#17201C] hover:border-[#C5BEB0]'
@@ -86,7 +86,7 @@ export function TopBar({
                 <button
                   type="button"
                   onClick={() => setMenuOpen((prev) => !prev)}
-                  className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-lg border border-[#D4CEC1] bg-white hover:border-[#0F4C35]/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-[#D4CEC1] bg-white hover:border-[#0F4C35]/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   {user.photoURL ? (
                     <img
@@ -142,7 +142,7 @@ export function TopBar({
                 type="button"
                 onClick={onSignIn}
                 disabled={signingIn}
-                className="px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium rounded-lg bg-[#0F4C35] text-white hover:bg-[#0B3A28] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="px-3 py-1 text-xs font-medium rounded-lg bg-[#0F4C35] text-white hover:bg-[#0B3A28] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {signingIn ? t.nav.signingIn : t.nav.signIn}
               </button>
@@ -152,7 +152,7 @@ export function TopBar({
       </div>
 
       {/* Mobile compact nav row */}
-      <div className="md:hidden border-t border-[#ECE8DF] px-4 py-2 flex items-center justify-between gap-2 overflow-x-auto">
+      <div className="md:hidden border-t border-[#ECE8DF] px-3 py-1 flex items-center justify-between gap-1.5 overflow-x-auto">
         {links.map((link) => {
           const active = activeSection === link.id;
           return (
@@ -160,7 +160,7 @@ export function TopBar({
               key={link.id}
               type="button"
               onClick={() => onNavigate(link.id)}
-              className={`text-xs font-medium whitespace-nowrap shrink-0 px-2.5 py-1.5 rounded-md transition-colors ${
+              className={`text-xs font-medium whitespace-nowrap shrink-0 px-2 py-1 rounded-md transition-colors ${
                 active ? 'bg-[#0F4C35] text-white' : 'text-[#4D5A54]'
               }`}
             >

@@ -19,6 +19,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
       'First player to complete a line of three wins; filling all nine squares ends in a draw.',
     ],
     aiNote: 'Choose Easy, Medium, or unbeatable Hard (Minimax).',
+    category: 'boardgame',
   },
   {
     id: 'chess',
@@ -36,6 +37,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
       'Speel tegen Stockfish 19 op instelbare sterkte of online tegen een andere speler.',
     ],
     aiNote: 'Aangedreven door Stockfish 19 (WASM) met live evaluatie, diepte-info en hintpijl.',
+    category: 'boardgame',
   },
   {
     id: 'mastermind',
@@ -54,23 +56,43 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     ],
     aiNote: 'Single-player deduction puzzle against the house secret code.',
     soloOnly: true,
+    category: 'boardgame',
   },
   {
     id: 'yahtzee',
     title: 'Dobbel zo Clever',
-    subtitle: '4 dobbelspel-varianten',
+    subtitle: '4 Clever-varianten',
     players: '1–4 players',
-    duration: '15–25 min',
+    duration: '15–30 min',
     difficultyLabel: '4 varianten',
     image: '/assets/aistudio/dobbelspel-clever-4ever-2_e99f91de.jpg',
     description:
-      'Kies uit 4 officiële dobbelspel-varianten: Dobbel zo Clever, Clever Hoch Drei, Clever 4Ever en One More Encore! — met 3D-dobbelbeker, grafische bonussymbolen en 1-klik invullen.',
+      'Kies uit 4 officiële Clever-varianten: Pretty Clever, Dobbel zo Clever, Clever tot derde macht en Clever 4Ever — met 3D-dobbelbeker, grafische bonussymbolen en 1-klik invullen.',
     rules: [
-      'Dobbel zo Clever: 6 stenen (Zilver, Geel, Blauw, Groen, Roze, Wit), 4–6 ronden, rondebonussen R1–R4, Zilveren dienblad & vossen.',
-      'Clever Hoch Drei: Geel (worp I/II/III), Turquoise (gelijke stenen = extra kruisjes), Blauw (midden 7), Bruin en Roze (÷2+bonus of ×punten) + Vrije waarde.',
-      'Clever 4Ever & One More Encore!: kies 3-rijig Geel (±), 6×6 Blauw, Grijze blokken & Zilver polijsten (±1), óf het tactische 7×15 raster van Encore! met bommen, harten en sterren.',
+      'Pretty Clever & Dobbel zo Clever: Geel, Blauw, Groen, Oranje/Roze, Paars/Zilver met Zilveren dienblad, rondebonussen en vossen.',
+      'Clever tot derde macht: Geel (worp I/II/III), Turquoise (gelijke stenen), Blauw (midden 7), Bruin en Roze + Vrije waarde.',
+      'Clever 4Ever: 3-rijig Geel (±), 6×6 Blauw, Grijze blokken, Groen & Roze met Zilver polijsten (±1).',
     ],
-    aiNote: 'Met 3D-dobbelbeker, grafische actiebalken, vossen, automatische hints en AI-tegenstanders.',
+    aiNote: 'Met 3D-dobbelbeker, klik-op-het-kleed om te gooien, scorebladen van tegenstanders en AI-bots.',
+    category: 'boardgame',
+  },
+  {
+    id: 'encore',
+    title: 'Keer op Keer',
+    subtitle: '2 Encore-varianten · 7×15 raster',
+    players: '1–4 players',
+    duration: '15–25 min',
+    difficultyLabel: '2 varianten',
+    image: '/src/assets/images/keer_op_keer_card_1798451074429.jpg',
+    description:
+      'Kies uit 2 officiële Keer op Keer-varianten: Keer op Keer (Encore!) en Keer op Keer 2 (One More Encore!) — streep aangrenzende kleurblokken af vanaf kolom H en claim als eerste kolommen, rijen en kleuren.',
+    rules: [
+      'Keer op Keer (Encore!): 6 dobbelstenen (solo 2+2), 8 jokers (!), kolommen A–O, kleurenbeloningen (5/3) en sterren (−2).',
+      'Keer op Keer 2 (One More Encore!): 7 dobbelstenen met speciale dobbelsteen (bom, hart, 2 sterren, 3 op een rij, kleurblok), rijbonussen en hartkolom.',
+      'Eerste 3 beurten zijn alle stenen vrij; eerste speler die 2 kleuren voltooit beëindigt het spel.',
+    ],
+    aiNote: 'Speel solo, tegen bots of nodig vrienden uit aan een tafel zonder bots.',
+    category: 'boardgame',
   },
   {
     id: 'breakout',
@@ -89,6 +111,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     ],
     aiNote: 'Single-player arcade cabinet with persistent high scores.',
     soloOnly: true,
+    category: 'arcade',
   },
   {
     id: 'pacman',
@@ -99,7 +122,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     difficultyLabel: 'Unlimited levels',
     image: '/src/assets/images/game_pacman_card_1798322619175.jpg',
     description:
-      'Navigate neon mazes, gobble pellets and power pellets, outsmart four distinct ghosts, chase bonus fruits, and climb the Tablehouse high-score board.',
+      'Navigate neon mazes, gobble pellets and power pellets, outsmart four distinct ghosts, chase bonus fruits, and climb the Classicers high-score board.',
     rules: [
       'Steer with Arrow keys, WASD, touch swipes, or the optional on-screen D-Pad. Inputs buffer ahead of turns.',
       'Power Pellets frighten ghosts for combo points (200 / 400 / 800 / 1,600) while side tunnels wrap across the maze.',
@@ -107,6 +130,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     ],
     aiNote: 'Classic four-ghost AI personalities with Scatter/Chase cycles.',
     soloOnly: true,
+    category: 'arcade',
   },
   {
     id: 'suko',
@@ -125,6 +149,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     ],
     aiNote: 'Unlimited uniquely solvable puzzles with 4-level intelligent hints.',
     soloOnly: true,
+    category: 'boardgame',
   },
   {
     id: 'spaceinvaders',
@@ -143,6 +168,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     ],
     aiNote: 'Single-player retro cabinet with separate high scores per mode.',
     soloOnly: true,
+    category: 'arcade',
   },
   {
     id: 'galaga',
@@ -161,6 +187,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     ],
     aiNote: 'Single-player 1981-inspired cabinet with separate high scores per mode.',
     soloOnly: true,
+    category: 'arcade',
   },
   {
     id: 'petch',
@@ -179,6 +206,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     ],
     aiNote: 'Single-player retro maze cabinet with save/continue and separate high scores per mode.',
     soloOnly: true,
+    category: 'arcade',
   },
   {
     id: 'bookworm',
@@ -197,6 +225,7 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     ],
     aiNote: 'Powered by LibreOffice Dictionaries (EN, FR, NL, DE, ES) with Trie hint engine and daily seeds.',
     soloOnly: true,
+    category: 'arcade',
   },
   {
     id: 'blockdrop',
@@ -215,6 +244,25 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     ],
     aiNote: 'Modern 7-bag + SRS engine with smart placement hints and separate high scores per mode.',
     soloOnly: true,
+    category: 'arcade',
+  },
+  {
+    id: 'catan',
+    title: 'Catan',
+    subtitle: 'Base Island & Seafarers · 10 maps',
+    players: '3–4 players',
+    duration: '30–60 min',
+    difficultyLabel: 'Base + Seafarers',
+    image: '/src/assets/images/catan_board_card_1798451077273.jpg',
+    description:
+      'Settle hex islands, roll for resources, trade at harbors, build roads, ships, settlements, and cities across 10 rulebook maps from Catan & Seafarers — plus custom admin maps.',
+    rules: [
+      'Roll two dice each turn to harvest brick, lumber, ore, grain, wool, or gold from hexes bordering your settlements and cities.',
+      'Trade with the bank (4:1, 3:1, or 2:1 harbors) or offer domestic trades. Build roads, ships, settlements, cities, and development cards.',
+      'Rolling a 7 activates the Robber (or Pirate). Claim Longest Route, Largest Army, and foreign island bonuses to reach the target VP first.',
+    ],
+    aiNote: 'Includes all 10 Base & Seafarers maps, smart AI opponents, and an admin-only Map Editor.',
+    category: 'boardgame',
   },
 ];
 

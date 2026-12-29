@@ -1,8 +1,15 @@
-import { PacmanHighScore, PacmanLocalStats, PacmanSettings } from './types';
+import {
+  PacmanAdventureProgress,
+  PacmanGameMode,
+  PacmanHighScore,
+  PacmanLocalStats,
+  PacmanSettings,
+} from './types';
 
 const SETTINGS_KEY = 'tablehouse_pacman_settings_v1';
 const SCORES_KEY = 'tablehouse_pacman_highscores_v1';
 const STATS_KEY = 'tablehouse_pacman_stats_v1';
+const ADVENTURE_KEY = 'tablehouse_pacman_adventure_v1';
 const MAX_SCORES = 10;
 
 export const DEFAULT_PACMAN_SETTINGS: PacmanSettings = {
@@ -13,6 +20,7 @@ export const DEFAULT_PACMAN_SETTINGS: PacmanSettings = {
   highContrast: false,
   reducedMotion: false,
   showDPad: false,
+  showHints: true,
 };
 
 export const DEFAULT_PACMAN_STATS: PacmanLocalStats = {
@@ -22,6 +30,12 @@ export const DEFAULT_PACMAN_STATS: PacmanLocalStats = {
   totalPelletsCollected: 0,
   totalGhostsEaten: 0,
   totalFruitsCollected: 0,
+};
+
+export const DEFAULT_ADVENTURE_PROGRESS: PacmanAdventureProgress = {
+  unlockedLevel: 1,
+  lastMode: 'ADVENTURE',
+  levels: {},
 };
 
 function safeRead<T>(key: string, fallback: T): T {
@@ -48,6 +62,55 @@ export function savePacmanSettings(settings: PacmanSettings): void {
   }
 }
 
+export function loadAdventureProgress(): PacmanAdventureProgress {
+  const raw = safeRead<PacmanAdventureProgress>(ADVENTURE_KEY, DEFAULT_ADVENTURE_PROGRESS);
+  return {
+    unlockedLevel: Math.max(1, Math.min(30, raw.unlockedLevel || 1)),
+    lastMode: raw.lastMode === 'CLASSIC' ? 'CLASSIC' : 'ADVENTURE',
+    levels: raw.levels && typeof raw.levels === 'object' ? raw.levels : {},
+  };
+}
+
+export function saveAdventureProgress(progress: PacmanAdventureProgress): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(ADVENTURE_KEY, JSON.stringify(progress));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function recordAdventureLevelClear(
+  level: number,
+  score: number,
+  stars: number,
+  fruitsCollected: number,
+): PacmanAdventureProgress {
+  const prev = loadAdventureProgress();
+  const existing = prev.levels[level];
+  const next: PacmanAdventureProgress = {
+    unlockedLevel: Math.min(30, Math.max(prev.unlockedLevel, level + 1)),
+    lastMode: 'ADVENTURE',
+    levels: {
+      ...prev.levels,
+      [level]: {
+        bestScore: Math.max(existing?.bestScore ?? 0, score),
+        stars: Math.max(existing?.stars ?? 0, stars),
+        cleared: true,
+        fruitsCollected: Math.max(existing?.fruitsCollected ?? 0, fruitsCollected),
+      },
+    },
+  };
+  saveAdventureProgress(next);
+  return next;
+}
+
+export function setLastPacmanMode(mode: PacmanGameMode): void {
+  const prev = loadAdventureProgress();
+  if (prev.lastMode === mode) return;
+  saveAdventureProgress({ ...prev, lastMode: mode });
+}
+
 export function loadPacmanHighScores(): PacmanHighScore[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -61,7 +124,7 @@ export function loadPacmanHighScores(): PacmanHighScore[] {
           item &&
           typeof item.score === 'number' &&
           typeof item.level === 'number' &&
-          typeof item.playerName === 'string'
+          typeof item.playerName === 'string',
       )
       .sort((a, b) => b.score - a.score || b.level - a.level)
       .slice(0, MAX_SCORES);
@@ -79,6 +142,7 @@ export function savePacmanHighScore(entry: Omit<PacmanHighScore, 'id' | 'date'>)
       playerName: entry.playerName.trim() || 'Player',
       score: Math.max(0, Math.round(entry.score)),
       level: Math.max(1, Math.round(entry.level)),
+      mode: entry.mode,
       date: new Date().toISOString(),
     },
   ]

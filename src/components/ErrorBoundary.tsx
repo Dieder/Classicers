@@ -26,7 +26,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
-    console.error('Tablehouse ErrorBoundary caught:', error, info);
+    console.error('Classicers ErrorBoundary caught:', error, info);
   }
 
   render() {
@@ -48,7 +48,7 @@ export class ErrorBoundary extends Component<Props, State> {
               }}
               className="px-5 py-2.5 text-sm font-medium rounded-lg bg-[#0F4C35] text-white hover:bg-[#0B3A28] transition-colors whitespace-nowrap"
             >
-              Return to Parlor
+              Back
             </button>
           </div>
         </div>

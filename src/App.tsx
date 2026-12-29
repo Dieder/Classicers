@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Bot, Users } from 'lucide-react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { LanguageProvider, useI18n } from './i18n/LanguageContext';
@@ -9,10 +9,12 @@ import { GameSetupModal } from './components/GameSetupModal';
 import { LiveRoomsSection } from './components/LiveRoomsSection';
 import { LeaderboardSection } from './components/LeaderboardSection';
 import { HistorySection } from './components/HistorySection';
+import { MultiPlayerWaitingRoom } from './components/MultiPlayerWaitingRoom';
 import { TicTacToeGame } from './games/tictactoe/TicTacToeGame';
 import { ChessGame } from './games/chess/ChessGame';
 import { MastermindGame } from './games/mastermind/MastermindGame';
 import { YahtzeeGame } from './games/yahtzee/YahtzeeGame';
+import { EncoreGame } from './games/encore/EncoreGame';
 import { BreakoutGame } from './games/breakout/BreakoutGame';
 import { PacmanGame } from './games/pacman/PacmanGame';
 import { SukoGame } from './games/suko/SukoGame';
@@ -21,23 +23,29 @@ import { GalagaGame } from './games/galaga/GalagaGame';
 import { PetchGame } from './games/petch/PetchGame';
 import { BookwormGame } from './games/bookworm/BookwormGame';
 import { BlockDropGame } from './games/blockdrop/BlockDropGame';
+import { CatanGame } from './games/catan/CatanGame';
 import { GAME_CATALOG, HERO_IMAGE, getGameById } from './data/games';
 import {
+  closeExpiredRoom,
   createGameRoom,
   fetchLeaderboard,
   fetchMatchHistory,
   fetchMyRooms,
   fetchRoom,
   joinGameRoom,
+  resignOrAbandonRoom,
+  startYahtzeeRoom,
   subscribeToPublicWaitingRooms,
   subscribeToRoom,
 } from './lib/firestoreService';
+import { isRoomExpired, TABLE_EXPIRED_REASON, useNow } from './lib/roomExpiry';
 import type {
   ActiveSession,
   ChessState,
   Difficulty,
   GameCatalogItem,
   GameRoom,
+  GameType,
   MastermindState,
   MatchRecord,
   PegColor,
@@ -47,12 +55,18 @@ import type {
   YahtzeeState,
 } from './types/game';
 
+function isUnifiedLobbyGame(gameType: GameType): boolean {
+  return gameType === 'yahtzee' || gameType === 'encore' || gameType === 'catan';
+}
+
 function ParlorApp() {
   const { user, authReady, signingIn, authError, signInWithGoogle, logout, clearAuthError } =
     useAuth();
-  const { t, format, getLocalizedGame } = useI18n();
+  const { t, lang, format, getLocalizedGame } = useI18n();
 
   const [section, setSection] = useState<NavSection>('games');
+  const [playerModeFilter, setPlayerModeFilter] = useState<'all' | 'single' | 'multi'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'arcade' | 'boardgame'>('all');
   const [setupGame, setSetupGame] = useState<GameCatalogItem | null>(null);
   const [setupInitialMode, setSetupInitialMode] = useState<'ai' | 'online'>('ai');
   const [setupHostOnly, setSetupHostOnly] = useState(false);
@@ -78,12 +92,52 @@ function ParlorApp() {
   const [history, setHistory] = useState<MatchRecord[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
+  const expiredClosedRef = useRef<Set<string>>(new Set());
+
+  const activeRoomNeedsClock = Boolean(
+    session?.kind === 'room' &&
+      liveRoom &&
+      (liveRoom.status === 'waiting' || liveRoom.status === 'playing'),
+  );
+  const roomNowMs = useNow(activeRoomNeedsClock, 1000);
+  const activeRoomExpired = Boolean(
+    session?.kind === 'room' &&
+      liveRoom &&
+      (isRoomExpired(liveRoom, roomNowMs) ||
+        (liveRoom.status === 'abandoned' && liveRoom.winReason === TABLE_EXPIRED_REASON)),
+  );
 
   // Public waiting rooms live feed (guests can see open tables too)
   useEffect(() => {
     const unsub = subscribeToPublicWaitingRooms(setPublicRooms);
     return unsub;
   }, []);
+
+  // Automatically close the active room once the 1-hour limit is reached
+  useEffect(() => {
+    if (!liveRoom || !user || session?.kind !== 'room') return;
+    if (!isRoomExpired(liveRoom, roomNowMs)) return;
+    if (expiredClosedRef.current.has(liveRoom.id)) return;
+
+    const yState =
+      liveRoom.gameType === 'yahtzee' ||
+      liveRoom.gameType === 'encore' ||
+      liveRoom.gameType === 'catan'
+        ? (liveRoom.state as YahtzeeState)
+        : null;
+    const isParticipant =
+      liveRoom.hostId === user.uid ||
+      liveRoom.guestId === user.uid ||
+      Boolean(yState?.participantIds?.includes(user.uid));
+    const canClose =
+      liveRoom.status === 'waiting' ? liveRoom.hostId === user.uid : isParticipant;
+    if (!canClose) return;
+
+    expiredClosedRef.current.add(liveRoom.id);
+    void closeExpiredRoom(liveRoom).catch(() => {
+      expiredClosedRef.current.delete(liveRoom.id);
+    });
+  }, [liveRoom, roomNowMs, session?.kind, user]);
 
   // Load invite link room if present in query string (?room=CODE)
   useEffect(() => {
@@ -224,10 +278,32 @@ function ParlorApp() {
       return;
     }
     if (room.status === 'abandoned') {
-      setJoinError(format(t.rooms.roomClosed, { room: roomId }));
+      setJoinError(
+        room.winReason === TABLE_EXPIRED_REASON
+          ? `Room ${roomId} has expired after the 1-hour limit and is now closed.`
+          : format(t.rooms.roomClosed, { room: roomId }),
+      );
       return;
     }
-    if (room.gameType === 'yahtzee') {
+    if (isRoomExpired(room)) {
+      const canCloseWaiting = room.status === 'waiting' && room.hostId === activeUser.uid;
+      const canClosePlaying =
+        room.status === 'playing' &&
+        (room.hostId === activeUser.uid ||
+          room.guestId === activeUser.uid ||
+          Boolean(
+            (room.gameType === 'yahtzee' ||
+              room.gameType === 'encore' ||
+              room.gameType === 'catan') &&
+              (room.state as YahtzeeState).participantIds?.includes(activeUser.uid),
+          ));
+      if (canCloseWaiting || canClosePlaying) {
+        void closeExpiredRoom(room).catch(() => {});
+      }
+      setJoinError(`Room ${roomId} has expired after the 1-hour limit and is now closed.`);
+      return;
+    }
+    if (room.gameType === 'yahtzee' || room.gameType === 'encore' || room.gameType === 'catan') {
       const yState = room.state as YahtzeeState;
       const participants = yState.participantIds ?? [room.hostId, room.guestId].filter(Boolean);
       const maxPlayers = yState.maxPlayers ?? 2;
@@ -326,6 +402,43 @@ function ParlorApp() {
     }
   }
 
+  function handleOpenUnifiedLobby(game: GameCatalogItem) {
+    const localized = getLocalizedGame(game);
+    const open = () => {
+      setSession({
+        kind: 'ai',
+        gameType: game.id,
+        difficulty: 'medium',
+      });
+    };
+    if (!user) {
+      requireSignIn(format(t.signIn.playAiReason, { game: localized.title }), open);
+      return;
+    }
+    open();
+  }
+
+  async function handleCreateDirectRoom(
+    gameType: GameType,
+    opts: { maxPlayers: number; visibility: RoomVisibility },
+  ) {
+    if (!user) return;
+    setCreatingRoom(true);
+    try {
+      const room = await createGameRoom({
+        user,
+        gameType,
+        visibility: opts.visibility,
+        yahtzeeMaxPlayers: opts.maxPlayers,
+      });
+      setLiveRoom(room);
+      setSession({ kind: 'room', roomId: room.id, gameType: room.gameType });
+      window.history.replaceState({}, '', `${window.location.pathname}?room=${room.id}`);
+    } finally {
+      setCreatingRoom(false);
+    }
+  }
+
   function handleLeaveGame() {
     setSession(null);
     setLiveRoom(null);
@@ -341,27 +454,40 @@ function ParlorApp() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  return (
-    <div className="min-h-screen flex flex-col bg-[#F4F2EC] text-[#17201C]">
-      <TopBar
-        activeSection={section}
-        onNavigate={handleNavigate}
-        user={user}
-        signingIn={signingIn}
-        onSignIn={() => {
-          clearAuthError();
-          setSignInReason(undefined);
-          setPendingAction(null);
-          void signInWithGoogle();
-        }}
-        onSignOut={() => {
-          handleLeaveGame();
-          void logout();
-        }}
-        onBrandClick={() => handleNavigate('games')}
-      />
+  const inGame = Boolean(session && user);
+  const isFullBleedGame = inGame && session?.gameType === 'catan';
 
-      <main className="flex-1 w-full max-w-6xl mx-auto px-6 py-8 sm:py-10">
+  return (
+    <div className={isFullBleedGame ? 'h-screen overflow-hidden flex flex-col bg-[#1E3354] text-[#17201C]' : 'min-h-screen flex flex-col bg-[#F4F2EC] text-[#17201C]'}>
+      {!inGame && (
+        <TopBar
+          activeSection={section}
+          onNavigate={handleNavigate}
+          user={user}
+          signingIn={signingIn}
+          onSignIn={() => {
+            clearAuthError();
+            setSignInReason(undefined);
+            setPendingAction(null);
+            void signInWithGoogle();
+          }}
+          onSignOut={() => {
+            handleLeaveGame();
+            void logout();
+          }}
+          onBrandClick={() => handleNavigate('games')}
+        />
+      )}
+
+      <main
+        className={
+          isFullBleedGame
+            ? 'flex-1 w-full min-h-0 flex flex-col overflow-hidden'
+            : inGame
+              ? 'flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-2 sm:py-3'
+              : 'flex-1 w-full max-w-6xl mx-auto px-6 py-6 sm:py-8'
+        }
+      >
         {session && user ? (
           session.kind === 'room' && !liveRoom ? (
             <div className="max-w-lg mx-auto bg-white border border-[#D4CEC1] rounded-xl p-8 text-center my-10">
@@ -376,7 +502,21 @@ function ParlorApp() {
                 onClick={handleLeaveGame}
                 className="px-5 py-2.5 text-sm font-medium rounded-lg bg-[#0F4C35] text-white hover:bg-[#0B3A28] cursor-pointer"
               >
-                {t.nav.backToParlor}
+                {t.quickGame.back}
+              </button>
+            </div>
+          ) : activeRoomExpired ? (
+            <div className="max-w-lg mx-auto bg-white border-2 border-[#DC2626]/40 rounded-xl p-8 text-center my-10 space-y-4">
+              <p className="font-display text-2xl text-[#8F2A24]">Table Closed</p>
+              <p className="text-sm text-[#4D5A54]">
+                This table ({session.kind === 'room' ? session.roomId : ''}) has been open for 1 hour and has automatically closed.
+              </p>
+              <button
+                type="button"
+                onClick={handleLeaveGame}
+                className="px-5 py-2.5 text-sm font-medium rounded-lg bg-[#0F4C35] text-white hover:bg-[#0B3A28] cursor-pointer"
+              >
+                {t.quickGame.back}
               </button>
             </div>
           ) : session.gameType === 'tictactoe' ? (
@@ -422,12 +562,51 @@ function ParlorApp() {
             <BookwormGame user={user} onBack={handleLeaveGame} />
           ) : session.gameType === 'blockdrop' ? (
             <BlockDropGame user={user} onBack={handleLeaveGame} />
+          ) : session.kind === 'room' && isUnifiedLobbyGame(session.gameType) && liveRoom?.status === 'waiting' ? (
+            <MultiPlayerWaitingRoom
+              title={getLocalizedGame(getGameById(session.gameType)).title}
+              room={liveRoom}
+              currentUid={user.uid}
+              onBack={handleLeaveGame}
+              onCancel={() => {
+                void resignOrAbandonRoom({ room: liveRoom, userUid: user.uid })
+                  .catch(() => {})
+                  .finally(handleLeaveGame);
+              }}
+              onStart={() => {
+                void startYahtzeeRoom(liveRoom).catch(() => {});
+              }}
+            />
+          ) : session.gameType === 'catan' ? (
+            <CatanGame
+              user={user}
+              initialPlayers={session.kind === 'ai' ? (session.yahtzeePlayers ?? 3) : 3}
+              openRooms={publicRooms.filter((r) => r.gameType === 'catan')}
+              onJoinRoom={(id) => void openAndJoinRoom(id)}
+              onCreateRoom={(opts) => void handleCreateDirectRoom('catan', opts)}
+              creatingRoom={creatingRoom}
+              onBack={handleLeaveGame}
+            />
+          ) : session.gameType === 'encore' ? (
+            <EncoreGame
+              user={user}
+              initialPlayers={session.kind === 'ai' ? (session.yahtzeePlayers ?? 2) : 2}
+              openRooms={publicRooms.filter((r) => r.gameType === 'encore')}
+              onJoinRoom={(id) => void openAndJoinRoom(id)}
+              onCreateRoom={(opts) => void handleCreateDirectRoom('encore', opts)}
+              creatingRoom={creatingRoom}
+              onBack={handleLeaveGame}
+            />
           ) : (
             <YahtzeeGame
               user={user}
               mode={session.kind}
               aiPlayerCount={session.kind === 'ai' ? session.yahtzeePlayers : undefined}
               room={session.kind === 'room' ? (liveRoom as GameRoom<YahtzeeState>) : null}
+              openRooms={publicRooms.filter((r) => r.gameType === 'yahtzee')}
+              onJoinRoom={(id) => void openAndJoinRoom(id)}
+              onCreateRoom={(opts) => void handleCreateDirectRoom('yahtzee', opts)}
+              creatingRoom={creatingRoom}
               onBack={handleLeaveGame}
               onOpenRoom={(id) => void openAndJoinRoom(id)}
             />
@@ -480,20 +659,129 @@ function ParlorApp() {
             </section>
 
             {/* Games Catalog Grid */}
-            <section id="catalog" className="space-y-6">
-              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#DED9CD] pb-4">
-                <div>
-                  <h2 className="font-display text-3xl font-semibold text-[#17201C]">
-                    {t.catalog.title}
-                  </h2>
-                  <p className="text-sm text-[#4D5A54] mt-1">
-                    {user ? t.catalog.subtitleSignedIn : t.catalog.subtitleGuest}
-                  </p>
-                </div>
-              </div>
+            {(() => {
+              const filterLabels: Record<string, {
+                all: string;
+                single: string;
+                multi: string;
+                arcade: string;
+                boardgame: string;
+                playersLabel: string;
+                typeLabel: string;
+                empty: string;
+                reset: string;
+                count: (n: number) => string;
+              }> = {
+                nl: { all: 'Alle', single: 'Single player', multi: 'Multiplayer', arcade: 'Arcade', boardgame: 'Boardgame', playersLabel: 'Spelers', typeLabel: 'Type', empty: 'Geen spellen gevonden voor deze filters.', reset: 'Filters wissen', count: (n) => `${n} ${n === 1 ? 'spel' : 'spellen'}` },
+                en: { all: 'All', single: 'Single player', multi: 'Multiplayer', arcade: 'Arcade', boardgame: 'Boardgame', playersLabel: 'Players', typeLabel: 'Type', empty: 'No games match the selected filters.', reset: 'Clear filters', count: (n) => `${n} ${n === 1 ? 'game' : 'games'}` },
+                de: { all: 'Alle', single: 'Singleplayer', multi: 'Multiplayer', arcade: 'Arcade', boardgame: 'Brettspiel', playersLabel: 'Spieler', typeLabel: 'Typ', empty: 'Keine Spiele für diese Filter gefunden.', reset: 'Filter zurücksetzen', count: (n) => `${n} ${n === 1 ? 'Spiel' : 'Spiele'}` },
+                fr: { all: 'Tous', single: 'Solo', multi: 'Multijoueur', arcade: 'Arcade', boardgame: 'Jeu de société', playersLabel: 'Joueurs', typeLabel: 'Type', empty: 'Aucun jeu ne correspond à ces filtres.', reset: 'Réinitialiser', count: (n) => `${n} ${n === 1 ? 'jeu' : 'jeux'}` },
+                es: { all: 'Todos', single: 'Un jugador', multi: 'Multijugador', arcade: 'Arcade', boardgame: 'Juego de mesa', playersLabel: 'Jugadores', typeLabel: 'Tipo', empty: 'No hay juegos para estos filtros.', reset: 'Limpiar filtros', count: (n) => `${n} ${n === 1 ? 'juego' : 'juegos'}` },
+                it: { all: 'Tutti', single: 'Giocatore singolo', multi: 'Multigiocatore', arcade: 'Arcade', boardgame: 'Gioco da tavolo', playersLabel: 'Giocatori', typeLabel: 'Tipo', empty: 'Nessun gioco trovato per questi filtri.', reset: 'Azzera filtri', count: (n) => `${n} ${n === 1 ? 'gioco' : 'giochi'}` },
+                pl: { all: 'Wszystkie', single: 'Dla jednego gracza', multi: 'Multiplayer', arcade: 'Arcade', boardgame: 'Planszowa', playersLabel: 'Gracze', typeLabel: 'Typ', empty: 'Brak gier spełniających kryteria.', reset: 'Wyczyść filtry', count: (n) => `${n}` },
+                pt: { all: 'Todos', single: 'Um jogador', multi: 'Multijogador', arcade: 'Arcade', boardgame: 'Jogo de tabuleiro', playersLabel: 'Jogadores', typeLabel: 'Tipo', empty: 'Nenhum jogo encontrado para estes filtros.', reset: 'Limpar filtros', count: (n) => `${n} ${n === 1 ? 'jogo' : 'jogos'}` },
+                tr: { all: 'Tümü', single: 'Tek oyuncu', multi: 'Çok oyunculu', arcade: 'Arcade', boardgame: 'Masa oyunu', playersLabel: 'Oyuncular', typeLabel: 'Tür', empty: 'Bu filtrelere uyan oyun bulunamadı.', reset: 'Filtreleri temizle', count: (n) => `${n} oyun` },
+              };
+              const fl = filterLabels[lang] ?? filterLabels.en;
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {GAME_CATALOG.map((rawGame) => {
+              const filteredGames = GAME_CATALOG.filter((g) => {
+                if (playerModeFilter === 'single' && !g.soloOnly) return false;
+                if (playerModeFilter === 'multi' && g.soloOnly) return false;
+                if (categoryFilter !== 'all' && g.category !== categoryFilter) return false;
+                return true;
+              });
+
+              return (
+                <section id="catalog" className="space-y-6">
+                  <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 border-b border-[#DED9CD] pb-4">
+                    <div>
+                      <h2 className="font-display text-3xl font-semibold text-[#17201C]">
+                        {t.catalog.title}
+                      </h2>
+                      <p className="text-sm text-[#4D5A54] mt-1">
+                        {user ? t.catalog.subtitleSignedIn : t.catalog.subtitleGuest}
+                        <span className="ml-2 text-xs font-mono text-[#64706A]">
+                          · {fl.count(filteredGames.length)}
+                        </span>
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      {/* Single player / Multiplayer filter */}
+                      <div
+                        className="inline-flex items-center p-1 rounded-lg bg-[#EAE6DC] border border-[#D4CEC1]"
+                        role="group"
+                        aria-label={fl.playersLabel}
+                      >
+                        {(
+                          [
+                            ['all', fl.all],
+                            ['single', fl.single],
+                            ['multi', fl.multi],
+                          ] as const
+                        ).map(([value, label]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => setPlayerModeFilter(value)}
+                            className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                              playerModeFilter === value
+                                ? 'bg-[#0F4C35] text-white shadow-sm'
+                                : 'text-[#2F3B35] hover:text-[#0F4C35]'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Arcade / Boardgame filter */}
+                      <div
+                        className="inline-flex items-center p-1 rounded-lg bg-[#EAE6DC] border border-[#D4CEC1]"
+                        role="group"
+                        aria-label={fl.typeLabel}
+                      >
+                        {(
+                          [
+                            ['all', fl.all],
+                            ['arcade', fl.arcade],
+                            ['boardgame', fl.boardgame],
+                          ] as const
+                        ).map(([value, label]) => (
+                          <button
+                            key={value}
+                            type="button"
+                            onClick={() => setCategoryFilter(value)}
+                            className={`px-3 py-1.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                              categoryFilter === value
+                                ? 'bg-[#0F4C35] text-white shadow-sm'
+                                : 'text-[#2F3B35] hover:text-[#0F4C35]'
+                            }`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {filteredGames.length === 0 ? (
+                    <div className="bg-white border border-[#D4CEC1] rounded-2xl p-10 text-center space-y-3">
+                      <p className="text-sm text-[#4D5A54]">{fl.empty}</p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlayerModeFilter('all');
+                          setCategoryFilter('all');
+                        }}
+                        className="px-4 py-2 rounded-lg bg-[#0F4C35] text-white text-xs font-semibold hover:bg-[#0B3A28] cursor-pointer"
+                      >
+                        {fl.reset}
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {filteredGames.map((rawGame) => {
                   const game = getLocalizedGame(rawGame);
                   return (
                     <article
@@ -564,7 +852,24 @@ function ParlorApp() {
                               <ArrowRight className="w-4 h-4" />
                               {t.catalog.playSolo}
                             </button>
-                          ) : (
+                          ) : isUnifiedLobbyGame(rawGame.id) ? (() => {
+                            const openCount = publicRooms.filter((r) => r.gameType === rawGame.id).length;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenUnifiedLobby(rawGame)}
+                                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#0F4C35] text-white text-sm font-medium hover:bg-[#0B3A28] transition-colors whitespace-nowrap cursor-pointer"
+                              >
+                                <ArrowRight className="w-4 h-4" />
+                                {t.catalog.playNow}
+                                {openCount > 0 && (
+                                  <span className="ml-1 px-2 py-0.5 rounded-full bg-white/20 text-[11px] font-bold">
+                                    {openCount} open
+                                  </span>
+                                )}
+                              </button>
+                            );
+                          })() : (
                             <>
                               <button
                                 type="button"
@@ -589,8 +894,11 @@ function ParlorApp() {
                     </article>
                   );
                 })}
-              </div>
-            </section>
+                    </div>
+                  )}
+                </section>
+              );
+            })()}
           </div>
         ) : section === 'rooms' ? (
           <LiveRoomsSection
@@ -624,12 +932,14 @@ function ParlorApp() {
         )}
       </main>
 
-      <footer className="border-t border-[#DED9CD] mt-16">
-        <div className="max-w-6xl mx-auto px-6 py-6 flex flex-wrap items-center justify-between gap-4 text-xs text-[#64706A]">
-          <span className="font-display text-sm font-semibold text-[#17201C]">Tablehouse</span>
-          <span>{GAME_CATALOG.map((g) => getLocalizedGame(g).title).join(' · ')}</span>
-        </div>
-      </footer>
+      {!inGame && (
+        <footer className="border-t border-[#DED9CD] mt-16">
+          <div className="max-w-6xl mx-auto px-6 py-5 flex flex-wrap items-center justify-between gap-4 text-xs text-[#64706A]">
+            <span className="font-display text-sm font-semibold text-[#17201C]">Classicers</span>
+            <span>{GAME_CATALOG.map((g) => getLocalizedGame(g).title).join(' · ')}</span>
+          </div>
+        </footer>
+      )}
 
       {/* Rules preview modal (accessible without signing in) */}
       {rulesGame && (() => {
@@ -683,6 +993,8 @@ function ParlorApp() {
                         difficulty: 'medium',
                         mastermindRole: g.id === 'mastermind' ? 'codebreaker' : undefined,
                       });
+                    } else if (isUnifiedLobbyGame(g.id)) {
+                      handleOpenUnifiedLobby(g);
                     } else {
                       handleOpenSetup(g, 'ai');
                     }

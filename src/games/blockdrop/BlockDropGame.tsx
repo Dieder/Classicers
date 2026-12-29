@@ -184,7 +184,7 @@ export function BlockDropGame({ user, onBack }: BlockDropGameProps) {
       (info) => {
         setAdvProgress(loadAdventureProgress());
         setScoresVersion((v) => v + 1);
-        setSyncNotice('Score opslaan in Tablehouse...');
+        setSyncNotice('Score opslaan in Classicers...');
         void recordMatchResult({
           user,
           gameType: 'blockdrop',

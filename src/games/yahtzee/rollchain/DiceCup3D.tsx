@@ -15,7 +15,8 @@ export type CupDieColor =
   | 'turquoise'
   | 'brown'
   | 'grey'
-  | 'orange';
+  | 'orange'
+  | 'purple';
 
 export interface CupDieItem {
   id: number;
@@ -35,6 +36,7 @@ const CUP_COLOR_LABELS: Record<CupDieColor, string> = {
   brown: 'Bruin',
   grey: 'Grijs',
   orange: 'Oranje',
+  purple: 'Paars',
 };
 
 interface DiceCup3DProps {
@@ -44,9 +46,11 @@ interface DiceCup3DProps {
   selectedDieId: number | null;
   hintedDieId: number | null;
   canSelectDice: boolean;
+  canRoll?: boolean;
   animationSpeed: AnimationSpeed;
   reducedMotion: boolean;
   onSelectDie: (dieId: number) => void;
+  onRoll?: () => void;
   onRollAnimationComplete: () => void;
 }
 
@@ -61,6 +65,7 @@ const DIE_HEX: Record<CupDieColor, { body: string; face: string; pip: string; me
   brown: { body: '#78350F', face: '#B45309', pip: '#FEF3C7', metal: 0.06, rough: 0.28 },
   grey: { body: '#3F3F46', face: '#A1A1AA', pip: '#09090B', metal: 0.25, rough: 0.3 },
   orange: { body: '#C2410C', face: '#FB923C', pip: '#FFFFFF', metal: 0.08, rough: 0.22 },
+  purple: { body: '#6D28D9', face: '#A855F7', pip: '#FFFFFF', metal: 0.08, rough: 0.22 },
 };
 
 const PIP_COORDS: Record<number, [number, number][]> = {
@@ -275,9 +280,11 @@ export function DiceCup3D({
   selectedDieId,
   hintedDieId,
   canSelectDice,
+  canRoll = false,
   animationSpeed,
   reducedMotion,
   onSelectDie,
+  onRoll,
   onRollAnimationComplete,
 }: DiceCup3DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -289,9 +296,11 @@ export function DiceCup3D({
     selectedDieId,
     hintedDieId,
     canSelectDice,
+    canRoll,
     animationSpeed,
     reducedMotion,
     onSelectDie,
+    onRoll,
     onRollAnimationComplete,
   });
   propsRef.current = {
@@ -299,9 +308,11 @@ export function DiceCup3D({
     selectedDieId,
     hintedDieId,
     canSelectDice,
+    canRoll,
     animationSpeed,
     reducedMotion,
     onSelectDie,
+    onRoll,
     onRollAnimationComplete,
   };
 
@@ -567,23 +578,58 @@ export function DiceCup3D({
 
     diceRigsRef.current = rigs;
 
+    const rollTargets: THREE.Object3D[] = [felt, feltRim, table, cupBody];
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
 
     const handlePointerDown = (ev: PointerEvent) => {
-      if (animRef.current.active || !propsRef.current.canSelectDice) return;
+      if (animRef.current.active) return;
+      const p = propsRef.current;
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
       pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects(pickables, false);
-      if (hits.length > 0) {
-        const dieId = hits[0].object.userData.dieId as number | undefined;
-        if (dieId !== undefined) propsRef.current.onSelectDie(dieId);
+      if (p.canSelectDice) {
+        const hits = raycaster.intersectObjects(pickables, false);
+        if (hits.length > 0) {
+          const dieId = hits[0].object.userData.dieId as number | undefined;
+          if (dieId !== undefined) {
+            p.onSelectDie(dieId);
+            return;
+          }
+        }
+      }
+      if (p.canRoll && p.onRoll) {
+        const matHits = raycaster.intersectObjects(rollTargets, false);
+        if (matHits.length > 0) {
+          p.onRoll();
+        }
       }
     };
 
+    const handlePointerMove = (ev: PointerEvent) => {
+      if (animRef.current.active) {
+        renderer.domElement.style.cursor = 'default';
+        return;
+      }
+      const p = propsRef.current;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      if (p.canSelectDice && raycaster.intersectObjects(pickables, false).length > 0) {
+        renderer.domElement.style.cursor = 'pointer';
+        return;
+      }
+      if (p.canRoll && p.onRoll && raycaster.intersectObjects(rollTargets, false).length > 0) {
+        renderer.domElement.style.cursor = 'pointer';
+        return;
+      }
+      renderer.domElement.style.cursor = 'default';
+    };
+
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
+    renderer.domElement.addEventListener('pointermove', handlePointerMove);
 
     skipRef.current = () => {
       if (!animRef.current.active) return;
@@ -727,6 +773,7 @@ export function DiceCup3D({
       cancelAnimationFrame(rafId);
       ro.disconnect();
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
+      renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       envTex.dispose();
       pmrem.dispose();
       textures.forEach((t) => t.dispose());
@@ -739,7 +786,14 @@ export function DiceCup3D({
   if (webglFailed) {
     const activeDice = dice.filter((d) => d.location === 'active');
     return (
-      <div className="rounded-2xl bg-[#2C1F17] border border-[#5B402D] p-5 min-h-[240px] flex flex-col items-center justify-center gap-4">
+      <div
+        onClick={() => {
+          if (canRoll && onRoll) onRoll();
+        }}
+        className={`rounded-2xl bg-[#2C1F17] border border-[#5B402D] p-5 min-h-[240px] flex flex-col items-center justify-center gap-4 ${
+          canRoll && onRoll ? 'cursor-pointer hover:border-amber-400/60' : ''
+        }`}
+      >
         <div className="text-xs font-medium text-[#D6C3A5] uppercase tracking-wider">2D Tafelweergave</div>
         <div className="flex flex-wrap items-center justify-center gap-3">
           {activeDice.map((d) => {
@@ -749,7 +803,10 @@ export function DiceCup3D({
                 key={d.id}
                 type="button"
                 disabled={!canSelectDice}
-                onClick={() => onSelectDie(d.id)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectDie(d.id);
+                }}
                 aria-label={`${CUP_COLOR_LABELS[d.color]} ${d.value}`}
                 className={`w-14 h-14 rounded-xl font-mono text-2xl font-bold shadow-lg border-2 cursor-pointer ${
                   selectedDieId === d.id ? '-translate-y-1 ring-2 ring-amber-400 border-amber-300' : 'border-white/25'

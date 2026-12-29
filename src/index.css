@@ -63,3 +63,117 @@
     animation: none;
   }
 }
+
+/* Bookworm tile crumble, dust burst, gravity drop & mascot animations */
+@keyframes bw-crumble {
+  0% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+    filter: brightness(1) blur(0px);
+  }
+  20% {
+    transform: scale(1.06) rotate(-5deg);
+    opacity: 1;
+    filter: brightness(1.35) blur(0px);
+  }
+  42% {
+    transform: scale(0.95) rotate(6deg);
+    opacity: 0.9;
+    filter: brightness(1.15) contrast(1.2) blur(0.5px);
+  }
+  70% {
+    transform: scale(0.66) rotate(-10deg) translateY(8px);
+    opacity: 0.45;
+    filter: brightness(0.9) saturate(0.4) blur(1.5px);
+  }
+  100% {
+    transform: scale(0.25) rotate(14deg) translateY(18px);
+    opacity: 0;
+    filter: brightness(0.75) saturate(0.1) blur(3px);
+  }
+}
+
+.bw-tile-crumble {
+  animation: bw-crumble 440ms cubic-bezier(0.36, 0, 0.66, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes bw-dust-burst {
+  0% {
+    transform: translate(-50%, -50%) scale(1.05);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(0.2);
+    opacity: 0;
+  }
+}
+
+.bw-dust-mote {
+  animation: bw-dust-burst 440ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes bw-drop-in {
+  0% {
+    transform: translateY(calc(var(--bw-fall, 1) * -108%));
+    opacity: var(--bw-start-opacity, 0.92);
+  }
+  78% {
+    transform: translateY(5%);
+    opacity: 1;
+  }
+  92% {
+    transform: translateY(-2%);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.bw-tile-drop {
+  animation: bw-drop-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bw-lex-wiggle {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  25% { transform: rotate(-4deg) translateY(-2px); }
+  75% { transform: rotate(4deg) translateY(-1px); }
+}
+
+.bw-lex-idle:hover {
+  animation: bw-lex-wiggle 480ms ease-in-out infinite;
+}
+
+@keyframes bw-lex-chomp {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  30% { transform: scale(1.1, 0.92) rotate(-6deg); }
+  65% { transform: scale(0.95, 1.08) rotate(5deg); }
+}
+
+.bw-lex-chomping {
+  animation: bw-lex-chomp 220ms ease-in-out infinite;
+}
+
+@keyframes bw-scramble-pop {
+  0% { transform: scale(0.6) rotate(-10deg); opacity: 0.4; }
+  70% { transform: scale(1.06) rotate(3deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+.bw-tile-scramble {
+  animation: bw-scramble-pop 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bw-tile-crumble,
+  .bw-dust-mote,
+  .bw-tile-drop,
+  .bw-lex-idle:hover,
+  .bw-lex-chomping,
+  .bw-tile-scramble {
+    animation: none;
+  }
+}
+

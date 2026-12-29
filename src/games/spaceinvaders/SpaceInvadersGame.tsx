@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
+import { useI18n } from '../../i18n/LanguageContext';
 import { SpaceInvadersEngine } from './engine';
 import {
   loadSpaceInvadersHighScores,
@@ -52,6 +53,7 @@ interface SpaceInvadersGameProps {
 type ModalPanel = null | 'settings' | 'highscores' | 'howtoplay';
 
 export function SpaceInvadersGame({ user, onBack }: SpaceInvadersGameProps) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<SpaceInvadersEngine | null>(null);
@@ -300,7 +302,7 @@ export function SpaceInvadersGame({ user, onBack }: SpaceInvadersGameProps) {
           className="inline-flex items-center gap-1.5 text-sm font-medium text-[#4D5A54] hover:text-[#0F4C35] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          Back to Parlor
+          {t.quickGame.back}
         </button>
 
         <div className="flex items-center gap-2">
@@ -904,7 +906,7 @@ export function SpaceInvadersGame({ user, onBack }: SpaceInvadersGameProps) {
               </div>
             </div>
 
-            <h4 className="font-semibold text-sm text-[#17201C] mb-2">Tablehouse Global Best</h4>
+            <h4 className="font-semibold text-sm text-[#17201C] mb-2">Classicers Global Best</h4>
             {cloudLeaders.length === 0 ? (
               <p className="text-xs text-[#64706A] mb-5">No global scores recorded yet.</p>
             ) : (

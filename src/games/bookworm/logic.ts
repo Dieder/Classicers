@@ -50,6 +50,17 @@ export function getLetterValue(letter: string, language: BookwormLanguage): numb
   return LANGUAGE_CONFIGS[language].values[letter.toUpperCase()] ?? 1;
 }
 
+/**
+ * Maps a tile's Scrabble-like letter scarcity value to yellow dot count (0..4).
+ */
+export function getScarcityDotCount(baseValue: number): number {
+  if (baseValue >= 8) return 4;
+  if (baseValue >= 4) return 3;
+  if (baseValue >= 3) return 2;
+  if (baseValue === 2) return 1;
+  return 0;
+}
+
 export function createTile(
   letter: string,
   row: number,
@@ -142,7 +153,7 @@ export function getExtraSecondsForWord(wordLength: number, level: number): numbe
 export function calculateWordScore(
   tiles: TileData[],
   level: number,
-  options?: { comboCount?: number; doubleScoreActive?: boolean },
+  options?: { comboCount?: number; doubleScoreActive?: boolean; isBonusWord?: boolean },
 ): {
   total: number;
   letterSum: number;
@@ -150,6 +161,7 @@ export function calculateWordScore(
   tileMult: number;
   levelMult: number;
   comboMult: number;
+  bonusWordMult: number;
 } {
   let letterSum = 0;
   let tileMult = 1;
@@ -162,8 +174,11 @@ export function calculateWordScore(
   const levelMult = getLevelMultiplier(level);
   const comboMult = getComboMultiplier(options?.comboCount ?? 1);
   const doubleMult = options?.doubleScoreActive ? 2 : 1;
-  const total = Math.round(letterSum * lengthMult * tileMult * levelMult * comboMult * doubleMult);
-  return { total, letterSum, lengthMult, tileMult, levelMult, comboMult };
+  const bonusWordMult = options?.isBonusWord ? 2 : 1;
+  const total = Math.round(
+    letterSum * lengthMult * tileMult * levelMult * comboMult * doubleMult * bonusWordMult,
+  );
+  return { total, letterSum, lengthMult, tileMult, levelMult, comboMult, bonusWordMult };
 }
 
 export function xpRequiredForLevel(level: number): number {
@@ -282,14 +297,26 @@ export function generatePlayableBoard(
   return bestBoard;
 }
 
+/**
+ * Bookworm special tile rewards:
+ * - 2+ Gold or Green tiles in the submitted word -> Diamond or Sapphire tile!
+ * - 5+ letter word -> Gold tile
+ * - Otherwise random chance of a Green bonus tile throughout the game.
+ */
 export function determineBonusTileType(
   wordLength: number,
-  usedSpecialTile: boolean,
+  goldOrGreenCountOrUsedSpecial: number | boolean,
   difficulty: BookwormDifficulty,
   rng: SeededRng,
 ): BookwormTileType | null {
+  const goldOrGreenCount =
+    typeof goldOrGreenCountOrUsedSpecial === 'number' ? goldOrGreenCountOrUsedSpecial : 0;
+
+  if (goldOrGreenCount >= 2) {
+    const diamondChance = goldOrGreenCount >= 3 || wordLength >= 6 ? 0.65 : 0.4;
+    return rng.next() < diamondChance ? 'DIAMOND' : 'SAPPHIRE';
+  }
   if (wordLength >= 8) return 'DIAMOND';
-  if (wordLength >= 7 || (wordLength >= 6 && usedSpecialTile)) return 'SAPPHIRE';
   if (wordLength >= 5) return 'GOLD';
   if (rng.next() < DIFFICULTY_CONFIGS[difficulty].greenBonusChance) return 'GREEN';
   return null;
@@ -353,6 +380,7 @@ export function applyGravityAndRefill(
       writeRow--;
     }
 
+    const refillCount = writeRow + 1;
     while (writeRow >= 0) {
       const ch = pickWeightedLetter(language, rng, vowelBoost);
       const tType: BookwormTileType =
@@ -360,7 +388,7 @@ export function applyGravityAndRefill(
       if (tType !== 'NORMAL') bonusAssigned = true;
       const fresh = createTile(ch, writeRow, c, language, tType);
       fresh.isNew = true;
-      fresh.fallDistance = 1;
+      fresh.fallDistance = Math.max(1, refillCount);
       nextBoard[writeRow][c] = fresh;
       newTileIds.push(fresh.id);
       writeRow--;
@@ -376,12 +404,24 @@ export function applyGravityAndRefill(
  * - ORANGE: advances every 10s real-time tick (filterKind: 'ORANGE' | 'ALL')
  * - PURPLE: accelerates all other burning tiles (decrements extra grace turns)
  */
+/**
+ * Longer words dramatically reduce the chance of spawning a new burning tile.
+ */
+export function getLongWordFireFactor(wordLength?: number): number {
+  if (wordLength === undefined) return 1;
+  if (wordLength <= 3) return 1.15;
+  if (wordLength === 4) return 0.85;
+  if (wordLength === 5) return 0.5;
+  if (wordLength === 6) return 0.25;
+  return 0.08;
+}
+
 export function advanceBurningTiles(
   board: TileData[][],
   difficulty: BookwormDifficulty,
   level: number,
   rng: SeededRng,
-  options?: { allowSpawn?: boolean; kindFilter?: 'ALL' | 'TURN' | 'TIMER' },
+  options?: { allowSpawn?: boolean; kindFilter?: 'ALL' | 'TURN' | 'TIMER'; lastWordLength?: number },
 ): { nextBoard: TileData[][]; gameOver: boolean; spawnedNew: boolean } {
   const rows = board.length;
   const cols = board[0].length;
@@ -448,7 +488,8 @@ export function advanceBurningTiles(
   if (options?.allowSpawn !== false && !gameOver) {
     const cfg = DIFFICULTY_CONFIGS[difficulty];
     const prog = getProgressiveParams(level);
-    const prob = Math.min(0.48, cfg.burningSpawnProbability * prog.burningFactor);
+    const wordLenFactor = getLongWordFireFactor(options?.lastWordLength);
+    const prob = Math.min(0.48, cfg.burningSpawnProbability * prog.burningFactor * wordLenFactor);
     const activeBurning = nextBoard.flat().filter((t) => t.burning).length;
     if (activeBurning < 5 && rng.next() < prob) {
       const candidates: TileData[] = [];
@@ -529,7 +570,8 @@ export function scrambleBoardLetters(
           letter,
           baseValue: getLetterValue(letter, language),
           selected: false,
-          isNew: true,
+          isNew: false,
+          fallDistance: 0,
         };
       }),
     );

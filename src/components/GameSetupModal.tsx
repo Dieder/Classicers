@@ -51,6 +51,7 @@ export function GameSetupModal({
 
   useEffect(() => {
     setMode(hostOnly ? 'online' : initialMode);
+    if (game?.id === 'catan') setYahtzeePlayers((prev) => (prev < 3 || prev > 4 ? 3 : prev));
   }, [hostOnly, initialMode, game?.id]);
 
   if (!game) return null;
@@ -58,7 +59,9 @@ export function GameSetupModal({
   const localizedGame = getLocalizedGame(game);
   const effectiveMode: 'ai' | 'online' = hostOnly ? 'online' : mode;
   const isMastermind = game.id === 'mastermind';
-  const isYahtzee = game.id === 'yahtzee';
+  const isYahtzee = game.id === 'yahtzee' || game.id === 'encore' || game.id === 'catan';
+  const isCatan = game.id === 'catan';
+  const playerCountOptions = isCatan ? [3, 4] : [2, 3, 4, 5];
   const showDifficulty = game.id === 'tictactoe' || game.id === 'chess';
 
   const difficultyLabel: Record<Difficulty, string> = {
@@ -254,8 +257,8 @@ export function GameSetupModal({
                   <label className="block text-sm font-medium text-[#17201C] mb-2">
                     {t.setup.totalPlayers}
                   </label>
-                  <div className="grid grid-cols-4 gap-2">
-                    {[2, 3, 4, 5].map((count) => (
+                  <div className={`grid gap-2 ${isCatan ? 'grid-cols-2' : 'grid-cols-4'}`}>
+                    {playerCountOptions.map((count) => (
                       <button
                         key={count}
                         type="button"
@@ -398,8 +401,8 @@ export function GameSetupModal({
                   <label className="block text-sm font-medium text-[#17201C] mb-2">
                     {t.setup.maxTableSize}
                   </label>
-                  <div className="grid grid-cols-4 gap-2">
-                    {[2, 3, 4, 5].map((count) => (
+                  <div className={`grid gap-2 ${isCatan ? 'grid-cols-2' : 'grid-cols-4'}`}>
+                    {playerCountOptions.map((count) => (
                       <button
                         key={count}
                         type="button"

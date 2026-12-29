@@ -19,6 +19,26 @@ export function getComboMultiplier(combo: number): number {
   return 1;
 }
 
+/** Per-border-hit speed growth factor; scales up slightly with each level. */
+export function getWallHitSpeedStep(levelNumber: number): number {
+  const lvl = Math.max(1, Math.floor(levelNumber));
+  return Math.min(0.025, 0.003 + (lvl - 1) * 0.0008);
+}
+
+export function computeLevelSpeedMultiplier(params: {
+  levelNumber: number;
+  brickHits: number;
+  timeSteps: number;
+  wallHits: number;
+  maxMultiplier?: number;
+}): number {
+  const { levelNumber, brickHits, timeSteps, wallHits, maxMultiplier = 1.85 } = params;
+  const brickBonus = Math.floor(Math.max(0, brickHits) / 10) * 0.05;
+  const timeBonus = Math.max(0, timeSteps) * 0.05;
+  const wallBonus = Math.max(0, wallHits) * getWallHitSpeedStep(levelNumber);
+  return Math.min(maxMultiplier, 1.0 + brickBonus + timeBonus + wallBonus);
+}
+
 export function calculatePaddleBounce(
   ballX: number,
   paddleX: number,

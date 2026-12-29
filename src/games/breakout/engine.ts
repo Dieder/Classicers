@@ -7,6 +7,7 @@ import { BREAKOUT_LEVELS, buildAdventureBricks, buildBricksForLevel, getLevel } 
 import {
   applyWallCollisions,
   clamp,
+  computeLevelSpeedMultiplier,
   detectCircleRect,
   findEarliestBrickHit,
   getComboMultiplier,
@@ -140,6 +141,13 @@ export class BreakoutEngine {
   private starsEarned = 0;
   private frozenWorldComplete = false;
   private bossDefeatedThisLevel = false;
+
+  // Ball speed progression (brick hits + time without a hit + per-level border hits)
+  private brickHitsInLevel = 0;
+  private wallHitsInLevel = 0;
+  private timeSinceLastBrickHit = 0;
+  private timeSpeedSteps = 0;
+  private currentSpeedMultiplier = 1.0;
 
   // Banners & effects
   private chainBanner: string | null = null;
@@ -488,11 +496,41 @@ export class BreakoutEngine {
     this.paddle.x = clamp(this.paddle.x, this.paddle.width / 2, LOGICAL_WIDTH - this.paddle.width / 2);
   }
 
+  private resetSpeedProgression(): void {
+    this.brickHitsInLevel = 0;
+    this.wallHitsInLevel = 0;
+    this.timeSinceLastBrickHit = 0;
+    this.timeSpeedSteps = 0;
+    this.currentSpeedMultiplier = 1.0;
+  }
+
+  private getDesiredSpeedMultiplier(): number {
+    return computeLevelSpeedMultiplier({
+      levelNumber: this.levelNumber,
+      brickHits: this.brickHitsInLevel,
+      timeSteps: this.timeSpeedSteps,
+      wallHits: this.wallHitsInLevel,
+    });
+  }
+
+  private registerBrickHit(): void {
+    this.brickHitsInLevel += 1;
+    this.timeSinceLastBrickHit = 0;
+  }
+
+  private registerWallHit(ball: Ball): void {
+    this.wallHitsInLevel += 1;
+    this.currentSpeedMultiplier = this.getDesiredSpeedMultiplier();
+    normalizeSpeed(ball, this.getTargetBallSpeed());
+  }
+
   private getTargetBallSpeed(): number {
     let base =
       this.mode === 'adventure'
         ? this.currentAdventureLevel.ballSpeed
         : this.currentClassicLevel.ballSpeed;
+    // Apply level speed progression (100%..150%), then temporary power-up modifiers
+    base *= this.currentSpeedMultiplier;
     if (this.hasEffect('slow_ball')) base *= 0.7;
     if (this.hasEffect('fast_ball')) base *= 1.3;
     return clamp(base, 220, BALL_MAX_SPEED);
@@ -550,6 +588,7 @@ export class BreakoutEngine {
       this.bricks = buildBricksForLevel(this.currentClassicLevel);
     }
 
+    this.resetSpeedProgression();
     this.resetPaddleAndBall();
   }
 
@@ -919,8 +958,13 @@ export class BreakoutEngine {
     if (brick.type === 'invisible' && !brick.revealed) {
       brick.revealed = true;
       brick.hitFlash = 0.2;
+      if (!options.fromExplosion) this.registerBrickHit();
       this.audio.brickHit(this.combo);
       return;
+    }
+
+    if (!options.fromExplosion) {
+      this.registerBrickHit();
     }
 
     if (isExplosiveBrick(brick) && !options.fromExplosion) {
@@ -1309,6 +1353,7 @@ export class BreakoutEngine {
           });
         } else {
           this.clearEffects();
+          this.resetSpeedProgression();
           this.resetPaddleAndBall();
           this.state = 'READY';
         }
@@ -1373,6 +1418,24 @@ export class BreakoutEngine {
     if (widthChanged) this.recomputePaddleWidth();
     if (speedChanged) {
       for (const ball of this.balls) normalizeSpeed(ball, this.getTargetBallSpeed());
+    }
+
+    // Gradual ball speed scaling: +5% every 10 brick hits, +5% every 30s without a hit, max 150%
+    this.timeSinceLastBrickHit += dt;
+    if (this.timeSinceLastBrickHit >= 30) {
+      this.timeSinceLastBrickHit -= 30;
+      this.timeSpeedSteps += 1;
+    }
+    const desiredMult = this.getDesiredSpeedMultiplier();
+    if (Math.abs(desiredMult - this.currentSpeedMultiplier) > 0.0005) {
+      const blend = Math.min(1, dt * 2.5);
+      this.currentSpeedMultiplier += (desiredMult - this.currentSpeedMultiplier) * blend;
+      const targetSpeed = this.getTargetBallSpeed();
+      for (const ball of this.balls) {
+        if (!ball.attachedToPaddle) {
+          normalizeSpeed(ball, targetSpeed);
+        }
+      }
     }
 
     const timeFrozen = this.hasEffect('time_freeze');
@@ -1499,7 +1562,10 @@ export class BreakoutEngine {
       ball.y += ball.velocityY * dt;
 
       const wallHit = applyWallCollisions(ball);
-      if (wallHit) this.audio.wallHit();
+      if (wallHit) {
+        this.registerWallHit(ball);
+        this.audio.wallHit();
+      }
 
       if (this.shieldActive && ball.velocityY > 0 && ball.y + ball.radius >= LOGICAL_HEIGHT - 16) {
         ball.y = LOGICAL_HEIGHT - 16 - ball.radius;

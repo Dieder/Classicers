@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Delete, RotateCcw, Shuffle, Users } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { RoomLobbyBar } from '../../components/RoomLobbyBar';
@@ -36,36 +36,86 @@ interface MastermindGameProps {
   onOpenRoom: (roomId: string) => void;
 }
 
-function PegCircle({
+interface ActiveDrag {
+  color: PegColor;
+  source: 'palette' | 'slot';
+  fromIndex?: number;
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  moved: boolean;
+}
+
+const COLOR_ORDER: PegColor[] = PEG_COLORS.map((p) => p.id);
+
+function nextCycleColor(current: PegColor | null): PegColor {
+  if (!current) return COLOR_ORDER[0];
+  const idx = COLOR_ORDER.indexOf(current);
+  return COLOR_ORDER[(idx + 1) % COLOR_ORDER.length];
+}
+
+function GlossyPeg({
   color,
   size = 'md',
-  active = false,
-  onClick,
+  highlighted = false,
+  dimmed = false,
+  showGlyph = false,
   ariaLabel,
+  onClick,
+  onPointerDown,
+  holeIndex,
+  isSecretHole = false,
 }: {
   color: PegColor | null;
   size?: 'sm' | 'md' | 'lg';
-  active?: boolean;
-  onClick?: () => void;
+  highlighted?: boolean;
+  dimmed?: boolean;
+  showGlyph?: boolean;
   ariaLabel?: string;
+  onClick?: () => void;
+  onPointerDown?: (e: React.PointerEvent<HTMLElement>) => void;
+  holeIndex?: number;
+  isSecretHole?: boolean;
 }) {
   const dims =
     size === 'lg'
-      ? 'w-11 h-11 text-sm'
+      ? 'w-12 h-12 sm:w-14 sm:h-14 text-base'
       : size === 'md'
-        ? 'w-9 h-9 text-xs'
-        : 'w-7 h-7 text-[11px]';
+        ? 'w-10 h-10 sm:w-11 sm:h-11 text-sm'
+        : 'w-8 h-8 text-xs';
+
+  const dataAttrs =
+    holeIndex !== undefined
+      ? isSecretHole
+        ? { 'data-mm-secret-index': String(holeIndex) }
+        : { 'data-mm-hole-index': String(holeIndex) }
+      : {};
+
+  const interactive = Boolean(onClick || onPointerDown);
 
   if (!color) {
     return (
       <button
         type="button"
+        {...dataAttrs}
         onClick={onClick}
-        disabled={!onClick}
-        aria-label={ariaLabel ?? 'Empty peg slot'}
-        className={`${dims} rounded-full bg-[#2B1D14] border-2 ${
-          active ? 'border-[#E9C982] ring-2 ring-[#E9C982]/40' : 'border-[#4E3628]'
-        } transition-transform ${onClick ? 'cursor-pointer hover:border-[#C5A568]' : 'cursor-default'}`}
+        onPointerDown={onPointerDown}
+        disabled={!interactive}
+        aria-label={ariaLabel ?? 'Empty hole'}
+        style={{
+          touchAction: onPointerDown ? 'none' : undefined,
+          background:
+            'radial-gradient(circle at 38% 35%, #4B3628 0%, #261910 62%, #140D08 100%)',
+          boxShadow: highlighted
+            ? 'inset 0 3px 6px rgba(0,0,0,0.75), 0 0 0 3px #F6D88B, 0 0 14px rgba(246,216,139,0.55)'
+            : 'inset 0 3px 6px rgba(0,0,0,0.82), 0 1px 0 rgba(255,255,255,0.12)',
+        }}
+        className={`${dims} rounded-full transition-all duration-150 shrink-0 ${
+          interactive
+            ? 'cursor-pointer hover:scale-105 hover:ring-2 hover:ring-[#E9C982]/60'
+            : 'cursor-default'
+        }`}
       />
     );
   }
@@ -74,19 +124,28 @@ function PegCircle({
   return (
     <button
       type="button"
+      {...dataAttrs}
       onClick={onClick}
-      disabled={!onClick}
+      onPointerDown={onPointerDown}
+      disabled={!interactive}
       aria-label={ariaLabel ?? meta.label}
       style={{
-        backgroundColor: meta.hex,
-        borderColor: active ? '#E9C982' : meta.border,
+        touchAction: onPointerDown ? 'none' : undefined,
+        background: `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.62) 0%, rgba(255,255,255,0.14) 22%, ${meta.hex} 54%, ${meta.border} 100%)`,
         color: meta.text,
+        boxShadow: highlighted
+          ? `0 0 0 3px #F6D88B, 0 6px 14px rgba(0,0,0,0.45), inset 0 -3px 6px rgba(0,0,0,0.35)`
+          : `0 4px 8px rgba(0,0,0,0.42), inset 0 -3px 6px rgba(0,0,0,0.32)`,
       }}
-      className={`${dims} rounded-full border-2 flex items-center justify-center font-bold shadow-sm transition-transform animate-piece-pop ${
-        active ? 'ring-2 ring-[#E9C982]/50 scale-105' : ''
-      } ${onClick ? 'cursor-pointer' : 'cursor-default'}`}
+      className={`${dims} rounded-full flex items-center justify-center font-bold select-none transition-transform duration-150 shrink-0 ${
+        dimmed ? 'opacity-35 scale-90' : 'opacity-100'
+      } ${
+        interactive
+          ? 'cursor-grab active:cursor-grabbing hover:scale-105'
+          : 'cursor-default'
+      }`}
     >
-      {meta.glyph}
+      {showGlyph ? <span className="drop-shadow-sm">{meta.glyph}</span> : null}
     </button>
   );
 }
@@ -119,9 +178,13 @@ export function MastermindGame({
   // Protected host secret loaded from Firestore subcollection
   const [hostSecret, setHostSecret] = useState<PegColor[] | null>(null);
   const [draft, setDraft] = useState<(PegColor | null)[]>([null, null, null, null]);
-  const [selectedSlot, setSelectedSlot] = useState(0);
   const [busy, setBusy] = useState(false);
 
+  // Unified mouse/touch drag state
+  const [drag, setDrag] = useState<ActiveDrag | null>(null);
+  const [hoveredHole, setHoveredHole] = useState<number | null>(null);
+  const dragRef = useRef<ActiveDrag | null>(null);
+  const skipClickRef = useRef(false);
   const recordedRef = useRef<string | null>(null);
 
   const guesses = isOnline ? room.state.guesses : aiGuesses;
@@ -132,6 +195,16 @@ export function MastermindGame({
   const isGameOver = isOnline
     ? room.status === 'finished' || room.status === 'abandoned'
     : aiStatus !== 'playing';
+
+  const isPickingSecret = !isOnline && myRole === 'codemaker' && !codemakerReady;
+  const canEditDraft =
+    !isGameOver &&
+    myRole === 'codebreaker' &&
+    pendingGuess === null &&
+    (!isOnline || room.status === 'playing');
+  const canInteractPalette = isPickingSecret || canEditDraft;
+
+  const attemptsLeft = Math.max(0, maxTurns - guesses.length);
 
   const revealedSecret: PegColor[] | null = isOnline
     ? room.state.revealedSecret.length === 4
@@ -219,28 +292,228 @@ export function MastermindGame({
     return () => window.clearTimeout(timer);
   }, [isOnline, myRole, codemakerReady, aiStatus, aiGuesses, aiSecret, user]);
 
-  function pickColor(color: PegColor) {
-    if (!isOnline && myRole === 'codemaker' && !codemakerReady) {
-      const next = [...aiSecret];
-      next[selectedSlot] = color;
-      setAiSecret(next);
-      setSelectedSlot((s) => (s + 1) % CODE_LENGTH);
+  const setHoleColor = useCallback(
+    (index: number, color: PegColor) => {
+      if (isPickingSecret) {
+        setAiSecret((prev) => {
+          const next = [...prev];
+          next[index] = color;
+          return next;
+        });
+        sfx.place();
+        return;
+      }
+      if (!canEditDraft) return;
+      setDraft((prev) => {
+        const next = [...prev];
+        next[index] = color;
+        return next;
+      });
+      sfx.place();
+    },
+    [isPickingSecret, canEditDraft],
+  );
+
+  const swapOrMoveHole = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      if (fromIndex === toIndex) return;
+      if (isPickingSecret) {
+        setAiSecret((prev) => {
+          const next = [...prev];
+          [next[fromIndex], next[toIndex]] = [next[toIndex], next[fromIndex]];
+          return next;
+        });
+        sfx.place();
+        return;
+      }
+      if (!canEditDraft) return;
+      setDraft((prev) => {
+        const next = [...prev];
+        [next[fromIndex], next[toIndex]] = [next[toIndex], next[fromIndex]];
+        return next;
+      });
+      sfx.place();
+    },
+    [isPickingSecret, canEditDraft],
+  );
+
+  const cycleHoleColor = useCallback(
+    (index: number) => {
+      if (isPickingSecret) {
+        setAiSecret((prev) => {
+          const next = [...prev];
+          next[index] = nextCycleColor(prev[index]);
+          return next;
+        });
+        sfx.select();
+        return;
+      }
+      if (!canEditDraft) return;
+      setDraft((prev) => {
+        const next = [...prev];
+        next[index] = nextCycleColor(prev[index]);
+        return next;
+      });
       sfx.select();
+    },
+    [isPickingSecret, canEditDraft],
+  );
+
+  const quickPlaceColor = useCallback(
+    (color: PegColor) => {
+      if (isPickingSecret) {
+        setAiSecret((prev) => [...prev.slice(1), color]);
+        sfx.select();
+        return;
+      }
+      if (!canEditDraft) return;
+      setDraft((prev) => {
+        const emptyIdx = prev.findIndex((v) => v === null);
+        if (emptyIdx === -1) return prev;
+        const next = [...prev];
+        next[emptyIdx] = color;
+        return next;
+      });
+      sfx.select();
+    },
+    [isPickingSecret, canEditDraft],
+  );
+
+  const findHoleAtPoint = useCallback(
+    (clientX: number, clientY: number): number | null => {
+      if (typeof document === 'undefined') return null;
+      const attr = isPickingSecret ? 'data-mm-secret-index' : 'data-mm-hole-index';
+      const elements = document.elementsFromPoint(clientX, clientY);
+      for (const el of elements) {
+        const node = el.closest(`[${attr}]`);
+        if (node) {
+          const raw = node.getAttribute(attr);
+          if (raw !== null) {
+            const parsed = Number.parseInt(raw, 10);
+            if (!Number.isNaN(parsed) && parsed >= 0 && parsed < CODE_LENGTH) {
+              return parsed;
+            }
+          }
+        }
+      }
+      return null;
+    },
+    [isPickingSecret],
+  );
+
+  // Global pointer listeners for smooth mouse & touch drag-and-drop
+  useEffect(() => {
+    if (!drag) return;
+
+    const handleMove = (e: PointerEvent) => {
+      const current = dragRef.current;
+      if (!current) return;
+      const dist = Math.hypot(e.clientX - current.startX, e.clientY - current.startY);
+      const moved = current.moved || dist > 6;
+      const updated: ActiveDrag = {
+        ...current,
+        x: e.clientX,
+        y: e.clientY,
+        moved,
+      };
+      dragRef.current = updated;
+      setDrag(updated);
+      if (moved) {
+        setHoveredHole(findHoleAtPoint(e.clientX, e.clientY));
+      }
+    };
+
+    const handleUp = (e: PointerEvent) => {
+      const current = dragRef.current;
+      dragRef.current = null;
+      setDrag(null);
+      setHoveredHole(null);
+
+      if (!current) return;
+
+      if (!current.moved) {
+        // Treat short tap/click cleanly without double-firing onClick
+        skipClickRef.current = true;
+        window.setTimeout(() => {
+          skipClickRef.current = false;
+        }, 0);
+        if (current.source === 'slot' && current.fromIndex !== undefined) {
+          cycleHoleColor(current.fromIndex);
+        } else {
+          quickPlaceColor(current.color);
+        }
+        return;
+      }
+
+      skipClickRef.current = true;
+      window.setTimeout(() => {
+        skipClickRef.current = false;
+      }, 0);
+
+      const targetHole = findHoleAtPoint(e.clientX, e.clientY);
+      if (targetHole !== null) {
+        if (current.source === 'palette') {
+          setHoleColor(targetHole, current.color);
+        } else if (current.fromIndex !== undefined) {
+          swapOrMoveHole(current.fromIndex, targetHole);
+        }
+      }
+    };
+
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
+    return () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
+    };
+  }, [drag !== null, findHoleAtPoint, cycleHoleColor, quickPlaceColor, setHoleColor, swapOrMoveHole]);
+
+  function startPaletteDrag(color: PegColor, e: React.PointerEvent<HTMLElement>) {
+    if (!canInteractPalette || e.button > 0) return;
+    e.preventDefault();
+    const next: ActiveDrag = {
+      color,
+      source: 'palette',
+      startX: e.clientX,
+      startY: e.clientY,
+      x: e.clientX,
+      y: e.clientY,
+      moved: false,
+    };
+    dragRef.current = next;
+    setDrag(next);
+  }
+
+  function startSlotDrag(index: number, color: PegColor | null, e: React.PointerEvent<HTMLElement>) {
+    if (!canInteractPalette || e.button > 0) return;
+    if (!color) {
+      // Empty hole simply cycles immediately on click
       return;
     }
+    e.preventDefault();
+    const next: ActiveDrag = {
+      color,
+      source: 'slot',
+      fromIndex: index,
+      startX: e.clientX,
+      startY: e.clientY,
+      x: e.clientX,
+      y: e.clientY,
+      moved: false,
+    };
+    dragRef.current = next;
+    setDrag(next);
+  }
 
-    setDraft((prev) => {
-      const next = [...prev];
-      next[selectedSlot] = color;
-      return next;
-    });
-    setSelectedSlot((s) => (s + 1) % CODE_LENGTH);
-    sfx.select();
+  function handleHoleClick(index: number) {
+    if (skipClickRef.current) return;
+    cycleHoleColor(index);
   }
 
   function clearDraft() {
     setDraft([null, null, null, null]);
-    setSelectedSlot(0);
   }
 
   function undoSlot() {
@@ -252,15 +525,12 @@ export function MastermindGame({
       next[realIdx] = null;
       return next;
     });
-    setSelectedSlot(realIdx);
   }
 
   const canCodebreakerSubmit =
-    !isGameOver &&
-    myRole === 'codebreaker' &&
+    canEditDraft &&
     draft.every((v) => v !== null) &&
-    pendingGuess === null &&
-    (!isOnline || (room.status === 'playing' && room.turnUid === user.uid));
+    (!isOnline || room.turnUid === user.uid);
 
   async function submitGuess() {
     if (!canCodebreakerSubmit) return;
@@ -398,28 +668,28 @@ export function MastermindGame({
     else if (room.status === 'abandoned') statusText = 'Table closed';
     else if (room.status === 'finished') statusText = room.winReason || 'Match finished';
     else if (pendingGuess) {
-      statusText = myRole === 'codemaker' ? 'Confirm feedback pegs for latest guess' : 'Waiting for Codemaker to score guess';
+      statusText = myRole === 'codemaker' ? 'Confirm clue pegs' : 'Waiting for clue...';
     } else {
-      statusText = myRole === 'codebreaker' ? `Submit guess ${guesses.length + 1} of ${maxTurns}` : `Waiting for ${opponentName} to guess`;
+      statusText = myRole === 'codebreaker' ? `Attempt ${guesses.length + 1} of ${maxTurns}` : `Waiting for ${opponentName}`;
     }
-  } else if (myRole === 'codemaker' && !codemakerReady) {
-    statusText = 'Pick your 4-peg secret code';
+  } else if (isPickingSecret) {
+    statusText = 'Set your 4-peg secret code';
   } else if (aiStatus === 'cracked') {
-    statusText = myRole === 'codebreaker' ? `Cracked in ${guesses.length} tries!` : `AI cracked your code in ${guesses.length} tries`;
+    statusText = myRole === 'codebreaker' ? `Cracked in ${guesses.length}!` : `AI cracked it in ${guesses.length}`;
   } else if (aiStatus === 'failed') {
-    statusText = myRole === 'codebreaker' ? 'Out of guesses — code revealed' : 'Your code held all 10 turns!';
+    statusText = myRole === 'codebreaker' ? 'Out of attempts' : 'Your code held!';
   } else {
-    statusText = myRole === 'codebreaker' ? `Guess ${guesses.length + 1} of ${maxTurns}` : 'AI is deducing your code...';
+    statusText = myRole === 'codebreaker' ? `Attempts left: ${attemptsLeft}` : 'AI is thinking...';
   }
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="max-w-lg mx-auto">
       <RoomLobbyBar
         title="Mastermind"
         subtitle={
           isOnline
-            ? `Room ${room.id} · You are ${myRole === 'codemaker' ? 'Codemaker' : 'Codebreaker'}`
-            : `vs House AI · ${myRole === 'codemaker' ? 'You make the code' : 'Crack the code'}`
+            ? `Room ${room.id} · ${myRole === 'codemaker' ? 'Codemaker' : 'Codebreaker'}`
+            : `vs House AI · ${myRole === 'codemaker' ? 'Codemaker' : 'Codebreaker'}`
         }
         room={room}
         statusText={statusText}
@@ -428,272 +698,290 @@ export function MastermindGame({
         onResign={isOnline ? () => void resignOrAbandonRoom({ room, userUid: user.uid }) : undefined}
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,520px)_1fr] gap-8 items-start">
-        {/* Walnut pegboard */}
-        <div className="felt-surface p-5 sm:p-7 rounded-2xl shadow-inner flex justify-center">
-          <div className="walnut-frame w-full max-w-md rounded-xl p-4 sm:p-5 shadow-2xl">
-            {/* Hidden code shield */}
-            <div className="flex items-center justify-between pb-4 mb-4 border-b border-[#5A4030]">
-              <div className="flex items-center gap-2.5">
-                {Array.from({ length: CODE_LENGTH }).map((_, idx) => {
-                  const color = revealedSecret ? revealedSecret[idx] : null;
-                  if (color) {
-                    return <PegCircle key={idx} color={color} size="md" ariaLabel={`Secret peg ${idx + 1}: ${PEG_MAP[color].label}`} />;
-                  }
-                  return (
-                    <div
-                      key={idx}
-                      className="w-9 h-9 rounded-full bg-[#241811] border border-[#6E513F] flex items-center justify-center text-[#C5A568] font-mono text-sm font-semibold"
-                      aria-label="Hidden peg"
-                    >
-                      ?
-                    </div>
-                  );
-                })}
-              </div>
-              <span className="text-xs font-medium text-[#D8C5A2] whitespace-nowrap">
-                {revealedSecret ? (myRole === 'codemaker' && !isGameOver ? 'Your code' : 'Secret code') : 'Hidden code'}
-              </span>
-            </div>
-
-            {/* 10 guess rows (bottom-up visually feels great, or top-down numbered 1..10) */}
-            <div className="space-y-2">
-              {Array.from({ length: maxTurns }).map((_, rowIdx) => {
-                const entry = guesses[rowIdx];
-                const isActiveInput =
-                  !entry &&
-                  rowIdx === guesses.length &&
-                  myRole === 'codebreaker' &&
-                  !isGameOver &&
-                  (!isOnline || room.status === 'playing');
-
+      {/* Focused single-column board */}
+      <div className="walnut-frame rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
+        {/* Top bar: Secret code + compact legend */}
+        <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#5A4030]">
+          <div className="flex items-center gap-2.5">
+            {Array.from({ length: CODE_LENGTH }).map((_, idx) => {
+              if (isPickingSecret) {
                 return (
-                  <div
-                    key={rowIdx}
-                    className={`flex items-center justify-between px-3 py-2 rounded-lg transition-colors ${
-                      isActiveInput ? 'bg-[#4E3527]' : 'bg-[#332218]'
-                    }`}
-                  >
-                    <span className="font-mono text-xs text-[#BFA888] w-5 tabular-nums">
-                      {rowIdx + 1}
-                    </span>
-
-                    <div className="flex items-center gap-2.5">
-                      {Array.from({ length: CODE_LENGTH }).map((_, colIdx) => {
-                        if (entry) {
-                          return <PegCircle key={colIdx} color={entry.pegs[colIdx]} size="md" />;
-                        }
-                        if (isActiveInput) {
-                          return (
-                            <PegCircle
-                              key={colIdx}
-                              color={draft[colIdx]}
-                              size="md"
-                              active={selectedSlot === colIdx}
-                              onClick={() => setSelectedSlot(colIdx)}
-                              ariaLabel={`Draft slot ${colIdx + 1}`}
-                            />
-                          );
-                        }
-                        return <PegCircle key={colIdx} color={null} size="md" />;
-                      })}
-                    </div>
-
-                    {/* 2x2 feedback key pegs */}
-                    <div
-                      className="grid grid-cols-2 gap-1 w-9 h-9 p-1.5 rounded-md bg-[#261811]"
-                      aria-label={
-                        entry?.scored
-                          ? `${entry.exact} exact, ${entry.partial} color only`
-                          : 'Feedback pegs'
-                      }
-                    >
-                      {Array.from({ length: 4 }).map((_, kIdx) => {
-                        let pegClass = 'bg-[#4A3528]';
-                        if (entry?.scored) {
-                          if (kIdx < entry.exact) pegClass = 'bg-[#111111] ring-1 ring-[#E9C982]';
-                          else if (kIdx < entry.exact + entry.partial) pegClass = 'bg-[#F5F1E6]';
-                        }
-                        return <span key={kIdx} className={`w-2.5 h-2.5 rounded-full ${pegClass}`} />;
-                      })}
-                    </div>
-                  </div>
+                  <GlossyPeg
+                    key={idx}
+                    color={aiSecret[idx]}
+                    size="md"
+                    isSecretHole
+                    holeIndex={idx}
+                    highlighted={hoveredHole === idx}
+                    dimmed={Boolean(drag?.moved && drag.source === 'slot' && drag.fromIndex === idx)}
+                    onPointerDown={(e) => startSlotDrag(idx, aiSecret[idx], e)}
+                    onClick={() => handleHoleClick(idx)}
+                    ariaLabel={`Secret slot ${idx + 1}: ${PEG_MAP[aiSecret[idx]].label}. Drag to swap or click to change color.`}
+                  />
                 );
-              })}
+              }
+              const color = revealedSecret ? revealedSecret[idx] : null;
+              if (color) {
+                return (
+                  <GlossyPeg
+                    key={idx}
+                    color={color}
+                    size="md"
+                    ariaLabel={`Secret peg ${idx + 1}: ${PEG_MAP[color].label}`}
+                  />
+                );
+              }
+              return (
+                <div
+                  key={idx}
+                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#1C120C] border border-[#6E513F] flex items-center justify-center text-[#D8B978] font-mono text-sm font-bold shadow-inner"
+                  aria-label="Hidden peg"
+                >
+                  ?
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="text-right space-y-1 shrink-0">
+            <p className="text-xs font-semibold text-[#F1E4C8]">
+              {isPickingSecret ? 'Your secret' : revealedSecret ? 'Secret code' : 'Hidden code'}
+            </p>
+            <div className="flex items-center justify-end gap-2 text-[11px] text-[#CBB792]">
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#111111] ring-1 ring-[#E9C982]" />
+                exact
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#F5F1E6]" />
+                color
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Right controls panel */}
-        <aside className="space-y-5">
-          {/* Codemaker initial setup for AI mode */}
-          {!isOnline && myRole === 'codemaker' && !codemakerReady && (
-            <div className="bg-white border border-[#D4CEC1] rounded-xl p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-semibold text-[#17201C]">
-                  Your secret code
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setAiSecret(generateRandomSecret())}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[#0F4C35] hover:underline cursor-pointer"
-                >
-                  <Shuffle className="w-3.5 h-3.5" />
-                  Randomize
-                </button>
-              </div>
-              <div className="flex items-center gap-3">
-                {aiSecret.map((c, idx) => (
-                  <PegCircle
-                    key={idx}
-                    color={c}
-                    size="lg"
-                    active={selectedSlot === idx}
-                    onClick={() => setSelectedSlot(idx)}
-                  />
-                ))}
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {PEG_COLORS.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => pickColor(p.id)}
-                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg border border-[#D4CEC1] hover:border-[#0F4C35] text-xs font-medium text-[#17201C] cursor-pointer"
-                  >
-                    <span
-                      className="w-4 h-4 rounded-full border shrink-0 flex items-center justify-center text-[9px] font-bold"
-                      style={{ backgroundColor: p.hex, borderColor: p.border, color: p.text }}
-                    >
-                      {p.glyph}
-                    </span>
-                    {p.label}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setCodemakerReady(true)}
-                className="w-full py-2.5 px-4 rounded-lg bg-[#0F4C35] text-white text-sm font-semibold hover:bg-[#0B3A28] transition-colors cursor-pointer"
+        {/* Codemaker secret controls */}
+        {isPickingSecret && (
+          <div className="flex items-center justify-between gap-2 pb-2">
+            <button
+              type="button"
+              onClick={() => setAiSecret(generateRandomSecret())}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#2A1B12] border border-[#664A36] text-xs font-medium text-[#E9D7B6] hover:border-[#E9C982] cursor-pointer"
+            >
+              <Shuffle className="w-3.5 h-3.5" />
+              Random
+            </button>
+            <button
+              type="button"
+              onClick={() => setCodemakerReady(true)}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-4 rounded-lg bg-[#167A51] text-white text-sm font-semibold hover:bg-[#116240] cursor-pointer"
+            >
+              <Check className="w-4 h-4" />
+              Lock Code & Start
+            </button>
+          </div>
+        )}
+
+        {/* Attempt rows */}
+        <div className="space-y-1.5">
+          {Array.from({ length: maxTurns }).map((_, rowIdx) => {
+            const entry = guesses[rowIdx];
+            const isActiveRow =
+              !entry &&
+              rowIdx === guesses.length &&
+              myRole === 'codebreaker' &&
+              !isGameOver &&
+              (!isOnline || room.status === 'playing');
+
+            return (
+              <div
+                key={rowIdx}
+                className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl transition-all ${
+                  isActiveRow
+                    ? 'bg-[#4D3425] ring-1 ring-[#E9C982]/60 shadow-md'
+                    : 'bg-[#2E1F16]/85'
+                }`}
               >
-                Lock Code & Start AI
-              </button>
-            </div>
-          )}
+                <span className="font-mono text-xs text-[#BFA888] w-5 text-center tabular-nums">
+                  {rowIdx + 1}
+                </span>
 
-          {/* Codebreaker palette */}
-          {myRole === 'codebreaker' && !isGameOver && (!isOnline || room.status === 'playing') && (
-            <div className="bg-white border border-[#D4CEC1] rounded-xl p-5 space-y-4">
-              <h2 className="font-display text-lg font-semibold text-[#17201C]">
-                Select peg colors
-              </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {PEG_COLORS.map((p) => (
+                <div className="flex items-center gap-2 sm:gap-3">
+                  {Array.from({ length: CODE_LENGTH }).map((_, colIdx) => {
+                    if (entry) {
+                      return (
+                        <GlossyPeg
+                          key={colIdx}
+                          color={entry.pegs[colIdx]}
+                          size="md"
+                          ariaLabel={`Attempt ${rowIdx + 1}, slot ${colIdx + 1}: ${PEG_MAP[entry.pegs[colIdx]].label}`}
+                        />
+                      );
+                    }
+                    if (isActiveRow) {
+                      const pegColor = draft[colIdx];
+                      return (
+                        <GlossyPeg
+                          key={colIdx}
+                          color={pegColor}
+                          size="md"
+                          holeIndex={colIdx}
+                          highlighted={hoveredHole === colIdx}
+                          dimmed={Boolean(drag?.moved && drag.source === 'slot' && drag.fromIndex === colIdx)}
+                          onPointerDown={(e) => startSlotDrag(colIdx, pegColor, e)}
+                          onClick={() => handleHoleClick(colIdx)}
+                          ariaLabel={
+                            pegColor
+                              ? `Slot ${colIdx + 1}: ${PEG_MAP[pegColor].label}. Click to change color or drag to swap.`
+                              : `Empty slot ${colIdx + 1}. Drop a color here or click to fill.`
+                          }
+                        />
+                      );
+                    }
+                    return <GlossyPeg key={colIdx} color={null} size="md" />;
+                  })}
+                </div>
+
+                {/* Right side: Submit button when active row is filled, else 2×2 key pegs */}
+                {isActiveRow && canCodebreakerSubmit ? (
                   <button
-                    key={p.id}
                     type="button"
-                    onClick={() => pickColor(p.id)}
-                    disabled={pendingGuess !== null}
-                    className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-[#F9F7F2] border border-[#D4CEC1] hover:border-[#0F4C35] disabled:opacity-50 text-xs font-medium text-[#17201C] cursor-pointer"
+                    disabled={busy}
+                    onClick={() => void submitGuess()}
+                    aria-label="Submit attempt"
+                    className="w-11 h-10 rounded-lg bg-[#167A51] hover:bg-[#116240] active:scale-95 text-white flex items-center justify-center shadow-md transition-all cursor-pointer disabled:opacity-50"
                   >
-                    <span
-                      className="w-5 h-5 rounded-full border shrink-0 flex items-center justify-center text-[10px] font-bold"
-                      style={{ backgroundColor: p.hex, borderColor: p.border, color: p.text }}
-                    >
-                      {p.glyph}
-                    </span>
-                    {p.label}
+                    <Check className="w-5 h-5" />
                   </button>
-                ))}
+                ) : (
+                  <div
+                    className="grid grid-cols-2 gap-1 w-11 h-10 p-1.5 rounded-lg bg-[#20140E] border border-[#432E21] place-items-center"
+                    aria-label={
+                      entry?.scored
+                        ? `${entry.exact} exact, ${entry.partial} color only`
+                        : 'Feedback pegs'
+                    }
+                  >
+                    {Array.from({ length: 4 }).map((_, kIdx) => {
+                      let pegClass = 'bg-[#3C2A1F]';
+                      if (entry?.scored) {
+                        if (kIdx < entry.exact) pegClass = 'bg-[#111111] ring-1 ring-[#E9C982]';
+                        else if (kIdx < entry.exact + entry.partial) pegClass = 'bg-[#F5F1E6]';
+                      }
+                      return <span key={kIdx} className={`w-2.5 h-2.5 rounded-full ${pegClass}`} />;
+                    })}
+                  </div>
+                )}
               </div>
+            );
+          })}
+        </div>
 
-              <div className="flex items-center gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={undoSlot}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border border-[#D4CEC1] text-xs font-medium text-[#2F3B35] hover:border-[#0F4C35] cursor-pointer"
-                >
-                  <Delete className="w-3.5 h-3.5" />
-                  Undo
-                </button>
-                <button
-                  type="button"
-                  onClick={clearDraft}
-                  className="px-3 py-2.5 rounded-lg border border-[#D4CEC1] text-xs font-medium text-[#2F3B35] hover:border-[#0F4C35] cursor-pointer"
-                >
-                  Clear
-                </button>
+        {/* Bottom tactile color tray — drag directly to holes or click a hole to cycle */}
+        {canInteractPalette && (
+          <div className="pt-3 border-t border-[#5A4030] space-y-3">
+            <div className="flex items-center justify-between text-xs text-[#E4D4B4]">
+              <span className="font-medium">
+                {isPickingSecret
+                  ? 'Drag colors onto your secret code'
+                  : 'Drag colors to holes · Click a hole to change'}
+              </span>
+              {!isPickingSecret && (
+                <span className="font-mono font-semibold text-[#F6D88B] tabular-nums">
+                  {attemptsLeft} left
+                </span>
+              )}
+            </div>
+
+            <div className="flex items-center justify-center gap-2.5 sm:gap-3.5 py-1">
+              {PEG_COLORS.map((p) => (
+                <GlossyPeg
+                  key={p.id}
+                  color={p.id}
+                  size="lg"
+                  showGlyph={false}
+                  onPointerDown={(e) => startPaletteDrag(p.id, e)}
+                  ariaLabel={`${p.label} peg. Drag onto an attempt hole or tap to place.`}
+                />
+              ))}
+            </div>
+
+            {!isPickingSecret && (
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={undoSlot}
+                    disabled={draft.every((v) => v === null)}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-[#2A1B12] border border-[#5B4130] text-xs font-medium text-[#E9D7B6] hover:border-[#E9C982] disabled:opacity-40 cursor-pointer"
+                  >
+                    <Delete className="w-3.5 h-3.5" />
+                    Undo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={clearDraft}
+                    disabled={draft.every((v) => v === null)}
+                    className="px-3 py-2 rounded-lg bg-[#2A1B12] border border-[#5B4130] text-xs font-medium text-[#E9D7B6] hover:border-[#E9C982] disabled:opacity-40 cursor-pointer"
+                  >
+                    Clear
+                  </button>
+                </div>
+
                 <button
                   type="button"
                   disabled={!canCodebreakerSubmit || busy}
                   onClick={() => void submitGuess()}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 px-4 rounded-lg bg-[#0F4C35] text-white text-sm font-semibold hover:bg-[#0B3A28] disabled:opacity-50 transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-lg bg-[#167A51] text-white text-sm font-semibold hover:bg-[#116240] disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <Check className="w-4 h-4" />
-                  {busy ? 'Sending...' : 'Submit guess'}
+                  {busy ? 'Checking...' : 'Check'}
                 </button>
               </div>
-            </div>
-          )}
-
-          {/* Codemaker online clue confirmation */}
-          {isOnline && myRole === 'codemaker' && pendingGuess && hostSecret && (
-            <div className="bg-white border border-[#D4CEC1] rounded-xl p-5 space-y-3">
-              <h2 className="font-display text-lg font-semibold text-[#17201C]">
-                Score opponent’s guess
-              </h2>
-              {(() => {
-                const { exact, partial } = evaluateGuess(hostSecret, pendingGuess.pegs);
-                return (
-                  <p className="text-sm text-[#4D5A54]">
-                    Computed clue:{' '}
-                    <span className="font-semibold text-[#17201C]">{exact} exact</span> (black) ·{' '}
-                    <span className="font-semibold text-[#17201C]">{partial} color only</span> (white)
-                  </p>
-                );
-              })()}
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void confirmOnlineScore()}
-                className="w-full py-2.5 px-4 rounded-lg bg-[#0F4C35] text-white text-sm font-semibold hover:bg-[#0B3A28] disabled:opacity-50 cursor-pointer"
-              >
-                {busy ? 'Sending clue...' : 'Confirm & Send Clue'}
-              </button>
-            </div>
-          )}
-
-          {/* Clue key legend */}
-          <div className="bg-white border border-[#D4CEC1] rounded-xl p-5 space-y-3 text-sm">
-            <h2 className="font-display text-lg font-semibold text-[#17201C]">Key pegs</h2>
-            <div className="flex items-center gap-3">
-              <span className="w-3.5 h-3.5 rounded-full bg-[#111111] ring-1 ring-[#D4AF63] shrink-0" />
-              <span className="text-[#2F3B35]">
-                <strong>Black peg:</strong> Right color in the exact slot
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="w-3.5 h-3.5 rounded-full bg-[#F5F1E6] border border-[#9E9584] shrink-0" />
-              <span className="text-[#2F3B35]">
-                <strong>White peg:</strong> Right color in a different slot
-              </span>
-            </div>
-            <p className="text-xs text-[#64706A] pt-1">
-              Key peg order does not correspond to slot order. Duplicate colors are allowed.
-            </p>
+            )}
           </div>
+        )}
 
-          {isGameOver && (
+        {/* Codemaker online clue confirmation */}
+        {isOnline && myRole === 'codemaker' && pendingGuess && hostSecret && (
+          <div className="pt-3 border-t border-[#5A4030] space-y-2.5">
+            {(() => {
+              const { exact, partial } = evaluateGuess(hostSecret, pendingGuess.pegs);
+              return (
+                <p className="text-xs text-[#E4D4B4] text-center">
+                  Clue for opponent:{' '}
+                  <strong className="text-white">{exact} exact</strong> ·{' '}
+                  <strong className="text-white">{partial} color</strong>
+                </p>
+              );
+            })()}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => void confirmOnlineScore()}
+              className="w-full py-2.5 px-4 rounded-lg bg-[#167A51] text-white text-sm font-semibold hover:bg-[#116240] disabled:opacity-50 cursor-pointer"
+            >
+              {busy ? 'Sending clue...' : 'Send Clue'}
+            </button>
+          </div>
+        )}
+
+        {/* Game Over CTA */}
+        {isGameOver && (
+          <div className="pt-3 border-t border-[#5A4030] text-center space-y-3">
+            <p className="font-display text-xl font-semibold text-[#F6D88B]">
+              {statusText}
+            </p>
             <button
               type="button"
               disabled={busy}
               onClick={() => void handleRematch()}
-              className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-lg bg-[#0F4C35] text-white text-sm font-semibold hover:bg-[#0B3A28] disabled:opacity-60 transition-colors cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg bg-[#167A51] text-white text-sm font-semibold hover:bg-[#116240] disabled:opacity-60 transition-colors cursor-pointer"
             >
               {isOnline && room.rematchRoomId ? (
                 <>
                   <Users className="w-4 h-4" />
-                  Join rematch table
+                  Join rematch
                 </>
               ) : (
                 <>
@@ -702,9 +990,29 @@ export function MastermindGame({
                 </>
               )}
             </button>
-          )}
-        </aside>
+          </div>
+        )}
       </div>
+
+      {/* Floating dragged peg following cursor/finger */}
+      {drag && drag.moved && (
+        <div
+          className="fixed z-50 pointer-events-none"
+          style={{
+            left: drag.x,
+            top: drag.y,
+            transform: 'translate(-50%, -50%) scale(1.12)',
+          }}
+        >
+          <div
+            className="w-12 h-12 rounded-full"
+            style={{
+              background: `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.72) 0%, rgba(255,255,255,0.16) 22%, ${PEG_MAP[drag.color].hex} 54%, ${PEG_MAP[drag.color].border} 100%)`,
+              boxShadow: '0 10px 24px rgba(0,0,0,0.5), 0 0 0 2px rgba(246,216,139,0.75)',
+            }}
+          />
+        </div>
+      )}
     </div>
   );
 }

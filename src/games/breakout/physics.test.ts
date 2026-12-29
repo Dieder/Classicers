@@ -4,8 +4,10 @@ import {
   applyBossDamage,
   applyWallCollisions,
   calculatePaddleBounce,
+  computeLevelSpeedMultiplier,
   detectCircleRect,
   getComboMultiplier,
+  getWallHitSpeedStep,
   isLevelCleared,
   predictBallLanding,
   reflectVelocity,
@@ -238,6 +240,25 @@ function makeBall(overrides: Partial<Ball> = {}): Ball {
   assert.ok(pred !== null, 'Should predict landing for descending ball');
   assert.ok(pred.targetX > 640 && pred.targetX < LOGICAL_WIDTH);
   assert.ok(pred.timeToPaddle > 0.5 && pred.timeToPaddle <= 2.0);
+}
+
+// 12. Border-hit speed growth increases strictly with wall hits and with level number
+{
+  const step1 = getWallHitSpeedStep(1);
+  const step5 = getWallHitSpeedStep(5);
+  const step14 = getWallHitSpeedStep(14);
+  assert.ok(step1 > 0, 'Level 1 border hit speed step must be positive');
+  assert.ok(step5 > step1 && step14 > step5, 'Higher levels must grow faster per border hit');
+
+  const m1Start = computeLevelSpeedMultiplier({ levelNumber: 1, brickHits: 0, timeSteps: 0, wallHits: 0 });
+  const m1After = computeLevelSpeedMultiplier({ levelNumber: 1, brickHits: 0, timeSteps: 0, wallHits: 10 });
+  const m10After = computeLevelSpeedMultiplier({ levelNumber: 10, brickHits: 0, timeSteps: 0, wallHits: 10 });
+  assert.equal(m1Start, 1.0);
+  assert.ok(m1After > m1Start, 'Wall hits must increase ball speed multiplier');
+  assert.ok(m10After > m1After, 'Same wall hits on a higher level must produce higher speed');
+
+  const capped = computeLevelSpeedMultiplier({ levelNumber: 20, brickHits: 500, timeSteps: 20, wallHits: 500 });
+  assert.equal(capped, 1.85, 'Speed multiplier must remain capped cleanly');
 }
 
 console.log('All Breakout Extreme physics, Adventure level, boss & hint tests passed!');

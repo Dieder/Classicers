@@ -36,19 +36,23 @@ service cloud.firestore {
       return val is int && val >= minVal && val <= maxVal;
     }
 
+    function isCatanAdmin() {
+      return isVerified() && request.auth.token.email.lower() == 'dieder.timmerman@gmail.com';
+    }
+
     function isValidGameType(gt) {
-      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee', 'breakout', 'pacman', 'suko', 'spaceinvaders', 'galaga', 'petch', 'bookworm', 'blockdrop'];
+      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee', 'encore', 'catan', 'breakout', 'pacman', 'suko', 'spaceinvaders', 'galaga', 'petch', 'bookworm', 'blockdrop'];
     }
 
     function isValidRoomGameType(gt) {
-      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee'];
+      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee', 'encore', 'catan'];
     }
 
     function isRoomParticipant(room) {
       return isSignedIn() && (
         room.hostId == request.auth.uid
         || room.guestId == request.auth.uid
-        || (room.gameType == 'yahtzee' && 'participantIds' in room.state && request.auth.uid in room.state.participantIds)
+        || (room.gameType in ['yahtzee', 'encore', 'catan'] && 'participantIds' in room.state && request.auth.uid in room.state.participantIds)
       );
     }
 
@@ -291,6 +295,7 @@ service cloud.firestore {
           // Action 1a: Join standard 2-player waiting room
           (
             existing().status == 'waiting'
+            && request.time < existing().createdAt + duration.value(1, 'h')
             && existing().guestId == ''
             && request.auth.uid != existing().hostId
             && incoming().guestId == request.auth.uid
@@ -298,27 +303,30 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['guestId', 'guestName', 'status', 'turnUid', 'updatedAt'])
           )
           ||
-          // Action 1b: Join 2-5 player Yahtzee waiting room
+          // Action 1b: Join 2-5 player Yahtzee/Encore/Catan waiting room
           (
-            existing().gameType == 'yahtzee'
+            existing().gameType in ['yahtzee', 'encore', 'catan']
             && existing().status == 'waiting'
+            && request.time < existing().createdAt + duration.value(1, 'h')
             && request.auth.uid != existing().hostId
             && incoming().status in ['waiting', 'playing']
             && incoming().diff(existing()).affectedKeys().hasOnly(['guestId', 'guestName', 'state', 'status', 'turnUid', 'updatedAt'])
           )
           ||
-          // Action 1c: Host starts a Yahtzee waiting room once 2+ players are seated
+          // Action 1c: Host starts a Yahtzee/Encore/Catan waiting room once 2+ players are seated
           (
-            existing().gameType == 'yahtzee'
+            existing().gameType in ['yahtzee', 'encore', 'catan']
             && existing().status == 'waiting'
+            && request.time < existing().createdAt + duration.value(1, 'h')
             && request.auth.uid == existing().hostId
             && incoming().status == 'playing'
             && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'turnUid', 'updatedAt'])
           )
           ||
-          // Action 2: Submit gameplay move (participants only, while playing)
+          // Action 2: Submit gameplay move (participants only, while playing and within 1-hour limit)
           (
             existing().status == 'playing'
+            && request.time < existing().createdAt + duration.value(1, 'h')
             && isRoomParticipant(existing())
             && incoming().guestId == existing().guestId
             && incoming().guestName == existing().guestName
@@ -328,7 +336,7 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['state', 'turnUid', 'moveCount', 'status', 'winnerId', 'winReason', 'updatedAt'])
           )
           ||
-          // Action 3: Abandon / resign room
+          // Action 3: Abandon / resign / expire room (always allowed for host/participants)
           (
             (
               (existing().status == 'waiting' && request.auth.uid == existing().hostId && incoming().status == 'abandoned')
@@ -384,6 +392,43 @@ service cloud.firestore {
 
         allow update, delete: if false;
       }
+    }
+
+    // ---------- /catanMaps (Public Read, Admin-Only Write) ----------
+    function isValidCatanMap(data, expectedMapId) {
+      return data.keys().hasAll([
+          'id', 'name', 'description', 'category', 'targetVp',
+          'hasShips', 'hasPirate', 'foreignIslandBonus', 'allowRandomize',
+          'hexes', 'harbors', 'updatedBy', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'description', 'category', 'targetVp',
+          'hasShips', 'hasPirate', 'foreignIslandBonus', 'allowRandomize',
+          'hexes', 'harbors', 'updatedBy', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.id == expectedMapId
+        && isBoundedString(data.name, 1, 80)
+        && isBoundedString(data.description, 0, 280)
+        && data.category in ['base', 'seafarers', 'custom']
+        && isBoundedInt(data.targetVp, 6, 20)
+        && data.hasShips is bool
+        && data.hasPirate is bool
+        && isBoundedInt(data.foreignIslandBonus, 0, 4)
+        && data.allowRandomize is bool
+        && data.hexes is list && data.hexes.size() >= 1 && data.hexes.size() <= 100
+        && data.harbors is list && data.harbors.size() <= 30
+        && isBoundedString(data.updatedBy, 0, 254)
+        && data.updatedAt is timestamp;
+    }
+
+    match /catanMaps/{mapId} {
+      allow get, list: if true;
+      allow create, update: if isValidId(mapId)
+        && isCatanAdmin()
+        && isValidCatanMap(incoming(), mapId)
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(mapId) && isCatanAdmin();
     }
   }
 }

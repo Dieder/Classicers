@@ -9,10 +9,14 @@ export const EXTRA_LIFE_SCORE = 10_000;
 export const MAX_LIVES = 5;
 export const STARTING_LIVES = 3;
 export const FRUIT_DURATION_SECONDS = 10;
+export const WANDERING_FRUIT_DURATION_SECONDS = 20;
+export const FRUIT_COMBO_WINDOW_SECONDS = 15;
 export const DYING_DURATION_SECONDS = 1.5;
 export const READY_DURATION_SECONDS = 2.0;
 export const LIFE_LOST_DURATION_SECONDS = 0.65;
 export const LEVEL_COMPLETE_DURATION_SECONDS = 2.1;
+
+export type PacmanGameMode = 'ADVENTURE' | 'CLASSIC';
 
 export type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'NONE';
 export type CardinalDirection = Exclude<Direction, 'NONE'>;
@@ -44,7 +48,10 @@ export type TileKind =
   | 'pellet'
   | 'power'
   | 'gate'
-  | 'tunnel';
+  | 'tunnel'
+  | 'ice'
+  | 'teleporter'
+  | 'moving_wall';
 
 export type FruitType =
   | 'cherry'
@@ -54,26 +61,128 @@ export type FruitType =
   | 'melon'
   | 'galaxian'
   | 'bell'
-  | 'key';
+  | 'key'
+  | 'golden';
+
+export type FruitBehavior = 'STATIC' | 'WANDERING' | 'FLEEING' | 'SMART_ESCAPE';
+
+export type FruitState =
+  | 'SPAWNING'
+  | 'WANDERING'
+  | 'FLEEING'
+  | 'COLLECTED'
+  | 'EXPIRED';
+
+export type WorldId = 1 | 2 | 3 | 4 | 5 | 6;
+
+export type LevelMechanic =
+  | 'classic'
+  | 'wandering_fruit'
+  | 'ice'
+  | 'haunted'
+  | 'moving_walls'
+  | 'chaos';
+
+export type ChallengeKind = 'NONE' | 'FRUIT_FRENZY' | 'FRUIT_KING';
+
+export type PowerUpType =
+  | 'MAGNET'
+  | 'FREEZE'
+  | 'SPEED'
+  | 'RADAR'
+  | 'DOUBLE_FRUIT'
+  | 'EXTRA_LIFE';
+
+export interface PowerUpMeta {
+  type: PowerUpType;
+  label: string;
+  shortLabel: string;
+  duration: number; // 0 for instant
+  color: string;
+  accent: string;
+}
+
+export const POWERUP_CATALOG: Record<PowerUpType, PowerUpMeta> = {
+  MAGNET: {
+    type: 'MAGNET',
+    label: 'Fruit Magnet',
+    shortLabel: 'MAG',
+    duration: 8,
+    color: '#EC4899',
+    accent: '#FBCFE8',
+  },
+  FREEZE: {
+    type: 'FREEZE',
+    label: 'Freeze Ghosts',
+    shortLabel: 'FRZ',
+    duration: 5,
+    color: '#38BDF8',
+    accent: '#E0F2FE',
+  },
+  SPEED: {
+    type: 'SPEED',
+    label: 'Speed Boost',
+    shortLabel: 'SPD',
+    duration: 7,
+    color: '#FACC15',
+    accent: '#FEF9C3',
+  },
+  RADAR: {
+    type: 'RADAR',
+    label: 'Fruit Radar',
+    shortLabel: 'RDR',
+    duration: 12,
+    color: '#A855F7',
+    accent: '#F3E8FF',
+  },
+  DOUBLE_FRUIT: {
+    type: 'DOUBLE_FRUIT',
+    label: 'Double Fruit',
+    shortLabel: '2X',
+    duration: 15,
+    color: '#F97316',
+    accent: '#FFEDD5',
+  },
+  EXTRA_LIFE: {
+    type: 'EXTRA_LIFE',
+    label: 'Extra Life',
+    shortLabel: '+1',
+    duration: 0,
+    color: '#22C55E',
+    accent: '#DCFCE7',
+  },
+};
 
 export interface FruitInfo {
   type: FruitType;
   label: string;
   points: number;
+  minLevel: number;
   color: string;
   accent: string;
 }
 
 export const FRUIT_CATALOG: FruitInfo[] = [
-  { type: 'cherry', label: 'Cherry', points: 100, color: '#ef4444', accent: '#22c55e' },
-  { type: 'strawberry', label: 'Strawberry', points: 300, color: '#f43f5e', accent: '#4ade80' },
-  { type: 'orange', label: 'Orange', points: 500, color: '#f97316', accent: '#84cc16' },
-  { type: 'apple', label: 'Apple', points: 700, color: '#dc2626', accent: '#65a30d' },
-  { type: 'melon', label: 'Melon', points: 1000, color: '#22c55e', accent: '#15803d' },
-  { type: 'galaxian', label: 'Galaxian', points: 2000, color: '#facc15', accent: '#ef4444' },
-  { type: 'bell', label: 'Bell', points: 3000, color: '#eab308', accent: '#fef08a' },
-  { type: 'key', label: 'Key', points: 5000, color: '#38bdf8', accent: '#e0f2fe' },
+  { type: 'cherry', label: 'Kers', points: 100, minLevel: 1, color: '#ef4444', accent: '#22c55e' },
+  { type: 'strawberry', label: 'Aardbei', points: 300, minLevel: 2, color: '#f43f5e', accent: '#4ade80' },
+  { type: 'orange', label: 'Sinaasappel', points: 500, minLevel: 3, color: '#f97316', accent: '#84cc16' },
+  { type: 'apple', label: 'Appel', points: 700, minLevel: 4, color: '#dc2626', accent: '#65a30d' },
+  { type: 'melon', label: 'Meloen', points: 1000, minLevel: 5, color: '#22c55e', accent: '#15803d' },
+  { type: 'galaxian', label: 'Galaxian', points: 2000, minLevel: 8, color: '#facc15', accent: '#ef4444' },
+  { type: 'bell', label: 'Bel', points: 3000, minLevel: 12, color: '#eab308', accent: '#fef08a' },
+  { type: 'key', label: 'Sleutel', points: 5000, minLevel: 16, color: '#38bdf8', accent: '#e0f2fe' },
+  { type: 'golden', label: 'Golden Fruit', points: 2000, minLevel: 8, color: '#FACC15', accent: '#FEF9C3' },
 ];
+
+export const FRUIT_MAP: Record<FruitType, FruitInfo> = FRUIT_CATALOG.reduce(
+  (acc, item) => {
+    acc[item.type] = item;
+    return acc;
+  },
+  {} as Record<FruitType, FruitInfo>,
+);
+
+export const FRUIT_COMBO_MULTIPLIERS = [1, 1.5, 2, 3, 5] as const;
 
 export interface GhostMeta {
   id: GhostId;
@@ -149,6 +258,18 @@ export interface TileCoord {
   row: number;
 }
 
+export interface TeleporterPair {
+  a: TileCoord;
+  b: TileCoord;
+  color: string;
+}
+
+export interface MovingWallSlot {
+  col: number;
+  row: number;
+  group: number; // 0 or 1 alternating phase
+}
+
 export interface ParsedMaze {
   id: string;
   name: string;
@@ -157,13 +278,18 @@ export interface ParsedMaze {
   tiles: TileKind[][];
   wallColor: string;
   wallGlow: string;
+  floorTint: string;
   pacmanSpawn: { x: number; y: number };
   ghostHomeCenter: { x: number; y: number };
   ghostExitTile: TileCoord;
   ghostGateRow: number;
   ghostSpawns: Record<GhostId, { x: number; y: number }>;
   fruitSpawn: { x: number; y: number };
+  edgeSpawns: TileCoord[];
   tunnels: Array<{ row: number; leftCol: number; rightCol: number }>;
+  teleporters: TeleporterPair[];
+  movingWalls: MovingWallSlot[];
+  movingWallsClosed: boolean;
   totalPellets: number;
   totalPowerPellets: number;
 }
@@ -177,6 +303,8 @@ export interface PacmanEntity {
   mouthPhase: number;
   moving: boolean;
   speed: number;
+  teleportCooldown: number;
+  slidingOnIce: boolean;
 }
 
 export interface GhostEntity {
@@ -192,18 +320,50 @@ export interface GhostEntity {
   reversePending: boolean;
   bobPhase: number;
   targetTile: TileCoord;
+  teleportCooldown: number;
+  invisibilityAlpha: number;
 }
 
 export interface FruitEntity {
+  id: string;
   type: FruitType;
   label: string;
   points: number;
   color: string;
   accent: string;
+  isGolden: boolean;
+  isKing: boolean;
+  behavior: FruitBehavior;
+  state: FruitState;
+  gridPos: TileCoord;
+  dir: Direction;
+  x: number;
+  y: number;
+  normalSpeed: number;
+  fleeSpeed: number;
+  timer: number;
+  maxTimer: number;
+  spawnTimer: number;
+  active: boolean;
+  shielded: boolean; // True for Fruit King while pellets remain
+}
+
+export interface ActivePowerUpPickup {
+  type: PowerUpType;
   x: number;
   y: number;
   timer: number;
   active: boolean;
+}
+
+export interface HintOverlayState {
+  fruitHighlight: boolean;
+  fruitArrowDir: CardinalDirection | null;
+  routePath: TileCoord[];
+  dangerGhostTile: TileCoord | null;
+  safeDir: CardinalDirection | null;
+  nearestPowerPellet: TileCoord | null;
+  timeWithoutFruit: number;
 }
 
 export interface ScorePopup {
@@ -214,6 +374,7 @@ export interface ScorePopup {
   color: string;
   life: number;
   maxLife: number;
+  isGhostBonus?: boolean;
 }
 
 export interface PacmanSettings {
@@ -224,6 +385,7 @@ export interface PacmanSettings {
   highContrast: boolean;
   reducedMotion: boolean;
   showDPad: boolean;
+  showHints: boolean;
 }
 
 export interface PacmanHighScore {
@@ -231,7 +393,21 @@ export interface PacmanHighScore {
   playerName: string;
   score: number;
   level: number;
+  mode?: PacmanGameMode;
   date: string;
+}
+
+export interface PacmanLevelProgress {
+  bestScore: number;
+  stars: number; // 0..3
+  cleared: boolean;
+  fruitsCollected: number;
+}
+
+export interface PacmanAdventureProgress {
+  unlockedLevel: number; // 1..30
+  lastMode: PacmanGameMode;
+  levels: Record<number, PacmanLevelProgress>;
 }
 
 export interface PacmanLocalStats {
@@ -244,19 +420,39 @@ export interface PacmanLocalStats {
 }
 
 export interface PacmanGameOverSummary {
+  mode: PacmanGameMode;
   score: number;
   level: number;
   pelletsCollected: number;
   ghostsEaten: number;
   fruitsCollected: number;
   isNewBest: boolean;
+  reason: 'lives' | 'timeout' | 'victory';
+}
+
+export interface LevelClearSummary {
+  mode: PacmanGameMode;
+  level: number;
+  levelName: string;
+  worldName: string;
+  score: number;
+  stars: number;
+  fruitsCollected: number;
+  challengeBonus: number;
+  hasNextLevel: boolean;
+  isCampaignComplete: boolean;
 }
 
 export interface PacmanHudSnapshot {
   state: PacmanStateName;
+  mode: PacmanGameMode;
   score: number;
   highScore: number;
   level: number;
+  levelName: string;
+  worldId: WorldId;
+  worldName: string;
+  mechanic: LevelMechanic;
   lives: number;
   pelletsRemaining: number;
   totalPellets: number;
@@ -267,13 +463,53 @@ export interface PacmanHudSnapshot {
   collectedFruits: FruitType[];
   muted: boolean;
   summary: PacmanGameOverSummary | null;
-  activeFruit: { label: string; points: number; remaining: number } | null;
+  levelClear: LevelClearSummary | null;
+  activeFruits: Array<{
+    id: string;
+    type: FruitType;
+    label: string;
+    points: number;
+    remaining: number;
+    state: FruitState;
+    isGolden: boolean;
+    isKing: boolean;
+    shielded: boolean;
+  }>;
   extraLifeAwarded: boolean;
+  // Fruit Combo
+  comboCount: number;
+  comboMultiplier: number;
+  comboRemaining: number;
+  // Challenge progress
+  challengeKind: ChallengeKind;
+  challengeFruitsCollected: number;
+  challengeFruitsTarget: number;
+  challengeTimerRemaining: number | null;
+  challengePhase: 'PELLETS' | 'CATCH_KING' | 'FRENZY' | 'NONE';
+  // Active power-ups
+  activePowerUps: Array<{
+    type: PowerUpType;
+    shortLabel: string;
+    label: string;
+    remaining: number;
+    duration: number;
+    color: string;
+  }>;
+  // Subtle hint indicator
+  hintMessage: string | null;
+  // Moving walls cycle warning
+  movingWallsPhase: 'OPEN' | 'WARN' | 'CLOSED' | 'NONE';
 }
 
 export function getFruitForLevel(level: number): FruitInfo {
-  const index = Math.min(Math.max(0, level - 1), FRUIT_CATALOG.length - 1);
-  return FRUIT_CATALOG[index];
+  if (level >= 16) return FRUIT_MAP.key;
+  if (level >= 12) return FRUIT_MAP.bell;
+  if (level >= 8) return FRUIT_MAP.galaxian;
+  if (level >= 5) return FRUIT_MAP.melon;
+  if (level >= 4) return FRUIT_MAP.apple;
+  if (level >= 3) return FRUIT_MAP.orange;
+  if (level >= 2) return FRUIT_MAP.strawberry;
+  return FRUIT_MAP.cherry;
 }
 
 export function getFrightenedDuration(level: number): number {
@@ -281,7 +517,9 @@ export function getFrightenedDuration(level: number): number {
   if (level === 2) return 7;
   if (level === 3) return 6;
   if (level === 4) return 5;
-  return 4;
+  if (level <= 10) return 4.5;
+  if (level <= 20) return 4;
+  return 3.5;
 }
 
 export function getSpeedConfig(level: number): {
@@ -303,8 +541,8 @@ export function getSpeedConfig(level: number): {
     pacmanSpeed = 105;
     ghostBaseSpeed = 95;
   } else if (level >= 5) {
-    pacmanSpeed = 110;
-    ghostBaseSpeed = Math.min(120, 100 + (level - 5) * 4);
+    pacmanSpeed = Math.min(126, 110 + Math.floor((level - 5) * 0.6));
+    ghostBaseSpeed = Math.min(122, 100 + Math.floor((level - 5) * 0.9));
   }
   return {
     pacmanSpeed,

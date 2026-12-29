@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
+import { useI18n } from '../../i18n/LanguageContext';
 import { generateDailySukoPuzzle, generateSukoPuzzle } from './generator';
 import { requestProgressiveHint } from './hints';
 import { getTodayDateString } from './rng';
@@ -71,6 +72,7 @@ function formatTimer(totalSeconds: number): string {
 }
 
 export function SukoGame({ user, onBack }: SukoGameProps) {
+  const { t } = useI18n();
   const [settings, setSettings] = useState<SukoSettings>(() => loadSukoSettings());
   const [stats, setStats] = useState<SukoStats>(() => loadSukoStats());
   const [session, setSession] = useState<SukoSession | null>(() => loadSukoSession());
@@ -684,7 +686,7 @@ export function SukoGame({ user, onBack }: SukoGameProps) {
             className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-[#2F3B35] bg-white border border-[#D4CEC1] rounded-lg hover:border-[#0F4C35] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
-            Parlor
+            {t.quickGame.back}
           </button>
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-semibold text-[#17201C] truncate">
@@ -813,7 +815,7 @@ export function SukoGame({ user, onBack }: SukoGameProps) {
               <div className="max-w-md mx-auto text-left pt-2">
                 <h3 className={`text-xs font-semibold mb-2 flex items-center gap-1.5 ${mutedText}`}>
                   <Trophy className="w-3.5 h-3.5 text-[#B58A44]" />
-                  Tablehouse Top Suko Scores
+                  Classicers Top Suko Scores
                 </h3>
                 <div className={`rounded-xl border divide-y text-xs ${isDark ? 'bg-slate-800/60 border-slate-700 divide-slate-700' : 'bg-white border-[#E3DDD0] divide-[#F0ECE2]'}`}>
                   {cloudLeaders.slice(0, 5).map((p, idx) => (

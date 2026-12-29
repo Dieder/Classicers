@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   ArrowLeft,
+  Bot,
   Dices,
   Lightbulb,
   PlusCircle,
@@ -10,19 +11,22 @@ import {
   Settings,
   Trophy,
   Undo2,
+  Users,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
-import type { GameRoom, YahtzeeState } from '../../types/game';
+import type { GameRoom, RoomVisibility, YahtzeeState } from '../../types/game';
+import { useI18n } from '../../i18n/LanguageContext';
 import { recordMatchResult } from '../../lib/firestoreService';
+import { UnifiedStartLobby } from '../../components/UnifiedStartLobby';
 import { ActionBarGraphic, BonusIcon, BonusToast, type BonusIconKind } from './rollchain/BonusIcon';
 import { DiceCup3D } from './rollchain/DiceCup3D';
 import { ScoreSheet } from './rollchain/ScoreSheet';
 import { rcAudio } from './rollchain/audio';
+import { PrettyGameView } from './variants/pretty/PrettyGameView';
 import { Clever3GameView } from './variants/clever3/Clever3GameView';
 import { Clever4EverGameView } from './variants/clever4ever/Clever4EverGameView';
-import { EncoreGameView } from './variants/encore/EncoreGameView';
 import {
   applyFreeBonusMove,
   applySilverExtraMove,
@@ -68,6 +72,10 @@ interface YahtzeeGameProps {
   room?: GameRoom<YahtzeeState> | null;
   onBack: () => void;
   onOpenRoom: (roomId: string) => void;
+  openRooms?: GameRoom[];
+  onJoinRoom?: (roomId: string) => void;
+  onCreateRoom?: (opts: { maxPlayers: number; visibility: RoomVisibility }) => void;
+  creatingRoom?: boolean;
 }
 
 const CHIP_STYLE: Record<CleverColor, string> = {
@@ -81,13 +89,13 @@ const CHIP_STYLE: Record<CleverColor, string> = {
 
 const BOT_NAMES = ['Rook Bot', 'Ivory Bot', 'Brass Bot'];
 
-type GameVariant = 'dobbel' | 'clever3' | 'clever4ever' | 'encore';
+type GameVariant = 'pretty' | 'dobbel' | 'clever3' | 'clever4ever';
 
 const VARIANT_META: { id: GameVariant; title: string; subtitle: string; dots: string[] }[] = [
+  { id: 'pretty', title: 'Pretty Clever', subtitle: 'Geel · Blauw · Groen · Oranje · Paars', dots: ['bg-amber-400', 'bg-blue-500', 'bg-emerald-500', 'bg-orange-400', 'bg-purple-500'] },
   { id: 'dobbel', title: 'Dobbel zo Clever', subtitle: 'Zilver · Geel · Blauw · Groen · Roze', dots: ['bg-slate-300', 'bg-amber-400', 'bg-blue-500', 'bg-emerald-500', 'bg-pink-400'] },
-  { id: 'clever3', title: 'Clever Hoch Drei', subtitle: 'Geel · Turquoise · Blauw · Bruin · Roze', dots: ['bg-amber-400', 'bg-cyan-400', 'bg-indigo-500', 'bg-amber-700', 'bg-pink-400'] },
+  { id: 'clever3', title: 'Clever tot derde macht', subtitle: 'Geel · Turquoise · Blauw · Bruin · Roze', dots: ['bg-amber-400', 'bg-cyan-400', 'bg-indigo-500', 'bg-amber-700', 'bg-pink-400'] },
   { id: 'clever4ever', title: 'Clever 4Ever', subtitle: 'Geel · Blauw · Grijs · Groen · Roze', dots: ['bg-amber-400', 'bg-sky-500', 'bg-zinc-400', 'bg-emerald-500', 'bg-pink-400'] },
-  { id: 'encore', title: 'One More Encore!', subtitle: 'Raster A–O × P–V · 7 stenen', dots: ['bg-lime-400', 'bg-yellow-400', 'bg-sky-400', 'bg-rose-400', 'bg-orange-400'] },
 ];
 
 function inferEventIcon(label: string, detail: string): BonusIconKind {
@@ -118,8 +126,18 @@ function buildPlayers(user: User, mode: CleverMode, totalPlayers: number) {
   return list;
 }
 
-export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProps) {
+export function YahtzeeGame({
+  user,
+  aiPlayerCount = 2,
+  onBack,
+  openRooms = [],
+  onJoinRoom,
+  onCreateRoom,
+  creatingRoom = false,
+}: YahtzeeGameProps) {
+  const { t } = useI18n();
   const initialCount = Math.min(4, Math.max(1, aiPlayerCount));
+  const [hasStarted, setHasStarted] = useState(false);
   const [variant, setVariant] = useState<GameVariant>('dobbel');
   const [variantResetSignal, setVariantResetSignal] = useState(0);
   const [variantStatus, setVariantStatus] = useState('');
@@ -134,6 +152,7 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
   const [rollTrigger, setRollTrigger] = useState(0);
   const [isRollAnimating, setIsRollAnimating] = useState(false);
   const [selectedDieId, setSelectedDieId] = useState<number | null>(null);
+  const [inspectPlayerIdx, setInspectPlayerIdx] = useState<number | null>(null);
   const [idleSeconds, setIdleSeconds] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [showEventBadge, setShowEventBadge] = useState(false);
@@ -151,21 +170,21 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
   }, [state.phase, state.rollsUsedThisTurn, state.round, state.activePlayerIndex, state.passivePlayerIndex, selectedDieId]);
 
   useEffect(() => {
-    if (isRollAnimating || state.phase === 'gameOver' || settings.hintLevel === 'off') return;
+    if (!hasStarted || isRollAnimating || state.phase === 'gameOver' || settings.hintLevel === 'off') return;
     const id = window.setInterval(() => setIdleSeconds((s) => s + 1), 1000);
     return () => window.clearInterval(id);
-  }, [isRollAnimating, state.phase, settings.hintLevel]);
+  }, [hasStarted, isRollAnimating, state.phase, settings.hintLevel]);
 
   useEffect(() => {
-    if (variant !== 'dobbel' || !state.latestEvent) return;
+    if (!hasStarted || variant !== 'dobbel' || !state.latestEvent) return;
     rcAudio.bonusUnlock();
     setShowEventBadge(true);
     const t = window.setTimeout(() => setShowEventBadge(false), 2600);
     return () => window.clearTimeout(t);
-  }, [variant, state.latestEvent?.id]);
+  }, [hasStarted, variant, state.latestEvent?.id]);
 
   useEffect(() => {
-    if (state.phase !== 'gameOver' || recordedGameRef.current === state.seed) return;
+    if (!hasStarted || variant !== 'dobbel' || state.phase !== 'gameOver' || recordedGameRef.current === state.seed) return;
     recordedGameRef.current = state.seed;
     rcAudio.victory();
     const myPlayer = state.players[0];
@@ -189,11 +208,14 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
       ? state.passivePlayerIndex
       : state.activePlayerIndex;
   const viewingPlayer = state.players[viewingIdx];
-  const isHumanTurn = !viewingPlayer.isAi && state.phase !== 'gameOver';
+  const displayedIdx = inspectPlayerIdx !== null && inspectPlayerIdx < state.players.length ? inspectPlayerIdx : viewingIdx;
+  const displayedPlayer = state.players[displayedIdx];
+  const isInspectingOpponent = inspectPlayerIdx !== null && inspectPlayerIdx !== viewingIdx;
+  const isHumanTurn = hasStarted && !viewingPlayer.isAi && state.phase !== 'gameOver';
 
   // AI automation (handles silverExtras, freeBonus, passiveOffer, active rolls)
   useEffect(() => {
-    if (variant !== 'dobbel' || state.phase === 'gameOver' || isRollAnimating || !viewingPlayer.isAi) return;
+    if (!hasStarted || variant !== 'dobbel' || state.phase === 'gameOver' || isRollAnimating || !viewingPlayer.isAi) return;
     if (aiTimerRef.current) window.clearTimeout(aiTimerRef.current);
     aiTimerRef.current = window.setTimeout(() => {
       setState((prev) => {
@@ -227,7 +249,7 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
     return () => {
       if (aiTimerRef.current) window.clearTimeout(aiTimerRef.current);
     };
-  }, [state, isRollAnimating, viewingPlayer.isAi]);
+  }, [hasStarted, variant, state, isRollAnimating, viewingPlayer.isAi]);
 
   const activeDice = useMemo(() => getActiveDice(state), [state]);
   const trayDice = useMemo(() => getTrayDice(state), [state]);
@@ -286,6 +308,7 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
     const nextMode: CleverMode = nextCount > 1 ? 'classic' : 'solo';
     setPlayerCount(nextCount);
     setSelectedDieId(null);
+    setInspectPlayerIdx(null);
     setIsRollAnimating(false);
     recordedGameRef.current = null;
     rcAudio.roundStart();
@@ -295,6 +318,20 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
         players: buildPlayers(user, nextMode, nextCount),
       }),
     );
+  }
+
+  function handleStartSolo() {
+    setInspectPlayerIdx(null);
+    setSelectedDieId(null);
+    setIsRollAnimating(false);
+    setPlayerCount(2);
+    setHasStarted(true);
+    if (variant === 'dobbel') {
+      startNewGame(2);
+    } else {
+      rcAudio.roundStart();
+      setVariantResetSignal((n) => n + 1);
+    }
   }
 
   function handleRoll(isReroll = false) {
@@ -326,7 +363,7 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
   }
 
   function handlePickTarget(target: CleverTarget) {
-    if (!isHumanTurn || isRollAnimating) return;
+    if (!isHumanTurn || isRollAnimating || isInspectingOpponent) return;
     if (state.phase === 'silverExtras') {
       rcAudio.dieSelect();
       setState((prev) => applySilverExtraMove(prev, target));
@@ -380,7 +417,7 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-medium cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Lobby
+            {t.quickGame.back}
           </button>
 
           <div>
@@ -388,29 +425,38 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
               {VARIANT_META.find((v) => v.id === variant)?.title}
             </h1>
             <p className="text-[11px] text-slate-300 mt-0.5">
-              {variant === 'dobbel'
-                ? `Ronde ${state.round}/${state.maxRounds}${state.round <= 4 ? ' · Rondebonus' : ''} · Beste: ${localBest} pt`
-                : variantStatus || VARIANT_META.find((v) => v.id === variant)?.subtitle}
+              {!hasStarted
+                ? 'Kies een variant en het aantal spelers voordat je start'
+                : variant === 'dobbel'
+                  ? `Ronde ${state.round}/${state.maxRounds}${state.round <= 4 ? ' · Rondebonus' : ''} · Beste: ${localBest} pt`
+                  : variantStatus || VARIANT_META.find((v) => v.id === variant)?.subtitle}
             </p>
           </div>
 
-          {variant === 'dobbel' && (
+          {hasStarted && variant === 'dobbel' && (
             <div className="flex flex-wrap items-center gap-1.5 ml-1">
               {state.players.map((p, idx) => {
                 const sc = computeAreaScores(p.sheet);
                 const active = idx === viewingIdx && state.phase !== 'gameOver';
+                const isDisplayed = idx === displayedIdx;
                 return (
-                  <div
+                  <button
                     key={p.id}
-                    className={`px-2.5 py-1 rounded-lg border text-xs flex items-center gap-1.5 ${
+                    type="button"
+                    onClick={() => {
+                      if (idx === viewingIdx || inspectPlayerIdx === idx) setInspectPlayerIdx(null);
+                      else setInspectPlayerIdx(idx);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg border text-xs flex items-center gap-1.5 cursor-pointer transition-all ${
                       active
                         ? 'bg-amber-400/20 border-amber-400 text-amber-100'
-                        : 'bg-white/5 border-white/15 text-slate-200'
-                    }`}
+                        : 'bg-white/5 border-white/15 text-slate-200 hover:border-white/40'
+                    } ${isDisplayed && isInspectingOpponent ? 'ring-2 ring-cyan-400 border-cyan-400' : ''}`}
+                    title={idx === viewingIdx ? 'Eigen scoreblad' : `Bekijk scoreblad van ${p.name}`}
                   >
                     <span className="font-semibold truncate max-w-[80px]">{p.name}</span>
                     <span className="font-mono font-bold tabular-nums">{sc.total}</span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -418,31 +464,6 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {variant !== 'encore' && (
-            <div className="inline-flex p-0.5 rounded-lg bg-black/35 border border-white/10">
-              {[1, 2, 3, 4].map((cnt) => (
-                <button
-                  key={cnt}
-                  type="button"
-                  onClick={() => {
-                    if (variant === 'dobbel') startNewGame(cnt);
-                    else {
-                      setPlayerCount(cnt);
-                      setVariantResetSignal((n) => n + 1);
-                    }
-                  }}
-                  className={`px-2 py-1 rounded-md text-[11px] font-semibold cursor-pointer whitespace-nowrap ${
-                    playerCount === cnt
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  {cnt}p ({getRoundsForPlayerCount(cnt)}r)
-                </button>
-              ))}
-            </div>
-          )}
-
           <button
             type="button"
             onClick={() => setSettings((s) => ({ ...s, soundEnabled: !s.soundEnabled }))}
@@ -459,61 +480,94 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
           >
             <Settings className="w-4 h-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (variant === 'dobbel') startNewGame(playerCount);
-              else setVariantResetSignal((n) => n + 1);
-            }}
-            aria-label="Nieuw spel"
-            className="p-2 rounded-lg bg-white/10 hover:bg-white/15 cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
+          {hasStarted && (
+            <button
+              type="button"
+              onClick={() => {
+                setHasStarted(false);
+                setInspectPlayerIdx(null);
+                setSelectedDieId(null);
+                setIsRollAnimating(false);
+              }}
+              aria-label="Nieuw spel / variant kiezen"
+              title="Nieuw spel"
+              className="p-2 rounded-lg bg-white/10 hover:bg-white/15 cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+            </button>
+          )}
         </div>
       </div>
 
-      {/* 4-Variant Selector */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-        {VARIANT_META.map((v) => {
-          const active = variant === v.id;
-          return (
-            <button
-              key={v.id}
-              type="button"
-              onClick={() => {
-                if (v.id === variant) return;
-                rcAudio.dieSelect();
-                setVariant(v.id);
-              }}
-              className={`text-left px-3 py-2 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                active
-                  ? 'bg-[#1A1C1E] border-amber-400 text-white shadow-md ring-1 ring-amber-400/50'
-                  : 'bg-[#FAF6EC] border-[#CFC3AA] text-[#2A312D] hover:bg-white'
-              }`}
-            >
-              <div className="min-w-0">
-                <div className={`font-display text-xs sm:text-sm font-bold truncate ${active ? 'text-amber-300' : 'text-[#1E2420]'}`}>
-                  {v.title}
-                </div>
-                <div className={`text-[10px] truncate ${active ? 'text-slate-300' : 'text-[#6A6354]'}`}>
-                  {v.subtitle}
-                </div>
-              </div>
-              <div className="flex items-center gap-0.5 shrink-0">
-                {v.dots.map((dot, idx) => (
-                  <span key={idx} className={`w-2 h-2 rounded-full ${dot}`} />
-                ))}
-              </div>
-            </button>
-          );
-        })}
-      </div>
+      {/* Unified One-Time Start Lobby: Open public tables left, Variant + Solo/Friends right */}
+      {!hasStarted && (
+        <UnifiedStartLobby
+          theme="emerald"
+          openRooms={openRooms}
+          onJoinRoom={(id) => onJoinRoom?.(id)}
+          soloMinPlayers={2}
+          friendPlayerOptions={[2, 3, 4, 5]}
+          creatingRoom={creatingRoom}
+          onStartSolo={handleStartSolo}
+          onCreateFriendRoom={(opts) => onCreateRoom?.(opts)}
+        >
+          <div className="space-y-2.5">
+            <div className="text-xs font-bold uppercase tracking-wider text-[#6A6354]">
+              1. Choose variant
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {VARIANT_META.map((v) => {
+                const active = variant === v.id;
+                return (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => {
+                      rcAudio.dieSelect();
+                      setVariant(v.id);
+                    }}
+                    className={`text-left px-3.5 py-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                      active
+                        ? 'bg-[#1A1C1E] border-amber-400 text-white shadow-md ring-2 ring-amber-400/50'
+                        : 'bg-white border-[#CFC3AA] text-[#2A312D] hover:border-[#0F4C35]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className={`font-display text-sm font-bold truncate ${active ? 'text-amber-300' : 'text-[#1E2420]'}`}>
+                        {v.title}
+                      </div>
+                      <div className={`text-[11px] truncate ${active ? 'text-slate-300' : 'text-[#6A6354]'}`}>
+                        {v.subtitle}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      {v.dots.map((dot, idx) => (
+                        <span key={idx} className={`w-2 h-2 rounded-full ${dot}`} />
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </UnifiedStartLobby>
+      )}
 
-      {variant === 'clever3' && (
+      {hasStarted && variant === 'pretty' && (
+        <PrettyGameView
+          user={user}
+          playerCount={playerCount === 1 ? 2 : playerCount}
+          settings={settings}
+          resetSignal={variantResetSignal}
+          onBack={onBack}
+          onStatusChange={setVariantStatus}
+        />
+      )}
+
+      {hasStarted && variant === 'clever3' && (
         <Clever3GameView
           user={user}
-          playerCount={playerCount}
+          playerCount={playerCount === 1 ? 2 : playerCount}
           settings={settings}
           resetSignal={variantResetSignal}
           onBack={onBack}
@@ -521,10 +575,10 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
         />
       )}
 
-      {variant === 'clever4ever' && (
+      {hasStarted && variant === 'clever4ever' && (
         <Clever4EverGameView
           user={user}
-          playerCount={playerCount}
+          playerCount={playerCount === 1 ? 2 : playerCount}
           settings={settings}
           resetSignal={variantResetSignal}
           onBack={onBack}
@@ -532,16 +586,7 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
         />
       )}
 
-      {variant === 'encore' && (
-        <EncoreGameView
-          user={user}
-          resetSignal={variantResetSignal}
-          onBack={onBack}
-          onStatusChange={setVariantStatus}
-        />
-      )}
-
-      {variant === 'dobbel' && (
+      {hasStarted && variant === 'dobbel' && (
       <>
       {/* Main Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
@@ -554,9 +599,11 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
             selectedDieId={selectedDieId}
             hintedDieId={hint?.dieId ?? null}
             canSelectDice={canSelectDice}
+            canRoll={isHumanTurn && !isRollAnimating && (state.phase === 'readyToRoll' || state.phase === 'selectDie') && state.rollsLeft > 0}
             animationSpeed={settings.animationSpeed}
             reducedMotion={settings.reducedMotion}
             onSelectDie={handleDieClick}
+            onRoll={() => handleRoll(false)}
             onRollAnimationComplete={() => {
               rcAudio.diceRoll();
               setIsRollAnimating(false);
@@ -774,32 +821,48 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
         </div>
 
         {/* RIGHT: Official Dark Score Sheet */}
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-7 space-y-2">
+          {isInspectingOpponent && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-cyan-950/90 border border-cyan-400/50 text-cyan-100 text-xs">
+              <span>Scoreblad van <strong>{displayedPlayer.name}</strong> (alleen-lezen)</span>
+              <button
+                type="button"
+                onClick={() => setInspectPlayerIdx(null)}
+                className="px-2.5 py-1 rounded-lg bg-cyan-400 text-slate-950 font-semibold hover:bg-cyan-300 cursor-pointer"
+              >
+                Terug naar {viewingPlayer.name}
+              </button>
+            </div>
+          )}
           <ScoreSheet
-            sheet={viewingPlayer.sheet}
-            validTargets={validTargets}
+            sheet={displayedPlayer.sheet}
+            validTargets={isInspectingOpponent ? [] : validTargets}
             hintedAreas={
-              state.phase === 'silverExtras'
-                ? ['silver']
-                : selectedDie
-                  ? [selectedDie.color === 'white' ? (hint?.areas[0] ?? 'silver') : selectedDie.color]
-                  : (hint?.areas ?? [])
+              isInspectingOpponent
+                ? []
+                : state.phase === 'silverExtras'
+                  ? ['silver']
+                  : selectedDie
+                    ? [selectedDie.color === 'white' ? (hint?.areas[0] ?? 'silver') : selectedDie.color]
+                    : (hint?.areas ?? [])
             }
-            isBonusBanner={Boolean(activeBonus || activeSilverExtra)}
+            isBonusBanner={!isInspectingOpponent && Boolean(activeBonus || activeSilverExtra)}
             helperBanner={
-              activeSilverExtra
-                ? `Zilver extra (${activeSilverExtra.label}): klik direct het bijpassende vakje in het zilveren gebied!`
-                : activeBonus
-                  ? `${activeBonus.effect.label} — klik direct een oplichtend vakje.`
-                  : state.phase === 'returnDie'
-                    ? 'Terughalen: klik een dobbelsteen op het zilveren dienblad.'
-                    : selectedDie
-                      ? validTargets.length > 0
-                        ? `${CLEVER_COLOR_LABELS[selectedDie.color]} ${selectedDie.value} — klik direct een vakje.`
-                        : `Geen vakje beschikbaar voor ${CLEVER_COLOR_LABELS[selectedDie.color]} ${selectedDie.value}.`
-                      : validTargets.length > 0
-                        ? 'Klik direct op een oplichtend vakje om meteen in te vullen!'
-                        : null
+              isInspectingOpponent
+                ? `Scoreblad van ${displayedPlayer.name} (alleen-lezen)`
+                : activeSilverExtra
+                  ? `Zilver extra (${activeSilverExtra.label}): klik direct het bijpassende vakje in het zilveren gebied!`
+                  : activeBonus
+                    ? `${activeBonus.effect.label} — klik direct een oplichtend vakje.`
+                    : state.phase === 'returnDie'
+                      ? 'Terughalen: klik een dobbelsteen op het zilveren dienblad.'
+                      : selectedDie
+                        ? validTargets.length > 0
+                          ? `${CLEVER_COLOR_LABELS[selectedDie.color]} ${selectedDie.value} — klik direct een vakje.`
+                          : `Geen vakje beschikbaar voor ${CLEVER_COLOR_LABELS[selectedDie.color]} ${selectedDie.value}.`
+                        : validTargets.length > 0
+                          ? 'Klik direct op een oplichtend vakje om meteen in te vullen!'
+                          : null
             }
             onPickTarget={handlePickTarget}
           />
@@ -911,7 +974,7 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
       )}
 
       {/* Game Over Modal with Official Solo Rank Table (PDF p.8) */}
-      {variant === 'dobbel' && state.phase === 'gameOver' && (
+      {hasStarted && variant === 'dobbel' && state.phase === 'gameOver' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
           <div className="w-full max-w-md bg-[#FAF6EC] border border-[#CFC3AA] rounded-2xl p-6 shadow-2xl text-[#1E2420] space-y-5">
             <div className="flex items-center gap-3">
@@ -951,13 +1014,24 @@ export function YahtzeeGame({ user, aiPlayerCount = 1, onBack }: YahtzeeGameProp
                 })}
             </div>
 
-            <div className="flex gap-2 justify-end">
+            <div className="flex flex-wrap gap-2 justify-end">
               <button
                 type="button"
                 onClick={onBack}
                 className="px-4 py-2 rounded-lg border border-[#C9BEA8] text-sm font-medium hover:bg-[#EFE9DC] cursor-pointer"
               >
-                Terug
+                {t.quickGame.back}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHasStarted(false);
+                  setInspectPlayerIdx(null);
+                  setSelectedDieId(null);
+                }}
+                className="px-4 py-2 rounded-lg border border-[#0F4C35]/40 text-sm font-medium text-[#0F4C35] hover:bg-[#0F4C35]/5 cursor-pointer"
+              >
+                Andere variant
               </button>
               <button
                 type="button"

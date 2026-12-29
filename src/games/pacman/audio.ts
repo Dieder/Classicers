@@ -119,6 +119,25 @@ export class PacmanAudioManager {
     });
   }
 
+  public playGoldenFruit(): void {
+    const seq = [587.33, 783.99, 1046.5, 1318.5, 1567.98];
+    seq.forEach((f, idx) => {
+      this.playTone(f, f * 1.06, 0.11, 'square', 'sfx', 0.15, idx * 0.055);
+    });
+  }
+
+  public playPowerUp(): void {
+    const seq = [440, 554.37, 659.25, 880];
+    seq.forEach((f, idx) => {
+      this.playTone(f, f * 1.12, 0.09, 'triangle', 'sfx', 0.17, idx * 0.045);
+    });
+  }
+
+  public playTeleport(): void {
+    this.playTone(760, 220, 0.14, 'sine', 'sfx', 0.16);
+    this.playTone(260, 880, 0.16, 'triangle', 'sfx', 0.13, 0.05);
+  }
+
   public playExtraLife(): void {
     const seq = [523.25, 659.25, 783.99, 1046.5, 1318.5];
     seq.forEach((f, idx) => {
