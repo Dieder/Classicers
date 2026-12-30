@@ -17,13 +17,17 @@ export type GameType =
   | 'blockdrop'
   | 'pool'
   | 'catan'
-  | 'carcassonne';
+  | 'carcassonne'
+  | 'hearts'
+  | 'oldmaid'
+  | 'paodekuai'
+  | 'guandan';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type RoomVisibility = 'public' | 'invite';
 export type RoomStatus = 'waiting' | 'playing' | 'finished' | 'abandoned';
 export type MatchResult = 'win' | 'loss' | 'draw';
 
-export type GameCategory = 'arcade' | 'boardgame';
+export type GameCategory = 'arcade' | 'boardgame' | 'cardgame';
 
 export interface GameCatalogItem {
   id: GameType;

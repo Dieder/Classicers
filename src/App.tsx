@@ -26,6 +26,15 @@ import { BlockDropGame } from './games/blockdrop/BlockDropGame';
 import { CatanGame } from './games/catan/CatanGame';
 import { CarcassonneGame } from './games/carcassonne/CarcassonneGame';
 import { PoolGame } from './games/pool/ui/PoolGame';
+import { HeartsGame } from './games/hearts/HeartsGame';
+import { OldMaidGame } from './games/oldmaid/OldMaidGame';
+import { PaoDeKuaiGame } from './games/paodekuai/PaoDeKuaiGame';
+import { GuanDanGame } from './games/guandan/GuanDanGame';
+import { CardRulesModal } from './games/cards/CardRulesModal';
+import { HEARTS_RULES_NL } from './games/hearts/rulesContent';
+import { OLDMAID_RULES_NL } from './games/oldmaid/rulesContent';
+import { PDK_RULES_NL } from './games/paodekuai/rulesContent';
+import { GUANDAN_RULES_NL } from './games/guandan/rulesContent';
 import type { PoolRoomState } from './games/pool/core/types';
 import { GAME_CATALOG, HERO_IMAGE, getGameById } from './data/games';
 import {
@@ -75,7 +84,7 @@ function ParlorApp() {
 
   const [section, setSection] = useState<NavSection>('games');
   const [playerModeFilter, setPlayerModeFilter] = useState<'all' | 'single' | 'multi'>('all');
-  const [categoryFilter, setCategoryFilter] = useState<'all' | 'arcade' | 'boardgame'>('all');
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'arcade' | 'boardgame' | 'cardgame'>('all');
   const [setupGame, setSetupGame] = useState<GameCatalogItem | null>(null);
   const [setupInitialMode, setSetupInitialMode] = useState<'ai' | 'online'>('ai');
   const [setupHostOnly, setSetupHostOnly] = useState(false);
@@ -468,7 +477,11 @@ function ParlorApp() {
     inGame &&
     (session?.gameType === 'catan' ||
       session?.gameType === 'carcassonne' ||
-      session?.gameType === 'pool');
+      session?.gameType === 'pool' ||
+      session?.gameType === 'hearts' ||
+      session?.gameType === 'oldmaid' ||
+      session?.gameType === 'paodekuai' ||
+      session?.gameType === 'guandan');
 
   return (
     <div className={isFullBleedGame ? 'h-screen overflow-hidden flex flex-col bg-[#0E1713] text-[#17201C]' : 'min-h-screen flex flex-col bg-[#F4F2EC] text-[#17201C]'}>
@@ -575,6 +588,14 @@ function ParlorApp() {
             <BookwormGame user={user} onBack={handleLeaveGame} />
           ) : session.gameType === 'blockdrop' ? (
             <BlockDropGame user={user} onBack={handleLeaveGame} />
+          ) : session.gameType === 'hearts' ? (
+            <HeartsGame user={user} onBack={handleLeaveGame} />
+          ) : session.gameType === 'oldmaid' ? (
+            <OldMaidGame user={user} onBack={handleLeaveGame} />
+          ) : session.gameType === 'paodekuai' ? (
+            <PaoDeKuaiGame user={user} onBack={handleLeaveGame} />
+          ) : session.gameType === 'guandan' ? (
+            <GuanDanGame user={user} onBack={handleLeaveGame} />
           ) : session.kind === 'room' && isUnifiedLobbyGame(session.gameType) && liveRoom?.status === 'waiting' ? (
             <MultiPlayerWaitingRoom
               title={getLocalizedGame(getGameById(session.gameType)).title}
@@ -695,21 +716,22 @@ function ParlorApp() {
                 multi: string;
                 arcade: string;
                 boardgame: string;
+                cardgame: string;
                 playersLabel: string;
                 typeLabel: string;
                 empty: string;
                 reset: string;
                 count: (n: number) => string;
               }> = {
-                nl: { all: 'Alle', single: 'Single player', multi: 'Multiplayer', arcade: 'Arcade', boardgame: 'Boardgame', playersLabel: 'Spelers', typeLabel: 'Type', empty: 'Geen spellen gevonden voor deze filters.', reset: 'Filters wissen', count: (n) => `${n} ${n === 1 ? 'spel' : 'spellen'}` },
-                en: { all: 'All', single: 'Single player', multi: 'Multiplayer', arcade: 'Arcade', boardgame: 'Boardgame', playersLabel: 'Players', typeLabel: 'Type', empty: 'No games match the selected filters.', reset: 'Clear filters', count: (n) => `${n} ${n === 1 ? 'game' : 'games'}` },
-                de: { all: 'Alle', single: 'Singleplayer', multi: 'Multiplayer', arcade: 'Arcade', boardgame: 'Brettspiel', playersLabel: 'Spieler', typeLabel: 'Typ', empty: 'Keine Spiele für diese Filter gefunden.', reset: 'Filter zurücksetzen', count: (n) => `${n} ${n === 1 ? 'Spiel' : 'Spiele'}` },
-                fr: { all: 'Tous', single: 'Solo', multi: 'Multijoueur', arcade: 'Arcade', boardgame: 'Jeu de société', playersLabel: 'Joueurs', typeLabel: 'Type', empty: 'Aucun jeu ne correspond à ces filtres.', reset: 'Réinitialiser', count: (n) => `${n} ${n === 1 ? 'jeu' : 'jeux'}` },
-                es: { all: 'Todos', single: 'Un jugador', multi: 'Multijugador', arcade: 'Arcade', boardgame: 'Juego de mesa', playersLabel: 'Jugadores', typeLabel: 'Tipo', empty: 'No hay juegos para estos filtros.', reset: 'Limpiar filtros', count: (n) => `${n} ${n === 1 ? 'juego' : 'juegos'}` },
-                it: { all: 'Tutti', single: 'Giocatore singolo', multi: 'Multigiocatore', arcade: 'Arcade', boardgame: 'Gioco da tavolo', playersLabel: 'Giocatori', typeLabel: 'Tipo', empty: 'Nessun gioco trovato per questi filtri.', reset: 'Azzera filtri', count: (n) => `${n} ${n === 1 ? 'gioco' : 'giochi'}` },
-                pl: { all: 'Wszystkie', single: 'Dla jednego gracza', multi: 'Multiplayer', arcade: 'Arcade', boardgame: 'Planszowa', playersLabel: 'Gracze', typeLabel: 'Typ', empty: 'Brak gier spełniających kryteria.', reset: 'Wyczyść filtry', count: (n) => `${n}` },
-                pt: { all: 'Todos', single: 'Um jogador', multi: 'Multijogador', arcade: 'Arcade', boardgame: 'Jogo de tabuleiro', playersLabel: 'Jogadores', typeLabel: 'Tipo', empty: 'Nenhum jogo encontrado para estes filtros.', reset: 'Limpar filtros', count: (n) => `${n} ${n === 1 ? 'jogo' : 'jogos'}` },
-                tr: { all: 'Tümü', single: 'Tek oyuncu', multi: 'Çok oyunculu', arcade: 'Arcade', boardgame: 'Masa oyunu', playersLabel: 'Oyuncular', typeLabel: 'Tür', empty: 'Bu filtrelere uyan oyun bulunamadı.', reset: 'Filtreleri temizle', count: (n) => `${n} oyun` },
+                nl: { all: 'Alle', single: 'Single player', multi: 'Multiplayer', arcade: 'Arcade', boardgame: 'Boardgame', cardgame: 'Kaartspel', playersLabel: 'Spelers', typeLabel: 'Type', empty: 'Geen spellen gevonden voor deze filters.', reset: 'Filters wissen', count: (n) => `${n} ${n === 1 ? 'spel' : 'spellen'}` },
+                en: { all: 'All', single: 'Single player', multi: 'Multiplayer', arcade: 'Arcade', boardgame: 'Boardgame', cardgame: 'Card games', playersLabel: 'Players', typeLabel: 'Type', empty: 'No games match the selected filters.', reset: 'Clear filters', count: (n) => `${n} ${n === 1 ? 'game' : 'games'}` },
+                de: { all: 'Alle', single: 'Singleplayer', multi: 'Multiplayer', arcade: 'Arcade', boardgame: 'Brettspiel', cardgame: 'Kartenspiel', playersLabel: 'Spieler', typeLabel: 'Typ', empty: 'Keine Spiele für diese Filter gefunden.', reset: 'Filter zurücksetzen', count: (n) => `${n} ${n === 1 ? 'Spiel' : 'Spiele'}` },
+                fr: { all: 'Tous', single: 'Solo', multi: 'Multijoueur', arcade: 'Arcade', boardgame: 'Jeu de société', cardgame: 'Jeu de cartes', playersLabel: 'Joueurs', typeLabel: 'Type', empty: 'Aucun jeu ne correspond à ces filtres.', reset: 'Réinitialiser', count: (n) => `${n} ${n === 1 ? 'jeu' : 'jeux'}` },
+                es: { all: 'Todos', single: 'Un jugador', multi: 'Multijugador', arcade: 'Arcade', boardgame: 'Juego de mesa', cardgame: 'Cartas', playersLabel: 'Jugadores', typeLabel: 'Tipo', empty: 'No hay juegos para estos filtros.', reset: 'Limpiar filtros', count: (n) => `${n} ${n === 1 ? 'juego' : 'juegos'}` },
+                it: { all: 'Tutti', single: 'Giocatore singolo', multi: 'Multigiocatore', arcade: 'Arcade', boardgame: 'Gioco da tavolo', cardgame: 'Carte', playersLabel: 'Giocatori', typeLabel: 'Tipo', empty: 'Nessun gioco trovato per questi filtri.', reset: 'Azzera filtri', count: (n) => `${n} ${n === 1 ? 'gioco' : 'giochi'}` },
+                pl: { all: 'Wszystkie', single: 'Dla jednego gracza', multi: 'Multiplayer', arcade: 'Arcade', boardgame: 'Planszowa', cardgame: 'Karciane', playersLabel: 'Gracze', typeLabel: 'Typ', empty: 'Brak gier spełniających kryteria.', reset: 'Wyczyść filtry', count: (n) => `${n}` },
+                pt: { all: 'Todos', single: 'Um jogador', multi: 'Multijogador', arcade: 'Arcade', boardgame: 'Jogo de tabuleiro', cardgame: 'Cartas', playersLabel: 'Jogadores', typeLabel: 'Tipo', empty: 'Nenhum jogo encontrado para estes filtros.', reset: 'Limpar filtros', count: (n) => `${n} ${n === 1 ? 'jogo' : 'jogos'}` },
+                tr: { all: 'Tümü', single: 'Tek oyuncu', multi: 'Çok oyunculu', arcade: 'Arcade', boardgame: 'Masa oyunu', cardgame: 'Kart oyunu', playersLabel: 'Oyuncular', typeLabel: 'Tür', empty: 'Bu filtrelere uyan oyun bulunamadı.', reset: 'Filtreleri temizle', count: (n) => `${n} oyun` },
               };
               const fl = filterLabels[lang] ?? filterLabels.en;
 
@@ -775,6 +797,7 @@ function ParlorApp() {
                             ['all', fl.all],
                             ['arcade', fl.arcade],
                             ['boardgame', fl.boardgame],
+                            ['cardgame', fl.cardgame],
                           ] as const
                         ).map(([value, label]) => (
                           <button
@@ -972,6 +995,21 @@ function ParlorApp() {
 
       {/* Rules preview modal (accessible without signing in) */}
       {rulesGame && (() => {
+        const cardRulebookMap = {
+          hearts: HEARTS_RULES_NL,
+          oldmaid: OLDMAID_RULES_NL,
+          paodekuai: PDK_RULES_NL,
+          guandan: GUANDAN_RULES_NL,
+        } as const;
+        if (rulesGame.id in cardRulebookMap) {
+          return (
+            <CardRulesModal
+              open
+              onClose={() => setRulesGame(null)}
+              content={cardRulebookMap[rulesGame.id as keyof typeof cardRulebookMap]}
+            />
+          );
+        }
         const localizedRulesGame = getLocalizedGame(rulesGame);
         return (
           <div

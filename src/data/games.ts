@@ -300,6 +300,82 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     aiNote: 'Inclusief volledige 72-tegel basisset, 6 Big Box uitbreidingen, slimme AI bots en het originele regelboek.',
     category: 'boardgame',
   },
+  {
+    id: 'hearts',
+    title: 'Hearts',
+    subtitle: 'Hartenjagen · Klassiek slagenspel',
+    players: '4 players',
+    duration: '15–25 min',
+    difficultyLabel: 'AI-tegenstanders',
+    image: '/src/assets/images/game_hearts_card_1798623827192.jpg',
+    description:
+      'Vermijd Harten (+1) en de gevreesde Schoppenvrouw (+13) in dit tactische slagenspel. Geef kaarten door, breek harten slim, of probeer De Maan te schieten voor 0 punten!',
+    rules: [
+      'Geef elke ronde 3 kaarten door (links, rechts, overkant, bewaren). De speler met ♣2 opent slag 1.',
+      'Beken altijd kleur. Harten mag pas worden uitgekomen nadat harten gebroken is.',
+      'Elke Hartenkaart = +1 punt, ♠Q = +13 punten. Pak je alle 26 punten, dan scoor jij 0 en krijgt de rest +26!',
+    ],
+    aiNote: 'Speel tegen 3 slimme AI-tegenstanders met volledige speluitleg en kaartvoorbeelden.',
+    soloOnly: true,
+    category: 'cardgame',
+  },
+  {
+    id: 'oldmaid',
+    title: 'Old Maid',
+    subtitle: 'Zwarte Piet · 51 kaarten',
+    players: '4 players',
+    duration: '5–10 min',
+    difficultyLabel: 'Snel kaartspel',
+    image: '/src/assets/images/game_oldmaid_card_1798623827560.jpg',
+    description:
+      'Klaverenvrouw (♣Q) is uit het spel gehaald, dus de Schoppenvrouw (♠Q) heeft geen paar. Trek blind kaarten bij je tegenstander, leg paren af en blijf niet zitten met de Old Maid!',
+    rules: [
+      'Alle beginparen van gelijke waarde worden direct open afgelegd.',
+      'Trek elke beurt één gedekte kaart uit de waaier van de vorige speler. Past hij? Dan leg je het paar af.',
+      'Wie als laatste alleen de Schoppenvrouw (♠Q) overhoudt is de Old Maid en verliest.',
+    ],
+    aiNote: 'Inclusief interactieve gedekte kaartwaaier, directe paar-herkenning en visuele speluitleg.',
+    soloOnly: true,
+    category: 'cardgame',
+  },
+  {
+    id: 'paodekuai',
+    title: 'Pao De Kuai',
+    subtitle: 'Run Fast · 48 kaarten',
+    players: '3 players',
+    duration: '10–20 min',
+    difficultyLabel: 'Tactisch shedding',
+    image: '/src/assets/images/game_paodekuai_card_1798623828254.jpg',
+    description:
+      'Razendsnel Aziatisch kaartspel met 16 kaarten per speler. Speel enkele kaarten, paren, straten, opeenvolgende paren en bommen om als eerste al je kaarten kwijt te raken!',
+    rules: [
+      'Ronde 1 opent altijd bij de speler met ♠3. Rangorde: 3 (laagst) t/m A en 2 (hoogst).',
+      'Verplicht spelen: als je de tafel kunt slaan mag je niet passen. Een Bom (4 gelijke) slaat alles (+20 bonus).',
+      'De verliezers betalen +1 punt per overgebleven kaart (×2 als ze helemaal niets hebben gespeeld).',
+    ],
+    aiNote: 'Inclusief hint-knop, één-kaart waarschuwing, bombonussen en visuele speluitleg.',
+    soloOnly: true,
+    category: 'cardgame',
+  },
+  {
+    id: 'guandan',
+    title: 'Guan Dan',
+    subtitle: 'Throwing Eggs · 2v2 teamspel',
+    players: '4 players (2v2)',
+    duration: '20–45 min',
+    difficultyLabel: '108 kaarten',
+    image: '/src/assets/images/game_guandan_card_1798623827206.jpg',
+    description:
+      'Speel met twee stokken kaarten (108 kaarten incl. 4 Jokers) in een 2-tegen-2 teamgevecht. Benut Level-kaarten, Harten Wildcards, Tubes, Steel Plates, Straight Flushes en tribut om Level A te bereiken!',
+    rules: [
+      'Vaste teams (Jij + Noord vs West + Oost). Beide teams starten op Level 2 en klimmen naar Level A.',
+      'De twee Harten Level-kaarten zijn Wildcards. Level-kaarten staan boven de Aas (onder de Jokers).',
+      '1e + 2e plaats = +3 levels, 1e + 3e = +2, 1e + 4e = +1. Vier Jokers vormen de Hemelse Bom!',
+    ],
+    aiNote: 'Inclusief Tribut/Anti-tribut, Jie Feng (beurt naar partner), wildcard-detectie en visuele speluitleg.',
+    soloOnly: true,
+    category: 'cardgame',
+  },
 ];
 
 export function getGameById(id: GameType): GameCatalogItem {
