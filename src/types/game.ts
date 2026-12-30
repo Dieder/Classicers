@@ -21,7 +21,8 @@ export type GameType =
   | 'hearts'
   | 'oldmaid'
   | 'paodekuai'
-  | 'guandan';
+  | 'guandan'
+  | 'heat';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type RoomVisibility = 'public' | 'invite';
 export type RoomStatus = 'waiting' | 'playing' | 'finished' | 'abandoned';

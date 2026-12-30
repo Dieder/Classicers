@@ -466,5 +466,20 @@ export const IT: LocaleBundle = {
       ],
       aiNote: 'Include Tributo/Anti-tributo, Jie Feng, wildcard e guida visiva.',
     },
+    heat: {
+      title: 'Heat',
+      subtitle: 'Gran Premio 3D · Auto Pole Position',
+      players: '1–6 giocatori (vs IA)',
+      duration: '15–35 min',
+      difficultyLabel: '4 circuiti',
+      description:
+        'Corri con monoposto 3D Pole Position in USA, Francia, Gran Bretagna e Italia. Gestisci marce, Heat, Boost e scia per dominare ogni curva senza uscire di pista!',
+      rules: [
+        'Cambia ±1 marcia gratis (±2 costa 1 Heat) e gioca carte pari alla tua marcia.',
+        'Usa Raffreddamento (M1 = 3, M2 = 1), Adrenalina, Boost (−1 Heat → +) e Scia (+2 caselle).',
+        'Superare il limite in curva costa Heat; senza Heat si va in testacoda (+1/+2 Stress, M1).',
+      ],
+      aiNote: 'Include 4 circuiti 3D, 6 livree (#1–#6), 3 telecamere e guida visiva.',
+    },
   },
 };

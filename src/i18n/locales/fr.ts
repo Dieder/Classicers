@@ -466,5 +466,20 @@ export const FR: LocaleBundle = {
       ],
       aiNote: 'Inclut Tribut/Anti-tribut, Jie Feng, détection wildcard et règles visuelles.',
     },
+    heat: {
+      title: 'Heat',
+      subtitle: 'Grand Prix 3D · Voitures Pole Position',
+      players: '1–6 joueurs (vs IA)',
+      duration: '15–35 min',
+      difficultyLabel: '4 circuits',
+      description:
+        'Pilotez des Formules 3D Pole Position sur les USA, la France, la Grande-Bretagne et l’Italie. Gérez vos rapports, la surchauffe, le Boost et l’aspiration pour éviter la sortie de piste !',
+      rules: [
+        'Changez de rapport (±1 gratuit, ±2 coûte 1 Heat) et jouez autant de cartes que votre rapport.',
+        'Utilisez Refroidissement (V1 = 3, V2 = 1), Adrénaline, Boost (−1 Heat → +) et Aspiration (+2 cases).',
+        'Dépasser la limite d’un virage coûte du Heat ; sinon, tête-à-queue (+1/+2 Stress, retour en V1).',
+      ],
+      aiNote: 'Inclut 4 circuits 3D, 6 livrées (#1–#6), 3 caméras et un guide visuel illustré.',
+    },
   },
 };

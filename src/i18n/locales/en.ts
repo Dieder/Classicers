@@ -465,5 +465,20 @@ export const EN: LocaleBundle = {
       ],
       aiNote: 'Includes Tribute/Anti-Tribute, Jie Feng lead transfer, wildcard detection, and visual rulebook.',
     },
+    heat: {
+      title: 'Heat',
+      subtitle: '3D Grand Prix · Pole Position cars',
+      players: '1–6 players (vs AI)',
+      duration: '15–35 min',
+      difficultyLabel: '4 circuits',
+      description:
+        'Race classic 3D Pole Position Formula cars across the USA, France, Great Britain, and Italy. Shift gears, manage Engine Heat, time your Boost and Slipstream, and avoid spinning out!',
+      rules: [
+        'Shift ±1 gear free each round (±2 costs 1 Heat from your engine) and play cards matching your gear.',
+        'Use Cooldown (G1 = 3, G2 = 1), Adrenaline (trailing cars), Boost (−1 Heat → +), and Slipstream (+2 spaces).',
+        'Exceeding a corner speed limit costs Heat; not enough Heat causes a Spin-out (+1/+2 Stress, reset to G1).',
+      ],
+      aiNote: 'Includes 4 3D circuits, selectable car liveries (#1–#6), 3 camera modes, and a visual game guide.',
+    },
   },
 };

@@ -466,5 +466,20 @@ export const PT: LocaleBundle = {
       ],
       aiNote: 'Inclui Tributo/Anti-tributo, Jie Feng, curingas e guia visual.',
     },
+    heat: {
+      title: 'Heat',
+      subtitle: 'Grande Prêmio 3D · Carros Pole Position',
+      players: '1–6 jogadores (vs IA)',
+      duration: '15–35 min',
+      difficultyLabel: '4 circuitos',
+      description:
+        'Acelere fórmulas 3D Pole Position nos EUA, França, Grã-Bretanha e Itália. Troque marchas, controle o Heat, use Boost e vácuo e evite rodar na curva!',
+      rules: [
+        'Troque ±1 marcha grátis (±2 custa 1 Heat) e jogue cartas iguais à sua marcha.',
+        'Use Resfriamento (M1 = 3, M2 = 1), Adrenalina, Boost (−1 Heat → +) e Vácuo (+2 casas).',
+        'Passar do limite da curva custa Heat; sem Heat, você roda (+1/+2 Estresse, volta à M1).',
+      ],
+      aiNote: 'Inclui 4 circuitos 3D, 6 pinturas (#1–#6), 3 câmeras e guia visual.',
+    },
   },
 };

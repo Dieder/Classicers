@@ -376,6 +376,25 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     soloOnly: true,
     category: 'cardgame',
   },
+  {
+    id: 'heat',
+    title: 'Heat',
+    subtitle: '3D Grand Prix · Pole Position auto’s',
+    players: '1–6 players (vs AI)',
+    duration: '15–35 min',
+    difficultyLabel: '4 circuits',
+    image: '/src/assets/images/game_heat_card.jpg',
+    description:
+      'Race met klassieke 3D Pole Position Formule-auto’s over USA, Frankrijk, Groot-Brittannië en Italië. Schakel slim, beheer je Heat-kaarten, benut Slipstream en Boost en blijf uit de bocht!',
+    rules: [
+      'Schakel aan het begin van elke ronde ±1 versnelling gratis (±2 kost 1 Heat uit je motor) en speel evenveel kaarten als je versnelling.',
+      'Gebruik Afkoeling (V1 = 3, V2 = 1), Adrenaline (achterliggers), Boost (−1 Heat → +) en Slipstream (+2 vakken) op het juiste moment.',
+      'Ga je sneller dan de bochtlimiet, dan betaal je Heat. Te weinig Heat? Dan vlieg je uit de bocht (+1/+2 Stress, terug naar V1)!',
+    ],
+    aiNote: 'Inclusief 4 3D-circuits, instelbare autokleur (#1–#6), 3 camera’s en visuele spelregels met voorbeelden.',
+    soloOnly: true,
+    category: 'boardgame',
+  },
 ];
 
 export function getGameById(id: GameType): GameCatalogItem {

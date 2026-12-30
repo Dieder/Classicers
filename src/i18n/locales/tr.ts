@@ -466,5 +466,20 @@ export const TR: LocaleBundle = {
       ],
       aiNote: 'Haraç/Karşı-haraç, Jie Feng, wildcard tespiti ve görsel rehber içerir.',
     },
+    heat: {
+      title: 'Heat',
+      subtitle: '3D Grand Prix · Pole Position araçları',
+      players: '1–6 oyuncu (YZ’ye karşı)',
+      duration: '15–35 dk',
+      difficultyLabel: '4 pist',
+      description:
+        'ABD, Fransa, Büyük Britanya ve İtalya pistlerinde klasik 3D Pole Position Formula araçlarıyla yarış. Vites değiştir, Heat’i yönet, Boost ve Slipstream kullan, virajdan savrulma!',
+      rules: [
+        'Her tur ±1 vites ücretsiz (±2 = 1 Heat) değiştir ve vitesin kadar kart oyna.',
+        'Soğutma (V1 = 3, V2 = 1), Adrenalin, Boost (−1 Heat → +) ve Slipstream (+2 kare) kullan.',
+        'Viraj limitini aşmak Heat harcar; Heat yetmezse savrulursun (+1/+2 Stres, V1).',
+      ],
+      aiNote: '4 3D pist, 6 araç rengi (#1–#6), 3 kamera açısı ve görsel rehber içerir.',
+    },
   },
 };

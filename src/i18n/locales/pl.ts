@@ -466,5 +466,20 @@ export const PL: LocaleBundle = {
       ],
       aiNote: 'Zawiera Trybut/Anty-trybut, Jie Feng, wildcards i wizualne zasady.',
     },
+    heat: {
+      title: 'Heat',
+      subtitle: 'Grand Prix 3D · Bolidy Pole Position',
+      players: '1–6 graczy (vs AI)',
+      duration: '15–35 min',
+      difficultyLabel: '4 tory',
+      description:
+        'Ścigaj się klasycznymi bolidami 3D Pole Position w USA, Francji, Wielkiej Brytanii i Włoszech. Zmieniaj biegi, zarządzaj Heat, korzystaj z Boostu i Slipstreamu!',
+      rules: [
+        'Zmień bieg o ±1 za darmo (±2 kosztuje 1 Heat) i zagraj tyle kart, ile wynosi bieg.',
+        'Używaj Chłodzenia (B1 = 3, B2 = 1), Adrenaliny, Boostu (−1 Heat → +) i Slipstreamu (+2 pola).',
+        'Przekroczenie limitu zakrętu kosztuje Heat; brak Heat oznacza poślizg (+1/+2 Stres, B1).',
+      ],
+      aiNote: 'Zawiera 4 tory 3D, 6 malowań (#1–#6), 3 kamery i wizualny poradnik.',
+    },
   },
 };

@@ -75,6 +75,7 @@ export function getInitialStateForGame(gameType: GameType): AnyRoomState {
     case 'oldmaid':
     case 'paodekuai':
     case 'guandan':
+    case 'heat':
     case 'breakout':
     case 'pacman':
     case 'suko':

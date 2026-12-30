@@ -465,5 +465,20 @@ export const DE: LocaleBundle = {
       ],
       aiNote: 'Mit Tribut/Anti-Tribut, Jie Feng, Wildcard-Erkennung und visueller Anleitung.',
     },
+    heat: {
+      title: 'Heat',
+      subtitle: '3D Grand Prix · Pole-Position-Autos',
+      players: '1–6 Spieler (vs KI)',
+      duration: '15–35 Min.',
+      difficultyLabel: '4 Strecken',
+      description:
+        'Rase mit klassischen 3D Pole-Position-Formelwagen über USA, Frankreich, Großbritannien und Italien. Schalte klug, verwalte Heat, nutze Windschatten und Boost und bleib in der Kurve!',
+      rules: [
+        'Schalte ±1 Gang kostenlos (±2 kostet 1 Heat) und spiele so viele Karten wie dein Gang.',
+        'Nutze Abkühlung (G1 = 3, G2 = 1), Adrenalin, Boost (−1 Heat → +) und Windschatten (+2 Felder).',
+        'Zu schnell in der Kurve kostet Heat. Fehlt Heat, fliegst du ab (+1/+2 Stress, zurück in G1).',
+      ],
+      aiNote: 'Mit 4 3D-Strecken, wählbaren Farben (#1–#6), 3 Kameras und visueller Spielanleitung.',
+    },
   },
 };
