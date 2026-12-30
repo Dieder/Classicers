@@ -24,6 +24,7 @@ import { PetchGame } from './games/petch/PetchGame';
 import { BookwormGame } from './games/bookworm/BookwormGame';
 import { BlockDropGame } from './games/blockdrop/BlockDropGame';
 import { CatanGame } from './games/catan/CatanGame';
+import { CarcassonneGame } from './games/carcassonne/CarcassonneGame';
 import { PoolGame } from './games/pool/ui/PoolGame';
 import type { PoolRoomState } from './games/pool/core/types';
 import { GAME_CATALOG, HERO_IMAGE, getGameById } from './data/games';
@@ -58,7 +59,13 @@ import type {
 } from './types/game';
 
 function isUnifiedLobbyGame(gameType: GameType): boolean {
-  return gameType === 'yahtzee' || gameType === 'encore' || gameType === 'catan' || gameType === 'pool';
+  return (
+    gameType === 'yahtzee' ||
+    gameType === 'encore' ||
+    gameType === 'catan' ||
+    gameType === 'carcassonne' ||
+    gameType === 'pool'
+  );
 }
 
 function ParlorApp() {
@@ -457,7 +464,11 @@ function ParlorApp() {
   }
 
   const inGame = Boolean(session && user);
-  const isFullBleedGame = inGame && (session?.gameType === 'catan' || session?.gameType === 'pool');
+  const isFullBleedGame =
+    inGame &&
+    (session?.gameType === 'catan' ||
+      session?.gameType === 'carcassonne' ||
+      session?.gameType === 'pool');
 
   return (
     <div className={isFullBleedGame ? 'h-screen overflow-hidden flex flex-col bg-[#0E1713] text-[#17201C]' : 'min-h-screen flex flex-col bg-[#F4F2EC] text-[#17201C]'}>
@@ -587,6 +598,12 @@ function ParlorApp() {
               onJoinRoom={(id) => void openAndJoinRoom(id)}
               onCreateRoom={(opts) => void handleCreateDirectRoom('pool', opts)}
               creatingRoom={creatingRoom}
+              onBack={handleLeaveGame}
+            />
+          ) : session.gameType === 'carcassonne' ? (
+            <CarcassonneGame
+              user={user}
+              initialPlayers={session.kind === 'ai' ? (session.yahtzeePlayers ?? 3) : 3}
               onBack={handleLeaveGame}
             />
           ) : session.gameType === 'catan' ? (

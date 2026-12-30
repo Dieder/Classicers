@@ -382,5 +382,33 @@ export const PL: LocaleBundle = {
       ],
       aiNote: 'Zawiera 10 oficjalnych map, boty AI i edytor map tylko dla administratora.',
     },
+    pool: {
+      title: '8-Ball Pool',
+      subtitle: 'Bilard z fizyką 240 Hz · Rotacja',
+      players: '1–2 graczy',
+      duration: '5–15 min',
+      difficultyLabel: 'WPA / BCA + Zasady barowe',
+      description: 'Autentyczny bilard 9-stopowy z deterministyczną fizyką 240 Hz, realistyczną rotacją, zaokrąglonymi szczękami łuz, 5 motywami stołu, AI, grą lokalną, stołami online, treningiem i powtórkami.',
+      rules: [
+        'Rozbijaj zza linii bazy; co najmniej 4 bile muszą dotknąć bandy lub 1 musi wpaść do łuzy.',
+        'Po rozbiciu stół jest otwarty. Wbij poprawnie pełną (1–7) lub połówkę (9–15), aby wybrać swoją grupę.',
+        'Usuń swoją grupę, wskaż łuzę dla bili nr 8 i wbij ją czysto bez faulu, aby wygrać.',
+      ],
+      aiNote: 'Fizycznie symulowane AI (Łatwe, Średnie, Trudne) korzystające z tego samego silnika co gracze.',
+    },
+    carcassonne: {
+      title: 'Carcassonne',
+      subtitle: 'Big Box · Gra podstawowa + obowiązkowy dodatek',
+      players: '2–4 graczy',
+      duration: '20–45 min',
+      difficultyLabel: '6 dodatków',
+      description: 'Buduj średniowieczną Francję płytka po płytce. Wybierz wcześniej podstawkę z losowym lub wybranym dodatkiem (obowiązkowe) albo zestaw Karczmy i Katedry + Kupcy i Budowniczowie.',
+      rules: [
+        'Wybierz na start: Podstawka + 1 dodatek (Losowy, Rzeka, Opat, Katedry, Budowniczowie, Kopalnie Złota lub Mag i Wiedźma) albo Katedry + Budowniczowie.',
+        'W każdej turze dołóż pasującą płytkę (R obraca) i opcjonalnie postaw podwładnego lub specjalną figurkę na wolnym obszarze.',
+        'Ukończone drogi, miasta, klasztory i ogrody punktują od razu. Chłopi, towary i sztabki złota liczą się na koniec.',
+      ],
+      aiNote: 'Zawiera pełną talię 72 płytek podstawowych, 6 dodatków Big Box, boty AI i oryginalną instrukcję PDF.',
+    },
   },
 };

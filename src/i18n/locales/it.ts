@@ -382,5 +382,33 @@ export const IT: LocaleBundle = {
       ],
       aiNote: 'Include 10 mappe ufficiali, bot IA ed editor di mappe solo per l’amministratore.',
     },
+    pool: {
+      title: '8-Ball Pool',
+      subtitle: 'Biliardo fisico 240 Hz · Effetto & Spin',
+      players: '1–2 giocatori',
+      duration: '5–15 min',
+      difficultyLabel: 'WPA / BCA + Regole da bar',
+      description: 'Autentico biliardo da 9 piedi con fisica deterministica a 240 Hz, effetti reali, imboccature arrotondate, 5 temi tavolo, IA, multigiocatore locale, tavoli online, pratica e replay al rallentatore.',
+      rules: [
+        'Spacca dietro la linea; almeno 4 bilie devono toccare sponda o 1 deve entrare in buca.',
+        'Il tavolo resta aperto dopo lo spacco. Imbuca regolarmente una piena (1–7) o una rigata (9–15) per scegliere il tuo gruppo.',
+        'Completa il tuo gruppo, dichiara la buca per la bilia 8 e imbucala pulita senza fallo per vincere.',
+      ],
+      aiNote: 'IA simulata con la stessa fisica (Facile, Media, Difficile) dei giocatori umani.',
+    },
+    carcassonne: {
+      title: 'Carcassonne',
+      subtitle: 'Big Box · Base + espansione obbligatoria',
+      players: '2–4 giocatori',
+      duration: '20–45 min',
+      difficultyLabel: '6 espansioni',
+      description: 'Costruisci la Francia medievale tessera dopo tessera. Scegli in anticipo il gioco base con un’espansione casuale o specifica (obbligatoria) oppure Locande e Cattedrali + Commercianti e Costruttori.',
+      rules: [
+        'Scegli all’inizio: Base + 1 espansione (Casuale, Il Fiume, L’Abate, Cattedrali, Costruttori, Miniere d’Oro o Mago e Strega) o Cattedrali + Costruttori.',
+        'Piazza una tessera coerente per turno (R per ruotare) e schiera opzionalmente un seguace o una pedina speciale su un’area libera.',
+        'Strade, città, monasteri e giardini completati danno punti subito. Contadini, merci e lingotti contano a fine partita.',
+      ],
+      aiNote: 'Include il mazzo base da 72 tessere, 6 espansioni Big Box, bot IA e il regolamento PDF originale.',
+    },
   },
 };

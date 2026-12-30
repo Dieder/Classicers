@@ -70,6 +70,7 @@ export function getInitialStateForGame(gameType: GameType): AnyRoomState {
     case 'yahtzee':
     case 'encore':
     case 'catan':
+    case 'carcassonne':
     case 'breakout':
     case 'pacman':
     case 'suko':

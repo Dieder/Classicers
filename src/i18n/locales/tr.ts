@@ -382,5 +382,33 @@ export const TR: LocaleBundle = {
       ],
       aiNote: '10 resmi harita, akıllı botlar ve yalnızca yöneticiye açık harita düzenleyici içerir.',
     },
+    pool: {
+      title: '8-Ball Pool',
+      subtitle: '240 Hz fizik bilardo · Falso & Spin',
+      players: '1–2 oyuncu',
+      duration: '5–15 dk',
+      difficultyLabel: 'WPA / BCA + Bar Kuralları',
+      description: 'Deterministik 240 Hz fizik motorlu, gerçekçi takip/geri çekme/yan falso destekli, 5 masa temalı, yapay zeka, yerel, çevrimiçi oda, antrenman ve ağır çekim tekrarlı otantik 9-foot bilardo.',
+      rules: [
+        'Başlangıç çizgisinin gerisinden açılış vuruşu yap; en az 4 top banda değmeli veya 1 top cebe girmeli.',
+        'Açılıştan sonra masa açıktır. Grubunu belirlemek için kurallara uygun bir düz (1–7) veya çizgili (9–15) top sok.',
+        'Grubunu bitir, 8 numaralı top için cep seç ve faul yapmadan temiz şekilde sokarak kazan.',
+      ],
+      aiNote: 'Oyuncularla birebir aynı fizik motorunu kullanan Kolay, Orta ve Zor yapay zeka.',
+    },
+    carcassonne: {
+      title: 'Carcassonne',
+      subtitle: 'Big Box · Ana oyun + zorunlu genişleme',
+      players: '2–4 oyuncu',
+      duration: '20–45 dk',
+      difficultyLabel: '6 genişleme',
+      description: 'Ortaçağ güney Fransa’sını kare kare inşa et. Başlamadan önce ana oyun + 1 rastgele veya seçili genişleme (zorunlu) ya da Hanlar ve Katedraller + Tüccarlar ve Ustalar ikilisini seç.',
+      rules: [
+        'Başta seç: Ana oyun + 1 genişleme (Rastgele, Nehir, Başrahip, Katedraller, Ustalar, Altın Madenleri veya Büyücü ve Cadı) ya da Katedraller + Ustalar.',
+        'Her turda uyumlu bir karo yerleştir (döndürmek için R) ve isteğe bağlı olarak boş bir alana piyon veya özel figür koy.',
+        'Tamamlanan yollar, şehirler, manastırlar ve bahçeler hemen puan verir. Çiftçiler, mallar ve altın külçeleri oyun sonunda sayılır.',
+      ],
+      aiNote: '72 karoluk ana deste, 6 Big Box genişlemesi, akıllı botlar ve orijinal PDF kural kitapçığı içerir.',
+    },
   },
 };

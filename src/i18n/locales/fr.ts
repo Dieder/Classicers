@@ -382,5 +382,33 @@ export const FR: LocaleBundle = {
       ],
       aiNote: 'Inclut 10 cartes officielles Base & Marins, bots IA et éditeur de cartes réservé à l’admin.',
     },
+    pool: {
+      title: '8-Ball Pool',
+      subtitle: 'Billard physique 240 Hz · Effet & Rétro',
+      players: '1–2 joueurs',
+      duration: '5–15 min',
+      difficultyLabel: 'WPA / BCA + Règles de bar',
+      description: 'Billard authentique de 9 pieds avec physique déterministe à 240 Hz, effets coulé/rétro/latéraux réalistes, mâchoires de poches arrondies, 5 thèmes de table, IA, mode local, tables en ligne, entraînement et ralentis.',
+      rules: [
+        'Cassez derrière la ligne ; au moins 4 billes doivent toucher une bande ou 1 bille doit être empochée.',
+        'La table reste ouverte après la casse. Empochez une pleine (1–7) ou une rayée (9–15) pour choisir votre groupe.',
+        'Videz votre groupe, annoncez une poche pour la boule 8 et empochez-la proprement sans faute pour gagner.',
+      ],
+      aiNote: 'IA simulée par physique (Facile, Moyen, Difficile) utilisant exactement le même moteur que les joueurs.',
+    },
+    carcassonne: {
+      title: 'Carcassonne',
+      subtitle: 'Big Box · Jeu de base + extension obligatoire',
+      players: '2–4 joueurs',
+      duration: '20–45 min',
+      difficultyLabel: '6 extensions',
+      description: 'Bâtissez le sud de la France médiévale tuile par tuile. Choisissez au préalable le jeu de base avec une extension aléatoire ou précise (obligatoire) ou le duo Auberges et Cathédrales + Marchands et Bâtisseurs.',
+      rules: [
+        'Choisissez avant de commencer : Base + 1 extension (Aléatoire, La Rivière, L’Abbé, Cathédrales, Bâtisseurs, Mines d’Or ou Mage et Sorcière) ou Cathédrales + Bâtisseurs.',
+        'Posez une tuile correspondante par tour (R pour tourner) et placez éventuellement un meeple ou une figurine spéciale sur une zone libre.',
+        'Routes, villes, abbayes et jardins terminés rapportent aussitôt. Paysans, marchandises et lingots comptent en fin de partie.',
+      ],
+      aiNote: 'Comprend les 72 tuiles de base, 6 extensions Big Box, des bots IA et le livret de règles PDF original.',
+    },
   },
 };

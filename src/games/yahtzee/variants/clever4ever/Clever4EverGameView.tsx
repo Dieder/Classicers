@@ -223,7 +223,7 @@ export function Clever4EverGameView({
               }}
               className={`px-3 py-1 rounded-xl border text-xs flex items-center gap-2 cursor-pointer transition-all ${
                 isTurn
-                  ? 'bg-amber-400/20 border-amber-400 text-amber-100'
+                  ? 'bg-amber-400/40 border-amber-500 text-black font-semibold'
                   : 'bg-[#1A1C1E] border-white/15 text-slate-200 hover:border-white/40'
               } ${isDisplayed && isInspectingOpponent ? 'ring-2 ring-cyan-400 border-cyan-400' : ''}`}
               title={idx === viewingIdx ? 'Eigen scoreblad' : `Bekijk scoreblad van ${p.name}`}

@@ -382,5 +382,33 @@ export const PT: LocaleBundle = {
       ],
       aiNote: 'Inclui 10 mapas oficiais, bots IA e editor de mapas exclusivo para o administrador.',
     },
+    pool: {
+      title: '8-Ball Pool',
+      subtitle: 'Bilhar físico 240 Hz · Efeito & Spin',
+      players: '1–2 jogadores',
+      duration: '5–15 min',
+      difficultyLabel: 'WPA / BCA + Regras de bar',
+      description: 'Bilhar autêntico de 9 pés com física determinística a 240 Hz, efeito realista, caçapas arredondadas, 5 temas de mesa, IA, modo local, mesas online, treino e replays em câmara lenta.',
+      rules: [
+        'Dê a tacada inicial atrás da linha; pelo menos 4 bolas devem tocar a tabela ou 1 deve cair.',
+        'A mesa fica aberta após a saída. Encaçape legalmente uma lisa (1–7) ou listrada (9–15) para definir seu grupo.',
+        'Limpe seu grupo, indique a caçapa para a bola 8 e encaçape-a sem falta para vencer.',
+      ],
+      aiNote: 'IA simulada por física (Fácil, Médio, Difícil) usando exatamente o mesmo motor dos jogadores.',
+    },
+    carcassonne: {
+      title: 'Carcassonne',
+      subtitle: 'Big Box · Jogo base + expansão obrigatória',
+      players: '2–4 jogadores',
+      duration: '20–45 min',
+      difficultyLabel: '6 expansões',
+      description: 'Construa o sul da França medieval peça por peça. Escolha antes entre o jogo base com uma expansão aleatória ou específica (obrigatória) ou Estalagens e Catedrais + Comerciantes e Construtores.',
+      rules: [
+        'Escolha no início: Base + 1 expansão (Aleatória, O Rio, O Abade, Catedrais, Construtores, Minas de Ouro ou Mago e Bruxa) ou Catedrais + Construtores.',
+        'Coloque uma peça compatível por turno (R para girar) e opcionalmente posicione um meeple ou figura especial numa área livre.',
+        'Estradas, cidades, mosteiros e jardins concluídos pontuam na hora. Fazendeiros, mercadorias e ouro contam no final.',
+      ],
+      aiNote: 'Inclui as 72 peças base, 6 expansões Big Box, bots IA e o livro de regras PDF original.',
+    },
   },
 };

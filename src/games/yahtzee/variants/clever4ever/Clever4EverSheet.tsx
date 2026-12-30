@@ -4,7 +4,9 @@ import {
   C4_BLUE_COL_SCORES,
   C4_BLUE_ROW_BONUSES,
   C4_GREEN_BONUSES,
+  C4_GREY_COLS,
   C4_GREY_COL_SCORES,
+  C4_GREY_ROWS,
   C4_GREY_ZONES,
   C4_PINK_BONUSES,
   C4_PINK_PROGRESS_SCORES,
@@ -28,9 +30,15 @@ interface Clever4EverSheetProps {
 const iconOf = (b: { icon: BonusIconKind } | null | undefined): BonusIconKind | null => b?.icon ?? null;
 
 const SHADE_STYLE: Record<C4GreyShade, string> = {
-  white: 'bg-zinc-100 text-zinc-900 border-zinc-400',
-  light: 'bg-zinc-400 text-zinc-950 border-zinc-200',
-  dark: 'bg-zinc-700 text-white border-zinc-500',
+  white: 'bg-zinc-100 text-zinc-900',
+  light: 'bg-zinc-400 text-zinc-950',
+  dark: 'bg-zinc-600 text-white',
+};
+
+const SHADE_SWATCH: Record<C4GreyShade, string> = {
+  white: 'bg-zinc-100 border-zinc-400',
+  light: 'bg-zinc-400 border-zinc-200',
+  dark: 'bg-zinc-600 border-zinc-300',
 };
 
 export function Clever4EverSheet({
@@ -185,67 +193,117 @@ export function Clever4EverSheet({
         </section>
       </div>
 
-      {/* GREY (3x10 Connected polyomino sub-areas) */}
+      {/* GREY (4x16 Connected polyomino sub-areas matching official sheet) */}
       <section className="rounded-xl border border-zinc-400/70 bg-gradient-to-r from-zinc-800/80 to-zinc-950/90 p-2.5">
-        <div className="flex items-center justify-between mb-1">
+        <div className="flex items-center justify-between mb-1.5">
           <h3 className="font-display text-xs sm:text-sm font-bold text-zinc-100 flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm bg-zinc-400" />
-            Grijs <span className="font-normal text-[10px] text-zinc-300">(heel verbonden blok ≤ worp · 3 tinten = 3× vos!)</span>
+            Grijs <span className="font-normal text-[10px] text-zinc-300">(heel blok ≤ worp · 4× = kolompts · 3 tinten = 3× vos)</span>
           </h3>
           <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-zinc-950 text-zinc-100 border border-zinc-400/50">
             {scores.grey} pt
           </span>
         </div>
 
-        <div className="grid grid-cols-10 gap-1 mb-0.5">
-          {C4_GREY_COL_SCORES.map((pts, c) => (
-            <span key={c} className="text-[9px] font-mono font-bold text-center text-zinc-300">{pts}</span>
-          ))}
+        <div className="overflow-x-auto pb-0.5">
+          <div className="min-w-[460px]">
+            <div className="grid gap-0 mb-0.5" style={{ gridTemplateColumns: `repeat(${C4_GREY_COLS}, minmax(0, 1fr))` }}>
+              {C4_GREY_COL_SCORES.map((pts, c) => {
+                const colDone =
+                  sheet.grey[0][c] && sheet.grey[1][c] && sheet.grey[2][c] && sheet.grey[3][c];
+                return (
+                  <span
+                    key={c}
+                    className={`text-[9px] font-mono font-bold text-center leading-tight py-0.5 rounded-sm ${
+                      colDone ? 'text-emerald-300' : 'text-zinc-200'
+                    }`}
+                  >
+                    {pts}
+                  </span>
+                );
+              })}
+            </div>
+
+            <div
+              className="grid gap-0 rounded overflow-hidden border-2 border-zinc-900"
+              style={{ gridTemplateColumns: `repeat(${C4_GREY_COLS}, minmax(0, 1fr))` }}
+            >
+              {Array.from({ length: C4_GREY_ROWS }).map((_, r) =>
+                Array.from({ length: C4_GREY_COLS }).map((__, c) => {
+                  const zone = getC4GreyZoneAt(r, c)!;
+                  const marked = sheet.grey[r][c];
+                  const target = findG(zone.id);
+                  const bonusHere = zone.bonuses.find((b) => b.row === r && b.col === c)?.def ?? null;
+                  const isFirstCell = zone.cells[0][0] === r && zone.cells[0][1] === c;
+                  const isStarterEmpty =
+                    Boolean(zone.starter) && !sheet.grey.some((row) => row.some(Boolean));
+
+                  const sameTop = r > 0 && getC4GreyZoneAt(r - 1, c)?.id === zone.id;
+                  const sameBot = r < C4_GREY_ROWS - 1 && getC4GreyZoneAt(r + 1, c)?.id === zone.id;
+                  const sameLeft = c > 0 && getC4GreyZoneAt(r, c - 1)?.id === zone.id;
+                  const sameRight = c < C4_GREY_COLS - 1 && getC4GreyZoneAt(r, c + 1)?.id === zone.id;
+
+                  const borderCls = [
+                    sameTop ? 'border-t border-t-black/20' : isStarterEmpty ? 'border-t-2 border-t-red-500' : 'border-t-2 border-t-zinc-950',
+                    sameBot ? 'border-b border-b-black/20' : isStarterEmpty ? 'border-b-2 border-b-red-500' : 'border-b-2 border-b-zinc-950',
+                    sameLeft ? 'border-l border-l-black/20' : isStarterEmpty ? 'border-l-2 border-l-red-500' : 'border-l-2 border-l-zinc-950',
+                    sameRight ? 'border-r border-r-black/20' : isStarterEmpty ? 'border-r-2 border-r-red-500' : 'border-r-2 border-r-zinc-950',
+                  ].join(' ');
+
+                  return (
+                    <button
+                      key={`${r}-${c}`}
+                      type="button"
+                      disabled={!target}
+                      onClick={() => target && onPickTarget(target)}
+                      title={`Blok (${zone.cells.length} vak${zone.cells.length === 1 ? '' : 'ken'}) · ${
+                        zone.shade === 'white' ? 'Wit' : zone.shade === 'light' ? 'Lichtgrijs' : 'Donkergrijs'
+                      }`}
+                      className={`relative h-7 flex items-center justify-center transition-all ${borderCls} ${
+                        marked
+                          ? 'bg-emerald-500 text-slate-950'
+                          : target
+                            ? `${SHADE_STYLE[zone.shade]} ring-1 ring-inset ring-amber-300 brightness-110 cursor-pointer hover:brightness-125`
+                            : `${SHADE_STYLE[zone.shade]} cursor-default`
+                      }`}
+                    >
+                      {marked ? (
+                        <Check className="w-3.5 h-3.5 stroke-[3]" />
+                      ) : bonusHere ? (
+                        <BonusIcon kind={bonusHere.icon} size="xs" />
+                      ) : isFirstCell && target ? (
+                        <span className="text-[9px] font-mono font-black opacity-85">{zone.cells.length}</span>
+                      ) : null}
+                      {!marked && target && !bonusHere && !isFirstCell && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-400/90" />
+                      )}
+                      {!marked && !bonusHere && !target && isFirstCell && (
+                        <span className="text-[8px] font-mono font-bold opacity-45">{zone.cells.length}</span>
+                      )}
+                    </button>
+                  );
+                }),
+              )}
+            </div>
+          </div>
         </div>
-        <div className="grid grid-cols-10 gap-1">
-          {[0, 1, 2].map((r) =>
-            [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((c) => {
-              const zone = getC4GreyZoneAt(r, c)!;
-              const marked = sheet.grey[r][c];
-              const target = findG(zone.id);
-              const bonusHere = zone.bonus && zone.bonus.row === r && zone.bonus.col === c ? zone.bonus.def : null;
+
+        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[9.5px] text-zinc-300">
+          <div className="flex items-center gap-3">
+            {(['white', 'light', 'dark'] as C4GreyShade[]).map((sh) => {
+              const done = C4_GREY_ZONES.filter((z) => z.shade === sh).every((z) => z.cells.every(([r, c]) => sheet.grey[r][c]));
               return (
-                <button
-                  key={`${r}-${c}`}
-                  type="button"
-                  disabled={!target}
-                  onClick={() => target && onPickTarget(target)}
-                  className={`h-7 rounded-md border flex items-center justify-center transition-all ${
-                    marked
-                      ? 'bg-emerald-500 border-white text-slate-950'
-                      : target
-                        ? `${SHADE_STYLE[zone.shade]} ring-2 ring-amber-300 scale-[1.03] cursor-pointer`
-                        : `${SHADE_STYLE[zone.shade]} ${zone.starter ? 'border-red-400/80' : ''} cursor-default`
-                  }`}
-                >
-                  {marked ? (
-                    <Check className="w-3.5 h-3.5 stroke-[3]" />
-                  ) : bonusHere ? (
-                    <BonusIcon kind={bonusHere.icon} size="xs" />
-                  ) : (
-                    <span className="text-[8.5px] opacity-60 font-mono">{zone.cells.length}</span>
-                  )}
-                </button>
+                <span key={sh} className="inline-flex items-center gap-1">
+                  <span className={`w-3 h-3 rounded-sm border ${SHADE_SWATCH[sh]}`} />
+                  {sh === 'white' ? 'Wit' : sh === 'light' ? 'Licht' : 'Donker'}
+                  <BonusIcon kind="fox" size="xs" className={done ? 'ring-1 ring-amber-300' : 'opacity-40'} />
+                </span>
               );
-            }),
-          )}
-        </div>
-        <div className="mt-1.5 flex items-center gap-2 text-[9.5px] text-zinc-300">
-          {(['white', 'light', 'dark'] as C4GreyShade[]).map((sh) => {
-            const done = C4_GREY_ZONES.filter((z) => z.shade === sh).every((z) => z.cells.every(([r, c]) => sheet.grey[r][c]));
-            return (
-              <span key={sh} className="inline-flex items-center gap-1">
-                <span className={`w-3 h-3 rounded-sm border ${SHADE_STYLE[sh]}`} />
-                {sh === 'white' ? 'Wit' : sh === 'light' ? 'Licht' : 'Donker'}
-                <BonusIcon kind="fox" size="xs" className={done ? 'ring-1 ring-amber-300' : 'opacity-40'} />
-              </span>
-            );
-          })}
+            })}
+          </div>
+          <span className="text-[9px] font-mono text-zinc-400">
+            4× X in kolom = kolomscore · start links (rood)
+          </span>
         </div>
       </section>
 

@@ -41,7 +41,7 @@ export interface C4Sheet {
   yellow: (number | null)[][];
   /** 6x6 intersection grid: row = blue-1, col = white-1 */
   blue: boolean[][];
-  /** 3 rows x 10 cols crossed state */
+  /** 4 rows x 16 cols crossed state */
   grey: boolean[][];
   /** 8 split-triangle pairs filled left-to-right independently */
   greenTop: (number | null)[];
@@ -108,7 +108,9 @@ export const C4_COLOR_LABELS: Record<C4Color, string> = {
 
 export const C4_YELLOW_COL_BONUSES = [10, 10, 15, 15, 20];
 export const C4_BLUE_COL_SCORES = [6, 7, 8, 9, 10, 11];
-export const C4_GREY_COL_SCORES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+export const C4_GREY_ROWS = 4;
+export const C4_GREY_COLS = 16;
+export const C4_GREY_COL_SCORES = [1, 2, 3, 4, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11];
 export const C4_PINK_PROGRESS_SCORES = [0, 2, 4, 6, 9, 12, 15, 19, 23, 27, 32];
 
 type C4BonusDef =
@@ -139,28 +141,158 @@ export const C4_BLUE_ROW_BONUSES: C4BonusDef[] = [B.grn, B.pnk, B.yel, B.extra, 
 export const C4_GREEN_BONUSES: (C4BonusDef | null)[] = [B.polish, B.blu, B.grn, B.yel, B.pnk, B.extra, B.gry, B.fox];
 export const C4_PINK_BONUSES: (C4BonusDef | null)[] = [null, B.grn, B.extra, B.polish, B.blu, B.yel, B.reroll, B.fox, B.pnk, B.fox];
 
+export interface C4GreyBonusDef {
+  row: number;
+  col: number;
+  def: C4BonusDef;
+}
+
 export interface C4GreyZone {
   id: number;
   shade: C4GreyShade;
   cells: [number, number][]; // [row, col]
   starter?: boolean;
-  bonus?: { row: number; col: number; def: C4BonusDef };
+  bonuses: C4GreyBonusDef[];
 }
 
-/** Partition of 3x10 grey grid into connected polyomino sub-areas matching PDF p.7 */
+/**
+ * Exact 4x16 Clever 4Ever grey area partition into 20 connected polyomino zones
+ * (64 cells total; W=19, L=24, D=21; every zone size 1..6).
+ * Starters on far left: zone 0 (dark, size 1, polishSilver) & zone 1 (light, size 4, reroll).
+ */
 export const C4_GREY_ZONES: C4GreyZone[] = [
-  { id: 0, shade: 'dark', cells: [[0, 0], [1, 0]], starter: true },
-  { id: 1, shade: 'white', cells: [[2, 0], [2, 1]], starter: true, bonus: { row: 2, col: 0, def: B.polish } },
-  { id: 2, shade: 'light', cells: [[0, 1], [1, 1], [0, 2]] },
-  { id: 3, shade: 'dark', cells: [[1, 2], [2, 2], [2, 3]] },
-  { id: 4, shade: 'white', cells: [[0, 3], [1, 3], [0, 4]], bonus: { row: 0, col: 3, def: B.grn } },
-  { id: 5, shade: 'light', cells: [[1, 4], [2, 4], [1, 5]], bonus: { row: 2, col: 4, def: B.reroll } },
-  { id: 6, shade: 'dark', cells: [[0, 5], [0, 6], [1, 6]], bonus: { row: 0, col: 5, def: B.extra } },
-  { id: 7, shade: 'white', cells: [[2, 5], [2, 6], [2, 7]], bonus: { row: 2, col: 6, def: B.yel } },
-  { id: 8, shade: 'light', cells: [[0, 7], [1, 7], [0, 8]], bonus: { row: 0, col: 7, def: B.polish } },
-  { id: 9, shade: 'dark', cells: [[1, 8], [2, 8], [1, 9]], bonus: { row: 1, col: 8, def: B.blu } },
-  { id: 10, shade: 'white', cells: [[0, 9]], bonus: { row: 0, col: 9, def: B.pnk } },
-  { id: 11, shade: 'light', cells: [[2, 9]], bonus: { row: 2, col: 9, def: B.polish } },
+  // Far-left starters
+  {
+    id: 0,
+    shade: 'dark',
+    cells: [[0, 0]],
+    starter: true,
+    bonuses: [{ row: 0, col: 0, def: B.polish }],
+  },
+  {
+    id: 1,
+    shade: 'light',
+    cells: [[1, 0], [2, 0], [2, 1], [3, 0]],
+    starter: true,
+    bonuses: [{ row: 3, col: 0, def: B.reroll }],
+  },
+
+  // White zones (7 zones, 19 cells)
+  {
+    id: 2,
+    shade: 'white',
+    cells: [[0, 1], [0, 2], [1, 1], [1, 2], [2, 2], [2, 3]],
+    bonuses: [{ row: 2, col: 3, def: B.pnk }],
+  },
+  {
+    id: 3,
+    shade: 'white',
+    cells: [[0, 7], [0, 8], [1, 7], [1, 8], [1, 9]],
+    bonuses: [{ row: 1, col: 7, def: B.reroll }],
+  },
+  {
+    id: 4,
+    shade: 'white',
+    cells: [[2, 6], [3, 6]],
+    bonuses: [],
+  },
+  {
+    id: 5,
+    shade: 'white',
+    cells: [[2, 11], [3, 10], [3, 11]],
+    bonuses: [{ row: 3, col: 11, def: B.yel }],
+  },
+  {
+    id: 6,
+    shade: 'white',
+    cells: [[1, 13]],
+    bonuses: [],
+  },
+  {
+    id: 7,
+    shade: 'white',
+    cells: [[2, 14]],
+    bonuses: [],
+  },
+  {
+    id: 8,
+    shade: 'white',
+    cells: [[3, 13]],
+    bonuses: [],
+  },
+
+  // Light grey zones (6 more zones -> 7 total, 24 cells)
+  {
+    id: 9,
+    shade: 'light',
+    cells: [[0, 3], [0, 4], [0, 5], [0, 6], [1, 6]],
+    bonuses: [{ row: 0, col: 5, def: B.grn }],
+  },
+  {
+    id: 10,
+    shade: 'light',
+    cells: [[0, 9], [0, 10], [1, 10], [2, 9], [2, 10], [3, 9]],
+    bonuses: [{ row: 2, col: 9, def: B.polish }],
+  },
+  {
+    id: 11,
+    shade: 'light',
+    cells: [[0, 12], [0, 13], [1, 12], [2, 12], [2, 13], [3, 12]],
+    bonuses: [
+      { row: 0, col: 12, def: B.polish },
+      { row: 2, col: 13, def: B.blu },
+    ],
+  },
+  {
+    id: 12,
+    shade: 'light',
+    cells: [[2, 4]],
+    bonuses: [],
+  },
+  {
+    id: 13,
+    shade: 'light',
+    cells: [[3, 3]],
+    bonuses: [],
+  },
+  {
+    id: 14,
+    shade: 'light',
+    cells: [[3, 14]],
+    bonuses: [{ row: 3, col: 14, def: B.polish }],
+  },
+
+  // Dark grey zones (5 more zones -> 6 total, 21 cells)
+  {
+    id: 15,
+    shade: 'dark',
+    cells: [[1, 3], [1, 4], [1, 5], [2, 5], [3, 4], [3, 5]],
+    bonuses: [{ row: 2, col: 5, def: B.polish }],
+  },
+  {
+    id: 16,
+    shade: 'dark',
+    cells: [[3, 1], [3, 2]],
+    bonuses: [],
+  },
+  {
+    id: 17,
+    shade: 'dark',
+    cells: [[2, 7], [2, 8], [3, 7], [3, 8]],
+    bonuses: [{ row: 3, col: 7, def: B.extra }],
+  },
+  {
+    id: 18,
+    shade: 'dark',
+    cells: [[0, 11], [1, 11]],
+    bonuses: [],
+  },
+  {
+    id: 19,
+    shade: 'dark',
+    cells: [[0, 14], [0, 15], [1, 14], [1, 15], [2, 15], [3, 15]],
+    bonuses: [{ row: 1, col: 15, def: B.grn }],
+  },
 ];
 
 export function getC4GreyZoneAt(r: number, c: number): C4GreyZone | undefined {
@@ -183,7 +315,7 @@ export function createC4Sheet(): C4Sheet {
   return {
     yellow: Array.from({ length: 3 }, () => Array(5).fill(null)),
     blue: Array.from({ length: 6 }, () => Array(6).fill(false)),
-    grey: Array.from({ length: 3 }, () => Array(10).fill(false)),
+    grey: Array.from({ length: C4_GREY_ROWS }, () => Array(C4_GREY_COLS).fill(false)),
     greenTop: Array(8).fill(null),
     greenBottom: Array(8).fill(null),
     pink: Array(10).fill(null),
@@ -238,8 +370,8 @@ export function computeC4Scores(sheet: C4Sheet) {
   blue += blueAntiDiag;
 
   let grey = 0;
-  for (let c = 0; c < 10; c++) {
-    if (sheet.grey[0][c] && sheet.grey[1][c] && sheet.grey[2][c]) {
+  for (let c = 0; c < C4_GREY_COLS; c++) {
+    if (sheet.grey[0][c] && sheet.grey[1][c] && sheet.grey[2][c] && sheet.grey[3][c]) {
       grey += C4_GREY_COL_SCORES[c];
     }
   }
@@ -401,7 +533,7 @@ function isGreyZoneAdjacent(sheet: C4Sheet, zone: C4GreyZone): boolean {
     for (const [dr, dc] of dirs) {
       const nr = r + dr;
       const nc = c + dc;
-      if (nr >= 0 && nr < 3 && nc >= 0 && nc < 10 && sheet.grey[nr][nc]) return true;
+      if (nr >= 0 && nr < C4_GREY_ROWS && nc >= 0 && nc < C4_GREY_COLS && sheet.grey[nr][nc]) return true;
     }
   }
   return false;
@@ -536,7 +668,9 @@ function applyTargetToSheet(
     const zone = C4_GREY_ZONES.find((z) => z.id === target.greyZoneId);
     if (!zone) return;
     for (const [r, c] of zone.cells) sheet.grey[r][c] = true;
-    if (zone.bonus) grantBonus(sheet, queue, `g-z-${zone.id}`, zone.bonus.def, events, nextId);
+    for (const b of zone.bonuses) {
+      grantBonus(sheet, queue, `g-z-${zone.id}-${b.row}-${b.col}`, b.def, events, nextId);
+    }
     // Check if entire shade is complete -> Fox!
     for (const shade of ['white', 'light', 'dark'] as C4GreyShade[]) {
       const done = C4_GREY_ZONES.filter((z) => z.shade === shade).every((z) => z.cells.every(([r, c]) => sheet.grey[r][c]));

@@ -381,5 +381,33 @@ export const DE: LocaleBundle = {
       ],
       aiNote: 'Enthält 10 offizielle Basis- & Seefahrer-Karten, KI-Bots und einen Admin-Karteneditor.',
     },
+    pool: {
+      title: '8-Ball Pool',
+      subtitle: '240-Hz-Physik-Billard · Effet & Spin',
+      players: '1–2 Spieler',
+      duration: '5–15 Min.',
+      difficultyLabel: 'WPA / BCA + Barregeln',
+      description: 'Authentisches 9-Fuß-Billard mit deterministischer 240-Hz-Physik, realistischem Vorlauf-, Rücklauf- und Seiten-Effet, abgerundeten Tascheneinläufen, 5 Tischthemen, KI-Gegnern, lokalem Mehrspielermodus, Online-Tischen, Training und Zeitlupen-Wiederholungen.',
+      rules: [
+        'Anstoß hinter der Kopflinie; mindestens 4 Objektkugeln müssen eine Bande berühren oder 1 Kugel muss fallen.',
+        'Nach dem Break ist der Tisch offen. Versenke korrekt eine Volle (1–7) oder Halbe (9–15), um deine Gruppe zu wählen.',
+        'Räume deine Gruppe ab, wähle eine Tasche für die 8 und versenke sie sauber ohne Foul, um zu gewinnen.',
+      ],
+      aiNote: 'Physiksimulierte KI (Leicht, Mittel, Schwer) mit exakt derselben Stoß-Engine wie menschliche Spieler.',
+    },
+    carcassonne: {
+      title: 'Carcassonne',
+      subtitle: 'Big Box · Grundspiel + Pflicht-Erweiterung',
+      players: '2–4 Spieler',
+      duration: '20–45 Min.',
+      difficultyLabel: '6 Erweiterungen',
+      description: 'Baue Südfrankreich Plättchen für Plättchen auf. Wähle vorab das Grundspiel mit einer zufälligen oder ausgewählten Erweiterung (Pflicht) oder die Klassiker-Kombination Wirtshäuser & Kathedralen + Händler & Baumeister.',
+      rules: [
+        'Wähle vor dem Start: Grundspiel + 1 Erweiterung (Zufällig, Der Fluss, Der Abt, Kathedralen, Baumeister, Goldminen oder Magier & Hexe) oder Kathedralen + Baumeister.',
+        'Lege pro Zug ein passendes Plättchen an (R zum Drehen) und setze optional einen Gefolgsmann oder eine Sonderfigur auf ein freies Gebiet.',
+        'Abgeschlossene Straßen, Städte, Klöster und Gärten werten sofort. Bauern, Waren und Goldbarren zählen am Spielende.',
+      ],
+      aiNote: 'Mit komplettem 72-Plättchen-Grundspiel, 6 Big-Box-Erweiterungen, cleveren KI-Bots und dem Original-Regelheft.',
+    },
   },
 };

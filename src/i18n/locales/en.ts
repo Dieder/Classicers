@@ -245,7 +245,7 @@ export const EN: LocaleBundle = {
       rules: [
         'Pretty Clever & Twice as Clever: Yellow, Blue, Green, Orange/Pink, Purple/Silver with silver tray, round bonuses, and foxes.',
         'Clever Cubed: Yellow (roll I/II/III), Turquoise (matching dice = extra crosses), Blue (center 7), Brown, and Pink.',
-        'Clever 4Ever: 3-row Yellow (±), 6×6 Blue, Gray blocks, Green & Pink with polish silver (±1).',
+        'Clever 4Ever: 3-row Yellow (±), 6×6 Blue, 4×16 Gray blocks, Green & Pink with polish silver (±1).',
       ],
       aiNote: 'Includes 3D dice cup, click-on-felt rolling, opponent scorecard viewer, and AI bots.',
     },
@@ -394,6 +394,20 @@ export const EN: LocaleBundle = {
         'Clear your group, tap a pocket to call the 8-ball shot, and pocket it cleanly without scratching to win.',
       ],
       aiNote: 'Physics-simulated Easy, Medium, and Hard AI using the exact same shot engine as players.',
+    },
+    carcassonne: {
+      title: 'Carcassonne',
+      subtitle: 'Big Box · Mandatory expansion mode',
+      players: '2–4 players',
+      duration: '20–45 min',
+      difficultyLabel: '6 expansions',
+      description: 'Build medieval southern France tile by tile. Choose beforehand between Base Game + 1 random expansion (mandatory) or Base Game + Inns & Cathedrals + Traders & Builders.',
+      rules: [
+        'Choose before starting: Base Game + 1 random expansion (River, Abbot, Inns & Cathedrals, Traders & Builders, Gold Mines, or Mage & Witch) or Inns & Cathedrals + Traders & Builders.',
+        'Place one matching tile each turn (press R to rotate) and optionally deploy a meeple or special figure on an unoccupied feature.',
+        'Completed roads, cities, monasteries, and gardens score immediately. Farmers, trade goods, and gold ingots score at game end.',
+      ],
+      aiNote: 'Complete 72-tile base deck, 6 Big Box expansions, smart AI bots, and the attached Big Box rulebook PDF.',
     },
   },
 };

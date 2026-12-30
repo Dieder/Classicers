@@ -282,6 +282,24 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     aiNote: 'Physics-simulated Easy, Medium, and Hard AI using the exact same shot engine as players.',
     category: 'boardgame',
   },
+  {
+    id: 'carcassonne',
+    title: 'Carcassonne',
+    subtitle: 'Big Box · Basisspel + verplichte uitbreiding',
+    players: '2–4 players',
+    duration: '20–45 min',
+    difficultyLabel: '6 uitbreidingen',
+    image: '/src/assets/images/game_carcassonne_card_1798552147397.jpg',
+    description:
+      'Bouw middeleeuws Zuid-Frankrijk tegel voor tegel. Kies vooraf het basisspel met één willekeurige uitbreiding (verplicht) of speel de klassieke combinatie Kathedralen & Herbergen + Koopmannen & Bouwmeesters.',
+    rules: [
+      'Kies vooraf: Basisspel + 1 willekeurige uitbreiding (De Rivier, De Abt, Kathedralen, Bouwers, Goudmijnen of Tovenaar & Heks) óf Kathedralen + Bouwers.',
+      'Plaats elke beurt een aansluitende tegel (R om te draaien) en zet optioneel een horige of speciaal figuur op een vrij gebied.',
+      'Voltooide wegen, steden, kloosters en tuinen scoren direct. Boeren, handelswaren en goudstaven tellen aan het einde mee.',
+    ],
+    aiNote: 'Inclusief volledige 72-tegel basisset, 6 Big Box uitbreidingen, slimme AI bots en het originele regelboek.',
+    category: 'boardgame',
+  },
 ];
 
 export function getGameById(id: GameType): GameCatalogItem {

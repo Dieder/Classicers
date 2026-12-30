@@ -16,7 +16,8 @@ export type GameType =
   | 'bookworm'
   | 'blockdrop'
   | 'pool'
-  | 'catan';
+  | 'catan'
+  | 'carcassonne';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type RoomVisibility = 'public' | 'invite';
 export type RoomStatus = 'waiting' | 'playing' | 'finished' | 'abandoned';

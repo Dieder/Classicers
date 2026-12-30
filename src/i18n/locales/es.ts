@@ -382,5 +382,33 @@ export const ES: LocaleBundle = {
       ],
       aiNote: 'Incluye 10 mapas oficiales, bots inteligentes y editor de mapas exclusivo para el admin.',
     },
+    pool: {
+      title: '8-Ball Pool',
+      subtitle: 'Billar físico a 240 Hz · Efecto y retroceso',
+      players: '1–2 jugadores',
+      duration: '5–15 min',
+      difficultyLabel: 'WPA / BCA + Reglas de bar',
+      description: 'Billar auténtico de 9 pies con física determinista a 240 Hz, efecto realista, troneras redondeadas, 5 temas de mesa, rivales IA, modo local, mesas online, práctica y repeticiones a cámara lenta.',
+      rules: [
+        'Saca desde detrás de la línea; al menos 4 bolas deben tocar banda o 1 debe entrar en tronera.',
+        'La mesa queda abierta tras el saque. Emboca legalmente una lisa (1–7) o rayada (9–15) para elegir tu grupo.',
+        'Despeja tu grupo, marca una tronera para la bola 8 y embócala limpiamente sin cometer falta para ganar.',
+      ],
+      aiNote: 'IA simulada por física (Fácil, Media, Difícil) usando el mismo motor exacto que los jugadores.',
+    },
+    carcassonne: {
+      title: 'Carcassonne',
+      subtitle: 'Big Box · Juego base + expansión obligatoria',
+      players: '2–4 jugadores',
+      duration: '20–45 min',
+      difficultyLabel: '6 expansiones',
+      description: 'Construye el sur de Francia medieval loseta a loseta. Elige antes de empezar entre el juego base con una expansión aleatoria o elegida (obligatoria) o la combinación Posadas y Catedrales + Constructores y Comerciantes.',
+      rules: [
+        'Elige al inicio: Base + 1 expansión (Aleatoria, El Río, El Abad, Catedrales, Constructores, Minas de Oro o Mago y Bruja) o Catedrales + Constructores.',
+        'Coloca una loseta coincidente por turno (R para girar) y opcionalmente sitúa un meeple o figura especial en una zona libre.',
+        'Caminos, ciudades, monasterios y jardines completados puntúan al instante. Granjeros, mercancías y lingotes puntúan al final.',
+      ],
+      aiNote: 'Incluye el mazo base de 72 losetas, 6 expansiones Big Box, bots IA y el reglamento PDF original.',
+    },
   },
 };

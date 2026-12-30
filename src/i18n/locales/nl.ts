@@ -246,7 +246,7 @@ export const NL: LocaleBundle = {
       rules: [
         'Pretty Clever & Dobbel zo Clever: Geel, Blauw, Groen, Oranje/Roze, Paars/Zilver met Zilveren dienblad, rondebonussen en vossen.',
         'Clever tot derde macht: Geel (worp I/II/III), Turquoise (gelijke stenen = extra kruisjes), Blauw (midden 7), Bruin en Roze.',
-        'Clever 4Ever: 3-rijig Geel (±), 6×6 Blauw, Grijze blokken, Groen & Roze met Zilver polijsten (±1).',
+        'Clever 4Ever: 3-rijig Geel (±), 6×6 Blauw, 4×16 Grijze blokken, Groen & Roze met Zilver polijsten (±1).',
       ],
       aiNote: 'Met 3D-dobbelbeker, klik-op-het-kleed om te gooien, scorebladen van tegenstanders en AI-bots.',
     },
@@ -381,6 +381,34 @@ export const NL: LocaleBundle = {
         'Bij een 7 verplaats je de Struikrover (of Piraat). Behaal de Langste Handelsroute, Grootste Riddermacht en eilandbonussen voor de overwinningspunten.',
       ],
       aiNote: 'Met 10 officiële Basis- & Zeevaarders-kaarten, slimme bots en een kaarteditor alleen voor de beheerder.',
+    },
+    pool: {
+      title: '8-Ball Pool',
+      subtitle: '240 Hz fysica biljart · Effect & English',
+      players: '1–2 spelers',
+      duration: '5–15 min',
+      difficultyLabel: 'WPA / BCA + Barregels',
+      description: 'Authentiek 9-voets biljart met deterministische 240 Hz fysica, realistisch doorloop-, trek- en zij-effect, afgeronde pocketbekken, 5 tafelthema’s, AI-tegenstanders, lokaal, online tafels, oefening en slow-motion herhalingen.',
+      rules: [
+        'Stoot af vanaf de kopschotlijn; minstens 4 ballen moeten een band raken of er moet er 1 worden gepot.',
+        'Na de break is de tafel open. Pot geldig een hele (1–7) of halve (9–15) bal om je groep te claimen.',
+        'Speel je groep weg, tik een pocket aan om de 8-ball te noemen en pot hem zuiver zonder scratch om te winnen.',
+      ],
+      aiNote: 'Fysisch gesimuleerde AI (Makkelijk, Gemiddeld, Moeilijk) met exact dezelfde motor als spelers.',
+    },
+    carcassonne: {
+      title: 'Carcassonne',
+      subtitle: 'Big Box · Basisspel + verplichte uitbreiding',
+      players: '2–4 spelers',
+      duration: '20–45 min',
+      difficultyLabel: '6 uitbreidingen',
+      description: 'Bouw middeleeuws Zuid-Frankrijk tegel voor tegel. Kies vooraf het basisspel met één willekeurige of gekozen uitbreiding (verplicht) óf de klassieke combinatie Kathedralen & Herbergen + Koopmannen & Bouwmeesters.',
+      rules: [
+        'Kies vooraf: Basisspel + 1 uitbreiding (Willekeurig, De Rivier, De Abt, Kathedralen, Bouwers, Goudmijnen of Tovenaar & Heks) óf Kathedralen + Bouwers.',
+        'Plaats elke beurt een aansluitende tegel (R om te draaien) en zet optioneel een horige of speciaal figuur op een vrij gebied.',
+        'Voltooide wegen, steden, kloosters en tuinen scoren direct. Boeren, handelswaren en goudstaven tellen aan het einde mee.',
+      ],
+      aiNote: 'Inclusief volledige 72-tegel basisset, 6 Big Box uitbreidingen, slimme AI-bots en het originele regelboek.',
     },
   },
 };
