@@ -1,206 +1,184 @@
-import type { BonusIconKind } from '../yahtzee/rollchain/BonusIcon';
+import {
+  ENCORE_COL_LABELS,
+  ENCORE_COL_SCORES_FIRST,
+  ENCORE_COL_SCORES_OTHER,
+  ENCORE_COLORS,
+  ENCORE_COLOR_LABELS,
+  ENCORE_COLS,
+  ENCORE_LEVELS,
+  ENCORE_ROW_BONUSES,
+  ENCORE_ROW_LABELS,
+  ENCORE_ROWS,
+  ENCORE_SPECIAL_LABELS,
+  ENCORE_START_COL,
+  getLevelConfig,
+} from './config/levels';
+import { generateRandomBoard } from './boards/generator';
+import { getPresetBoardForLevel } from './boards/layouts';
+import { validateBoard } from './boards/validator';
+import {
+  computeScoresOnBoard,
+  getContiguousColorBlockOnBoard,
+  getSoloRank,
+  validateSelectionOnBoard,
+} from './rules/classic';
+import { rollColorAndNumberDice, rollPassCombo } from './rules/dice';
+import { computeEncoreHint } from './rules/hints';
+import { applyV2HeartSpecial, getSpecialDieAvailability, resolveV2RowCompletion } from './rules/v2';
+import {
+  advanceDiamondProgress,
+  advancePassTrack,
+  checkV3Intersections,
+  countPassMatches,
+  createInitialXTokens,
+  getJokerProgressionStats,
+  getRemainingXTokens,
+  getRemovedXTokens,
+  removeOneXToken,
+} from './rules/v3';
+import type {
+  EncoreAnimationState,
+  EncoreBoardCell,
+  EncoreBoardData,
+  EncoreColor,
+  EncoreColorDie,
+  EncoreColorDieFace,
+  EncoreEvent,
+  EncoreHintSuggestion,
+  EncoreHistorySnapshot,
+  EncoreLevelConfig,
+  EncoreLevelId,
+  EncoreNumberDie,
+  EncorePlayer,
+  EncoreRowBonus,
+  EncoreRuleset,
+  EncoreSelectionMode,
+  EncoreSheet,
+  EncoreSpecialFace,
+  EncoreState,
+  EncoreVariant,
+} from './types';
 
-export type EncoreVariant = 'classic' | 'encore2';
-export type EncoreColor = 'green' | 'yellow' | 'blue' | 'pink' | 'orange';
-export type EncoreColorDieFace = EncoreColor | 'joker';
-export type EncoreSpecialFace = 'bomb' | 'heart' | 'stars' | 'threeInRow' | 'colorBlock';
-export type EncoreRowBonus = 'bomb' | 'specialDie' | 'heart';
-
-export interface EncoreColorDie {
-  id: number;
-  face: EncoreColorDieFace;
-  usedByActive: boolean;
-}
-
-export interface EncoreNumberDie {
-  id: number;
-  value: number; // 1..5, or 0 = '?' joker
-  usedByActive: boolean;
-}
-
-export interface EncoreEvent {
-  id: number;
-  icon: BonusIconKind;
-  label: string;
-  detail: string;
-}
-
-export interface EncoreCell {
-  row: number;
-  col: number;
-  color: EncoreColor;
-  hasStar: boolean;
-  hasGoldenDie: boolean;
-}
-
-export const ENCORE_ROWS = 7; // P..V
-export const ENCORE_COLS = 15; // A..O
-export const ENCORE_START_COL = 7; // H
-export const ENCORE_ROW_LABELS = ['P', 'Q', 'R', 'S', 'T', 'U', 'V'];
-export const ENCORE_COL_LABELS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'];
-export const ENCORE_COL_SCORES_FIRST = [5, 3, 3, 3, 2, 2, 2, 1, 2, 2, 2, 3, 3, 3, 5];
-export const ENCORE_COL_SCORES_OTHER = [3, 2, 2, 2, 1, 1, 1, 0, 1, 1, 1, 2, 2, 2, 3];
-export const ENCORE_COLORS: EncoreColor[] = ['green', 'yellow', 'blue', 'pink', 'orange'];
-
-export const ENCORE_ROW_BONUSES: EncoreRowBonus[] = [
-  'bomb',
-  'specialDie',
-  'heart',
-  'specialDie',
-  'bomb',
-  'heart',
-  'specialDie',
-];
-
-const COLOR_CHAR_MAP: Record<string, EncoreColor> = {
-  G: 'green',
-  Y: 'yellow',
-  B: 'blue',
-  P: 'pink',
-  O: 'orange',
+export {
+  ENCORE_COL_LABELS,
+  ENCORE_COL_SCORES_FIRST,
+  ENCORE_COL_SCORES_OTHER,
+  ENCORE_COLORS,
+  ENCORE_COLOR_LABELS,
+  ENCORE_COLS,
+  ENCORE_LEVELS,
+  ENCORE_ROW_BONUSES,
+  ENCORE_ROW_LABELS,
+  ENCORE_ROWS,
+  ENCORE_SPECIAL_LABELS,
+  ENCORE_START_COL,
+  getLevelConfig,
+  generateRandomBoard,
+  getPresetBoardForLevel,
+  validateBoard,
+  getSpecialDieAvailability,
+  getJokerProgressionStats,
+  getRemainingXTokens,
+  getRemovedXTokens,
+  countPassMatches,
 };
 
-/** Balanced 7x15 Encore! / One More Encore! board layout (21 cells per color) */
-const BOARD_ROWS = [
-  'GGOOOBBBPPYYYOO',
-  'GGGOYYBBPPYOOOG',
-  'YYYOYYBBPPGGGGG',
-  'YBBBYYOOYYPPBBO',
-  'OBBGGGGOYYPPBBO',
-  'OOBGGPPOOYYBGGG',
-  'OOOPPPPOOYBBBYG',
-];
-
-/** 15 star coordinates (3 per color, matching official sheets) */
-const STAR_COORDS = new Set([
-  '0,2', '0,9', '0,13',
-  '1,5', '1,11',
-  '2,0', '2,8', '2,14',
-  '3,3', '3,10',
-  '4,6', '4,13',
-  '5,1', '5,7',
-  '6,4',
-]);
-
-/** Golden Die icons inside the grid (One More Encore! only) */
-const GOLDEN_DIE_COORDS = new Set(['0,7', '2,3', '3,12', '4,9', '5,4', '6,10']);
-
-export const ENCORE_BOARD: EncoreCell[][] = BOARD_ROWS.map((str, r) =>
-  str.split('').map((ch, c) => ({
-    row: r,
-    col: c,
-    color: COLOR_CHAR_MAP[ch] ?? 'green',
-    hasStar: STAR_COORDS.has(`${r},${c}`),
-    hasGoldenDie: GOLDEN_DIE_COORDS.has(`${r},${c}`),
-  })),
-);
-
-export interface EncoreSheet {
-  checked: boolean[][];
-  jokersRemaining: number; // starts at 8
-  specialUnlocked: number; // starts at 1 in encore2, 0 in classic
-  specialUsed: number;
-  hearts: number; // 0..5 (encore2 only)
-  colHeartBonus: (number | null)[];
-  completedColors: Record<EncoreColor, number | null>; // 5 or 3
-  completedCols: (number | null)[];
-  completedRows: boolean[];
-  claimedRowBonus: boolean[];
-}
-
-export interface EncorePlayer {
-  id: string;
-  name: string;
-  isAi: boolean;
-  sheet: EncoreSheet;
-  endedByColors: boolean;
-}
-
-export interface EncoreState {
-  variant: EncoreVariant;
-  mode: 'solo' | 'multi';
-  seed: number;
-  rngState: number;
-  players: EncorePlayer[];
-  firstPlayerIndex: number; // active player who rolls for the round
-  currentPlayerIndex: number; // player currently picking a move
-  turnOffset: number; // 0..players.length-1 within the current round
-  turn: number; // completed rounds/turns
-  maxTurns: number; // 30 in solo, Infinity (until 2 colors) in multi
-  colorDice: EncoreColorDie[];
-  numberDice: EncoreNumberDie[];
-  specialDie: EncoreSpecialFace;
-  specialUsedByActive: boolean;
-  claimedColsFirst: boolean[];
-  claimedColorsFirst: Record<EncoreColor, boolean>;
-  claimedRowsFirst: boolean[];
-  /** Pending bonuses collected during current round so simultaneous completions share first-claimer points */
-  roundColsClaimed: Set<number>;
-  roundColorsClaimed: Set<EncoreColor>;
-  roundRowsClaimed: Set<number>;
-  pendingBombBonus: boolean;
-  gameOver: boolean;
-  winnerIds: string[];
-  latestEvent: EncoreEvent | null;
-  lastMessage: string;
-}
-
-function nextRand(rng: number): [number, number] {
-  let t = (rng + 0x6d2b79f5) >>> 0;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return [((t ^ (t >>> 14)) >>> 0) / 4294967296, (rng + 0x6d2b79f5) >>> 0];
-}
-
-const COLOR_FACES: EncoreColorDieFace[] = ['green', 'yellow', 'blue', 'pink', 'orange', 'joker'];
-const NUMBER_FACES: number[] = [1, 2, 3, 4, 5, 0];
-const SPECIAL_FACES: EncoreSpecialFace[] = ['bomb', 'heart', 'stars', 'threeInRow', 'colorBlock'];
-
-export const ENCORE_COLOR_LABELS: Record<EncoreColorDieFace, string> = {
-  green: 'Groen',
-  yellow: 'Geel',
-  blue: 'Blauw',
-  pink: 'Roze',
-  orange: 'Oranje',
-  joker: 'Joker (X)',
+export type {
+  EncoreAnimationState,
+  EncoreBoardCell,
+  EncoreBoardData,
+  EncoreColor,
+  EncoreColorDie,
+  EncoreColorDieFace,
+  EncoreEvent,
+  EncoreHintSuggestion,
+  EncoreLevelConfig,
+  EncoreLevelId,
+  EncoreNumberDie,
+  EncorePlayer,
+  EncoreRowBonus,
+  EncoreRuleset,
+  EncoreSelectionMode,
+  EncoreSheet,
+  EncoreSpecialFace,
+  EncoreState,
+  EncoreVariant,
 };
 
-export const ENCORE_SPECIAL_LABELS: Record<EncoreSpecialFace, string> = {
-  bomb: 'Bom (2×2)',
-  heart: 'Hart (+1 kolompt)',
-  stars: '2 Sterren',
-  threeInRow: '3 op een rij',
-  colorBlock: 'Heel kleurblok',
-};
+/** Legacy preset reference (Level 3 Keer op Keer 2 board, keeps existing tests passing). */
+export const ENCORE_BOARD: EncoreBoardCell[][] = getPresetBoardForLevel(3).cells;
 
-export const ENCORE_VARIANT_META: {
-  id: EncoreVariant;
-  title: string;
-  subtitle: string;
-  description: string;
-  dots: string[];
-}[] = [
-  {
-    id: 'classic',
-    title: 'Keer op Keer',
-    subtitle: 'Encore! · 6 dobbelstenen',
-    description: 'Origineel: 3 kleur + 3 getal (solo 2+2), kolommen A–O, 5 kleuren & sterren.',
-    dots: ['bg-lime-400', 'bg-yellow-400', 'bg-sky-400', 'bg-rose-400', 'bg-orange-400'],
-  },
-  {
-    id: 'encore2',
-    title: 'Keer op Keer 2',
-    subtitle: 'One More Encore! · 7 stenen',
-    description: 'Met speciale steen (bom, hart, sterren, rij, blok), rijbonussen & gouden stenen.',
-    dots: ['bg-amber-400', 'bg-rose-500', 'bg-sky-400', 'bg-lime-400', 'bg-orange-400'],
-  },
-];
+/** Legacy metadata kept for compatibility (UI now shows 7 levels directly). */
+export const ENCORE_VARIANT_META = ENCORE_LEVELS.map((l) => ({
+  id: l.ruleset === 'classic' ? ('classic' as const) : ('encore2' as const),
+  levelId: l.id,
+  title: `Level ${l.id} · ${l.nameNl}`,
+  subtitle: l.rulesetLabel,
+  description: l.description,
+}));
 
-export function createEncoreSheet(variant: EncoreVariant): EncoreSheet {
+function cloneSheet(s: EncoreSheet): EncoreSheet {
+  return {
+    ...s,
+    checked: s.checked.map((r) => [...r]),
+    colHeartBonus: [...s.colHeartBonus],
+    completedColors: { ...s.completedColors },
+    completedCols: [...s.completedCols],
+    completedRows: [...s.completedRows],
+    claimedRowBonus: [...s.claimedRowBonus],
+    xTokens: s.xTokens.map((t) => ({ ...t })),
+    passMilestonesClaimed: [...s.passMilestonesClaimed],
+    diamondMilestonesClaimed: [...s.diamondMilestonesClaimed],
+    completedIntersections: [...s.completedIntersections],
+    completedIntersectionCategories: { ...s.completedIntersectionCategories },
+  };
+}
+
+function clonePlayers(players: EncorePlayer[]): EncorePlayer[] {
+  return players.map((p) => ({ ...p, sheet: cloneSheet(p.sheet) }));
+}
+
+function createSnapshot(st: EncoreState): EncoreHistorySnapshot {
+  return {
+    players: clonePlayers(st.players),
+    firstPlayerIndex: st.firstPlayerIndex,
+    currentPlayerIndex: st.currentPlayerIndex,
+    turnOffset: st.turnOffset,
+    turn: st.turn,
+    colorDice: st.colorDice.map((d) => ({ ...d })),
+    numberDice: st.numberDice.map((d) => ({ ...d })),
+    specialDie: st.specialDie,
+    specialUsedByActive: st.specialUsedByActive,
+    claimedColsFirst: [...st.claimedColsFirst],
+    claimedColorsFirst: { ...st.claimedColorsFirst },
+    claimedRowsFirst: [...st.claimedRowsFirst],
+    roundColsClaimed: [...st.roundColsClaimed],
+    roundColorsClaimed: [...st.roundColorsClaimed],
+    roundRowsClaimed: [...st.roundRowsClaimed],
+    pendingBombBonus: st.pendingBombBonus,
+    pendingFreeCrosses: st.pendingFreeCrosses,
+    lastMessage: st.lastMessage,
+  };
+}
+
+export function createEncoreSheet(
+  levelOrVariant: EncoreLevelId | EncoreVariant = 1,
+  playerSeed = 101,
+): EncoreSheet {
+  const levelId: EncoreLevelId =
+    typeof levelOrVariant === 'number'
+      ? levelOrVariant
+      : levelOrVariant === 'encore2'
+        ? 3
+        : 1;
+  const level = getLevelConfig(levelId);
+
   return {
     checked: Array.from({ length: ENCORE_ROWS }, () => Array(ENCORE_COLS).fill(false)),
-    jokersRemaining: 8,
-    specialUnlocked: variant === 'encore2' ? 1 : 0,
+    jokersRemaining: level.startingJokersAvailable,
+    jokersUnlocked: level.startingJokersAvailable,
+    jokersUsed: 0,
+    specialUnlocked: level.startingSpecialDice,
     specialUsed: 0,
     hearts: 0,
     colHeartBonus: Array(ENCORE_COLS).fill(null),
@@ -208,36 +186,72 @@ export function createEncoreSheet(variant: EncoreVariant): EncoreSheet {
     completedCols: Array(ENCORE_COLS).fill(null),
     completedRows: Array(ENCORE_ROWS).fill(false),
     claimedRowBonus: Array(ENCORE_ROWS).fill(false),
+    xTokens: level.hasXTokens ? createInitialXTokens(playerSeed, level.xTokenCount) : [],
+    passTrack: 0,
+    passMilestonesClaimed: [],
+    diamonds: 0,
+    diamondMilestonesClaimed: [],
+    completedIntersections: [],
+    completedIntersectionCategories: { I: false, II: false, III: false },
+    freeCrossesPending: 0,
+    opponentShieldHits: 0,
   };
 }
 
 export function createEncoreGame(params: {
-  variant: EncoreVariant;
+  levelId?: EncoreLevelId;
+  variant?: EncoreVariant; // legacy support
   players: { id: string; name: string; isAi: boolean }[];
   seed?: number;
+  randomizeBoard?: boolean;
+  boardSeed?: number;
 }): EncoreState {
-  const { variant, players } = params;
-  const isSolo = players.length <= 1;
-  const s = params.seed ?? Math.floor(Math.random() * 1_000_000_000);
+  const levelId: EncoreLevelId =
+    params.levelId ?? (params.variant === 'encore2' ? 3 : 1);
+  const level = getLevelConfig(levelId);
+  const isSolo = params.players.length <= 1;
+  const seed = params.seed ?? Math.floor(Math.random() * 1_000_000_000);
+  const boardSeed = params.boardSeed ?? seed;
+  const randomizedBoard = Boolean(params.randomizeBoard);
+
+  const board = randomizedBoard
+    ? generateRandomBoard(levelId, boardSeed)
+    : getPresetBoardForLevel(levelId);
+
+  let rngState = seed >>> 0;
+  let passCombo = null;
+  if (level.hasPassTrack) {
+    const rolled = rollPassCombo(rngState);
+    rngState = rolled.rngState;
+    passCombo = rolled.combo;
+  }
+
   const st: EncoreState = {
-    variant,
+    levelId,
+    ruleset: level.ruleset,
+    variant: level.ruleset === 'classic' ? 'classic' : 'encore2',
     mode: isSolo ? 'solo' : 'multi',
-    seed: s,
-    rngState: s,
-    players: players.map((p) => ({
+    seed,
+    boardSeed,
+    randomizedBoard,
+    board,
+    rngState,
+    players: params.players.map((p, idx) => ({
       ...p,
-      sheet: createEncoreSheet(variant),
+      sheet: createEncoreSheet(levelId, seed + (idx + 1) * 7919),
       endedByColors: false,
+      endedByXTokens: false,
     })),
     firstPlayerIndex: 0,
     currentPlayerIndex: 0,
     turnOffset: 0,
     turn: 0,
-    maxTurns: isSolo ? 30 : 999,
+    maxTurns: isSolo ? level.soloMaxTurns : 999,
     colorDice: [],
     numberDice: [],
     specialDie: 'bomb',
     specialUsedByActive: false,
+    passCombo,
     claimedColsFirst: Array(ENCORE_COLS).fill(false),
     claimedColorsFirst: { green: false, yellow: false, blue: false, pink: false, orange: false },
     claimedRowsFirst: Array(ENCORE_ROWS).fill(false),
@@ -245,10 +259,13 @@ export function createEncoreGame(params: {
     roundColorsClaimed: new Set<EncoreColor>(),
     roundRowsClaimed: new Set<number>(),
     pendingBombBonus: false,
+    pendingFreeCrosses: 0,
     gameOver: false,
     winnerIds: [],
     latestEvent: null,
+    lastAnimation: null,
     lastMessage: '',
+    history: [],
   };
   return rollEncoreDice(st);
 }
@@ -260,283 +277,94 @@ export function isAllDiceSharedTurn(st: EncoreState): boolean {
 
 export function rollEncoreDice(st: EncoreState): EncoreState {
   if (st.gameOver) return st;
-  let rng = st.rngState;
+  const level = getLevelConfig(st.levelId);
   const dieCount = st.mode === 'solo' ? 2 : 3;
-  const colorDice: EncoreColorDie[] = [];
-  for (let i = 0; i < dieCount; i++) {
-    const [r, nr] = nextRand(rng);
-    rng = nr;
-    colorDice.push({
-      id: i,
-      face: COLOR_FACES[Math.floor(r * COLOR_FACES.length)],
-      usedByActive: false,
-    });
-  }
-  const numberDice: EncoreNumberDie[] = [];
-  for (let i = 0; i < dieCount; i++) {
-    const [r, nr] = nextRand(rng);
-    rng = nr;
-    numberDice.push({
-      id: i,
-      value: NUMBER_FACES[Math.floor(r * NUMBER_FACES.length)],
-      usedByActive: false,
-    });
-  }
-  let specialDie: EncoreSpecialFace = 'bomb';
-  if (st.variant === 'encore2') {
-    const [sr, nr] = nextRand(rng);
-    rng = nr;
-    specialDie = SPECIAL_FACES[Math.floor(sr * SPECIAL_FACES.length)];
-  }
+  const rolled = rollColorAndNumberDice({
+    rngState: st.rngState,
+    dieCount,
+    includeSpecialDie: level.hasSpecialDie,
+  });
+
   const curName = st.players[st.currentPlayerIndex]?.name ?? 'Speler';
+  const msg =
+    st.turn === 0
+      ? `${curName}: kies 1 kleur + 1 getal en start in kolom H${level.hasSpecialDie ? ' (of gebruik de speciale steen!)' : level.hasXTokens ? ' — speel alle 10 X-fiches weg!' : '.'}`
+      : isAllDiceSharedTurn(st)
+        ? `Beurt ${st.turn + 1}: alle spelers mogen uit alle dobbelstenen kiezen!`
+        : `${curName}: kies 1 kleur + 1 getal${level.hasSpecialDie ? ', of zet de speciale steen in!' : '.'}`;
+
   return {
     ...st,
-    rngState: rng,
-    colorDice,
-    numberDice,
-    specialDie,
+    rngState: rolled.rngState,
+    colorDice: rolled.colorDice,
+    numberDice: rolled.numberDice,
+    specialDie: rolled.specialDie,
     specialUsedByActive: false,
     roundColsClaimed: new Set<number>(),
     roundColorsClaimed: new Set<EncoreColor>(),
     roundRowsClaimed: new Set<number>(),
-    lastMessage:
-      st.turn === 0
-        ? `${curName}: kies 1 kleur + 1 getal en start in kolom H${st.variant === 'encore2' ? ' (of gebruik de speciale steen!)' : '.'}`
-        : isAllDiceSharedTurn(st)
-          ? `Beurt ${st.turn + 1}: alle spelers mogen uit alle dobbelstenen kiezen!`
-          : `${curName}: kies 1 kleur + 1 getal${st.variant === 'encore2' ? ', of zet de speciale steen in!' : '.'}`,
+    lastAnimation: { kind: 'dice', timestamp: Date.now() },
+    lastMessage: msg,
   };
 }
 
-function getKey(r: number, c: number) {
-  return `${r},${c}`;
-}
-
-function isFirstMove(sheet: EncoreSheet): boolean {
-  return !sheet.checked.some((row) => row.some(Boolean));
-}
-
-function isAdjacentToCheckedOrStart(sheet: EncoreSheet, r: number, c: number): boolean {
-  if (isFirstMove(sheet)) return c === ENCORE_START_COL;
-  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  return dirs.some(([dr, dc]) => {
-    const nr = r + dr;
-    const nc = c + dc;
-    return nr >= 0 && nr < ENCORE_ROWS && nc >= 0 && nc < ENCORE_COLS && sheet.checked[nr][nc];
-  });
-}
-
-function areCellsConnected(cells: [number, number][]): boolean {
-  if (cells.length <= 1) return true;
-  const set = new Set(cells.map(([r, c]) => getKey(r, c)));
-  const seen = new Set<string>([getKey(cells[0][0], cells[0][1])]);
-  const stack = [cells[0]];
-  while (stack.length > 0) {
-    const [r, c] = stack.pop()!;
-    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const k = getKey(r + dr, c + dc);
-      if (set.has(k) && !seen.has(k)) {
-        seen.add(k);
-        stack.push([r + dr, c + dc]);
-      }
-    }
-  }
-  return seen.size === cells.length;
-}
-
-export function getContiguousColorBlock(sheet: EncoreSheet, r: number, c: number): [number, number][] {
-  if (sheet.checked[r][c]) return [];
-  const color = ENCORE_BOARD[r][c].color;
-  const seen = new Set<string>([getKey(r, c)]);
-  const out: [number, number][] = [];
-  const stack: [number, number][] = [[r, c]];
-  while (stack.length > 0) {
-    const [cr, cc] = stack.pop()!;
-    out.push([cr, cc]);
-    for (const [dr, dc] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nr = cr + dr;
-      const nc = cc + dc;
-      if (nr < 0 || nr >= ENCORE_ROWS || nc < 0 || nc >= ENCORE_COLS) continue;
-      if (sheet.checked[nr][nc] || ENCORE_BOARD[nr][nc].color !== color) continue;
-      const k = getKey(nr, nc);
-      if (!seen.has(k)) {
-        seen.add(k);
-        stack.push([nr, nc]);
-      }
-    }
-  }
-  return out;
+export function getContiguousColorBlock(
+  sheet: EncoreSheet,
+  r: number,
+  c: number,
+  boardCells: EncoreBoardCell[][] = ENCORE_BOARD,
+): [number, number][] {
+  return getContiguousColorBlockOnBoard(boardCells, sheet, r, c);
 }
 
 export function validateEncoreSelection(
   sheet: EncoreSheet,
   cells: [number, number][],
-  mode:
-    | { kind: 'normal'; color: EncoreColor; count: number }
-    | { kind: 'bomb' }
-    | { kind: 'stars' }
-    | { kind: 'threeInRow' }
-    | { kind: 'colorBlock' },
+  mode: EncoreSelectionMode,
+  boardCells: EncoreBoardCell[][] = ENCORE_BOARD,
 ): { valid: boolean; reason?: string } {
-  if (cells.length === 0) return { valid: false, reason: 'Selecteer minimaal 1 vakje.' };
-  const unique = new Set(cells.map(([r, c]) => getKey(r, c)));
-  if (unique.size !== cells.length) return { valid: false, reason: 'Dubbele selectie.' };
-  for (const [r, c] of cells) {
-    if (r < 0 || r >= ENCORE_ROWS || c < 0 || c >= ENCORE_COLS) return { valid: false };
-    if (sheet.checked[r][c]) return { valid: false, reason: 'Al afgestreept.' };
-  }
-
-  if (mode.kind === 'bomb') {
-    if (cells.length > 4) return { valid: false, reason: 'Bom: maximaal 4 vakjes in een 2×2 blok.' };
-    const rs = cells.map((x) => x[0]);
-    const cs = cells.map((x) => x[1]);
-    if (Math.max(...rs) - Math.min(...rs) > 1 || Math.max(...cs) - Math.min(...cs) > 1) {
-      return { valid: false, reason: 'Bom moet binnen een 2×2 gebied liggen.' };
-    }
-    return { valid: true };
-  }
-
-  if (mode.kind === 'stars') {
-    if (cells.length > 2) return { valid: false, reason: 'Maximaal 2 sterren.' };
-    if (!cells.every(([r, c]) => ENCORE_BOARD[r][c].hasStar)) return { valid: false, reason: 'Alleen vakjes met een ster.' };
-    if (!cells.every(([r, c]) => isAdjacentToCheckedOrStart(sheet, r, c))) {
-      return { valid: false, reason: 'Sterren moeten grenzen aan een kruisje (of kolom H).' };
-    }
-    return { valid: true };
-  }
-
-  if (mode.kind === 'threeInRow') {
-    if (cells.length > 3) return { valid: false, reason: 'Maximaal 3 vakjes.' };
-    const row = cells[0][0];
-    if (!cells.every(([r]) => r === row)) return { valid: false, reason: 'Alle vakjes moeten in dezelfde rij liggen.' };
-    if (!cells.every(([r, c]) => isAdjacentToCheckedOrStart(sheet, r, c))) {
-      return { valid: false, reason: 'Vakjes moeten grenzen aan een kruisje (of kolom H).' };
-    }
-    return { valid: true };
-  }
-
-  if (mode.kind === 'colorBlock') {
-    const block = getContiguousColorBlock(sheet, cells[0][0], cells[0][1]);
-    if (block.length !== cells.length) return { valid: false, reason: 'Selecteer het hele kleurblok.' };
-    const bSet = new Set(block.map(([r, c]) => getKey(r, c)));
-    if (!cells.every(([r, c]) => bSet.has(getKey(r, c)))) return { valid: false, reason: 'Niet één kleurblok.' };
-    if (!block.some(([r, c]) => isAdjacentToCheckedOrStart(sheet, r, c))) {
-      return { valid: false, reason: 'Kleurblok moet grenzen aan een kruisje (of kolom H).' };
-    }
-    return { valid: true };
-  }
-
-  // Normal move
-  if (cells.length !== mode.count) return { valid: false, reason: `Kies precies ${mode.count} vakjes.` };
-  if (!cells.every(([r, c]) => ENCORE_BOARD[r][c].color === mode.color)) return { valid: false, reason: 'Verkeerde kleur.' };
-  if (!areCellsConnected(cells)) return { valid: false, reason: 'Vakjes moeten orthogonaal verbonden zijn.' };
-  if (!cells.some(([r, c]) => isAdjacentToCheckedOrStart(sheet, r, c))) {
-    return {
-      valid: false,
-      reason: isFirstMove(sheet) ? 'Eerste zet moet startkolom H bevatten.' : 'Moet grenzen aan een bestaand kruisje.',
-    };
-  }
-  return { valid: true };
+  return validateSelectionOnBoard(boardCells, sheet, cells, mode);
 }
 
 export function computeEncoreScores(
   sheet: EncoreSheet,
-  variant: EncoreVariant,
+  rulesetOrVariant: EncoreRuleset | EncoreVariant,
   unusedTurns = 0,
   endedByColors = false,
+  boardCells: EncoreBoardCell[][] = ENCORE_BOARD,
 ) {
-  const colors = ENCORE_COLORS.reduce((s, col) => s + (sheet.completedColors[col] ?? 0), 0);
-  const cols = sheet.completedCols.reduce<number>((s, v) => s + (v ?? 0), 0);
-  const rows = variant === 'encore2' ? sheet.completedRows.filter(Boolean).length * 5 : 0;
-  const hearts = variant === 'encore2' ? sheet.colHeartBonus.reduce<number>((s, v) => s + (v ?? 0), 0) : 0;
-  const jokers = sheet.jokersRemaining;
-  const unusedSpecial = variant === 'encore2' ? Math.max(0, sheet.specialUnlocked - sheet.specialUsed) * 2 : 0;
-  let uncheckedStars = 0;
-  for (let r = 0; r < ENCORE_ROWS; r++) {
-    for (let c = 0; c < ENCORE_COLS; c++) {
-      if (ENCORE_BOARD[r][c].hasStar && !sheet.checked[r][c]) uncheckedStars += 1;
-    }
-  }
-  const starPenalty = uncheckedStars * -2;
-  const earlyBonus = variant === 'encore2' && endedByColors ? unusedTurns * 2 : 0;
-
-  return {
-    colors,
-    cols,
-    rows,
-    hearts,
-    jokers,
-    unusedSpecial,
-    uncheckedStars,
-    starPenalty,
-    earlyBonus,
-    total: colors + cols + rows + hearts + jokers + unusedSpecial + starPenalty + earlyBonus,
-  };
+  return computeScoresOnBoard(boardCells, sheet, rulesetOrVariant, unusedTurns, endedByColors);
 }
 
-/** Official Solo Rank tables from both attached Schmidt Spiele PDFs. */
-export function getEncoreSoloRank(score: number, variant: EncoreVariant): { stars: number; label: string } {
-  if (variant === 'classic') {
-    if (score > 40) return { stars: 5, label: 'So there are super heroes!' };
-    if (score >= 37) return { stars: 4, label: 'Do your friends call you The Brain?' };
-    if (score >= 33) return { stars: 4, label: 'You could be a professional ENCORE! player!' };
-    if (score >= 29) return { stars: 3, label: 'Excellent! A great result!' };
-    if (score >= 25) return { stars: 3, label: 'Hopefully done without cheating.' };
-    if (score >= 21) return { stars: 3, label: 'That went well.' };
-    if (score >= 17) return { stars: 2, label: 'That was probably not your first time.' };
-    if (score >= 13) return { stars: 2, label: 'Ok, but I bet you do better on your next try.' };
-    if (score >= 9) return { stars: 2, label: 'Was that your first try?' };
-    if (score >= 5) return { stars: 1, label: 'Not very good at all.' };
-    if (score >= 1) return { stars: 1, label: "Maybe there's something else you could practice?" };
-    if (score === 0) return { stars: 0, label: 'Checkers. Do you like checkers?' };
-    return { stars: 0, label: 'You should be shamed. We will be alerting your friends.' };
-  }
-
-  if (score > 90) return { stars: 5, label: 'So there are super heroes!' };
-  if (score >= 85) return { stars: 5, label: 'Do your friends call you The Brain?' };
-  if (score >= 79) return { stars: 5, label: 'Professional ONE MORE ENCORE! player!' };
-  if (score >= 74) return { stars: 4, label: 'Excellent! What a great result!' };
-  if (score >= 70) return { stars: 4, label: 'Practice makes perfect!' };
-  if (score >= 66) return { stars: 3, label: 'Great! That went pretty well!' };
-  if (score >= 60) return { stars: 3, label: 'You just keep getting better!' };
-  if (score >= 50) return { stars: 2, label: "Not bad! You're really making progress." };
-  if (score >= 40) return { stars: 2, label: 'Getting the hang of it.' };
-  if (score >= 30) return { stars: 1, label: "Hmm, that wasn't so bad." };
-  if (score >= 20) return { stars: 1, label: 'You could do with a little more practice.' };
-  if (score >= 10) return { stars: 0, label: "As long as you're enjoying yourself..." };
-  return { stars: 0, label: 'Are you even trying?!' };
+export function getEncoreSoloRank(score: number, rulesetOrVariant: EncoreRuleset | EncoreVariant) {
+  return getSoloRank(score, rulesetOrVariant);
 }
 
-function cloneSheet(s: EncoreSheet): EncoreSheet {
-  return {
-    ...s,
-    checked: s.checked.map((r) => [...r]),
-    colHeartBonus: [...s.colHeartBonus],
-    completedColors: { ...s.completedColors },
-    completedCols: [...s.completedCols],
-    completedRows: [...s.completedRows],
-    claimedRowBonus: [...s.claimedRowBonus],
-  };
-}
+function finalizeSheetChecks(params: {
+  st: EncoreState;
+  level: EncoreLevelConfig;
+  sheet: EncoreSheet;
+  playerIdx: number;
+  playerName: string;
+  events: EncoreEvent[];
+  nextId: () => number;
+  triggerRowBomb: { flag: boolean };
+  roundCols: Set<number>;
+  roundColors: Set<EncoreColor>;
+  roundRows: Set<number>;
+  animRef: { anim: EncoreAnimationState | null };
+  opponentDelays: { count: number };
+}) {
+  const { st, level, sheet, playerName, events, nextId, triggerRowBomb, roundCols, roundColors, roundRows, animRef, opponentDelays } = params;
+  const cells = st.board.cells;
 
-function finalizeSheetChecks(
-  st: EncoreState,
-  sheet: EncoreSheet,
-  playerName: string,
-  events: EncoreEvent[],
-  nextId: () => number,
-  triggerRowBomb: { flag: boolean },
-  roundCols: Set<number>,
-  roundColors: Set<EncoreColor>,
-  roundRows: Set<number>,
-) {
-  // Check completed colors (5 pts if unclaimed before this round, else 3)
+  // Check completed colors
   for (const color of ENCORE_COLORS) {
     if (sheet.completedColors[color] !== null) continue;
     let allDone = true;
     for (let r = 0; r < ENCORE_ROWS; r++) {
       for (let c = 0; c < ENCORE_COLS; c++) {
-        if (ENCORE_BOARD[r][c].color === color && !sheet.checked[r][c]) allDone = false;
+        if (cells[r][c].color === color && !sheet.checked[r][c]) allDone = false;
       }
     }
     if (allDone) {
@@ -544,83 +372,107 @@ function finalizeSheetChecks(
       const pts = isFirst ? 5 : 3;
       sheet.completedColors[color] = pts;
       roundColors.add(color);
+      animRef.anim = { kind: 'color', timestamp: Date.now() };
       events.push({
         id: nextId(),
         icon: 'colorBlock',
         label: `${playerName}: kleur ${ENCORE_COLOR_LABELS[color]} vol!`,
-        detail: `+${pts} bonuspunten!`,
+        detail: level.hasXTokens ? '1 X-fiche wordt verwijderd!' : `+${pts} bonuspunten!`,
       });
-    }
-  }
-
-  // Check completed rows (One More Encore! only — bonus BEFORE points)
-  if (st.variant === 'encore2') {
-    for (let r = 0; r < ENCORE_ROWS; r++) {
-      if (sheet.completedRows[r]) continue;
-      if (sheet.checked[r].every(Boolean)) {
-        sheet.completedRows[r] = true;
-        const getsBonus = !st.claimedRowsFirst[r];
-        if (getsBonus) {
-          sheet.claimedRowBonus[r] = true;
-          roundRows.add(r);
-          const b = ENCORE_ROW_BONUSES[r];
-          if (b === 'bomb') {
-            triggerRowBomb.flag = true;
-            events.push({
-              id: nextId(),
-              icon: 'bomb',
-              label: `${playerName}: rij ${ENCORE_ROW_LABELS[r]} vol!`,
-              detail: '+5 pt + GRATIS BOM (2×2)!',
-            });
-          } else if (b === 'heart') {
-            sheet.hearts = Math.min(5, sheet.hearts + 1);
-            events.push({
-              id: nextId(),
-              icon: 'heart',
-              label: `${playerName}: rij ${ENCORE_ROW_LABELS[r]} vol!`,
-              detail: `+5 pt + Hart (${sheet.hearts}/5)!`,
-            });
-          } else {
-            sheet.specialUnlocked = Math.min(6, sheet.specialUnlocked + 1);
-            events.push({
-              id: nextId(),
-              icon: 'specialDie',
-              label: `${playerName}: rij ${ENCORE_ROW_LABELS[r]} vol!`,
-              detail: '+5 pt + Extra speciale steen!',
-            });
-          }
-        } else {
-          events.push({
-            id: nextId(),
-            icon: 'points',
-            label: `${playerName}: rij ${ENCORE_ROW_LABELS[r]} vol!`,
-            detail: '+5 pt',
-          });
-        }
+      if (level.hasXTokens) {
+        const xr = removeOneXToken({
+          sheet,
+          level,
+          playerName,
+          events,
+          nextId,
+          reason: `Kleur ${ENCORE_COLOR_LABELS[color]}`,
+        });
+        if (xr.opponentDelayTriggered) opponentDelays.count += 1;
+        animRef.anim = { kind: 'xtoken', timestamp: Date.now() };
       }
     }
   }
 
-  // Check completed columns (first-claimer gets top score; others get bottom score)
+  // Keer op Keer 2 ONLY: Check completed rows (bonus BEFORE points)
+  if (level.hasRowBonuses) {
+    for (let r = 0; r < ENCORE_ROWS; r++) {
+      if (sheet.completedRows[r]) continue;
+      if (sheet.checked[r].every(Boolean)) {
+        const res = resolveV2RowCompletion({
+          sheet,
+          row: r,
+          claimedRowsFirst: st.claimedRowsFirst,
+          roundRows,
+          playerName,
+          events,
+          nextId,
+          maxSpecialDice: level.maxSpecialDice,
+        });
+        if (res.triggerBomb) triggerRowBomb.flag = true;
+        animRef.anim = { kind: 'row', timestamp: Date.now() };
+      }
+    }
+  }
+
+  // Check completed columns
   for (let c = 0; c < ENCORE_COLS; c++) {
     if (sheet.completedCols[c] !== null) continue;
     if (sheet.checked.every((row) => row[c])) {
       const isFirst = !st.claimedColsFirst[c];
       const pts = isFirst ? ENCORE_COL_SCORES_FIRST[c] : ENCORE_COL_SCORES_OTHER[c];
       sheet.completedCols[c] = pts;
-      sheet.colHeartBonus[c] = st.variant === 'encore2' ? sheet.hearts : 0;
+      sheet.colHeartBonus[c] = level.hasHeartTrack ? sheet.hearts : 0;
       roundCols.add(c);
+      animRef.anim = animRef.anim ?? { kind: 'column', timestamp: Date.now() };
       events.push({
         id: nextId(),
-        icon: st.variant === 'encore2' && sheet.hearts > 0 ? 'heart' : 'points',
+        icon: level.hasHeartTrack && sheet.hearts > 0 ? 'heart' : 'points',
         label: `${playerName}: kolom ${ENCORE_COL_LABELS[c]} vol!`,
-        detail: `+${pts} pt${st.variant === 'encore2' && sheet.hearts > 0 ? ` + ${sheet.hearts} hart-pt` : ''}`,
+        detail: level.hasXTokens
+          ? isFirst
+            ? 'Eerste! X-fiche verwijderd!'
+            : 'Kolom afgerond!'
+          : `+${pts} pt${level.hasHeartTrack && sheet.hearts > 0 ? ` + ${sheet.hearts} hart-pt` : ''}`,
       });
+      if (level.hasXTokens && (isFirst || getRemainingXTokens(sheet) > 0)) {
+        const xr = removeOneXToken({
+          sheet,
+          level,
+          playerName,
+          events,
+          nextId,
+          reason: `Kolom ${ENCORE_COL_LABELS[c]}`,
+        });
+        if (xr.opponentDelayTriggered) opponentDelays.count += 1;
+        animRef.anim = { kind: 'xtoken', timestamp: Date.now() };
+      }
     }
+  }
+
+  // Keer op Keer 3 ONLY: Check intersections (I, II, III)
+  if (level.hasIntersections) {
+    const ir = checkV3Intersections({
+      sheet,
+      intersections: st.board.intersections,
+      level,
+      playerName,
+      events,
+      nextId,
+    });
+    if (ir.newlyCompleted.length > 0) {
+      animRef.anim = { kind: 'intersection', timestamp: Date.now() };
+    }
+    if (ir.opponentDelayTriggered) opponentDelays.count += 1;
   }
 }
 
-function advanceAfterPlayerAction(next: EncoreState, roundCols: Set<number>, roundColors: Set<EncoreColor>, roundRows: Set<number>): EncoreState {
+function advanceAfterPlayerAction(
+  next: EncoreState,
+  roundCols: Set<number>,
+  roundColors: Set<EncoreColor>,
+  roundRows: Set<number>,
+): EncoreState {
   const isLastInRound = next.turnOffset >= next.players.length - 1;
   if (!isLastInRound) {
     const nextOffset = next.turnOffset + 1;
@@ -651,23 +503,52 @@ function advanceAfterPlayerAction(next: EncoreState, roundCols: Set<number>, rou
   });
 
   const nextTurn = next.turn + 1;
-  const anyTwoColors = next.players.some(
-    (p) => ENCORE_COLORS.filter((c) => p.sheet.completedColors[c] !== null).length >= 2,
-  );
-  const ended = anyTwoColors || (next.mode === 'solo' && nextTurn >= next.maxTurns);
+  const level = getLevelConfig(next.levelId);
+
+  const anyTwoColors =
+    !level.hasXTokens &&
+    next.players.some(
+      (p) => ENCORE_COLORS.filter((c) => p.sheet.completedColors[c] !== null).length >= 2,
+    );
+  const anyAllXRemoved =
+    level.hasXTokens && next.players.some((p) => getRemainingXTokens(p.sheet) === 0);
+  const soloTurnLimit = next.mode === 'solo' && nextTurn >= next.maxTurns;
+  const ended = anyTwoColors || anyAllXRemoved || soloTurnLimit;
 
   if (ended) {
-    const scored = next.players.map((p) => ({
-      id: p.id,
-      total: computeEncoreScores(
-        p.sheet,
-        next.variant,
-        Math.max(0, next.maxTurns - nextTurn),
-        p.endedByColors,
-      ).total,
-    }));
-    const best = Math.max(...scored.map((s) => s.total));
-    const winnerIds = scored.filter((s) => s.total === best).map((s) => s.id);
+    let winnerIds: string[];
+    let msg: string;
+    if (level.hasXTokens) {
+      const stats = next.players.map((p) => ({
+        id: p.id,
+        removed: getRemovedXTokens(p.sheet),
+        diamonds: p.sheet.diamonds,
+      }));
+      const bestRemoved = Math.max(...stats.map((s) => s.removed));
+      const tied = stats.filter((s) => s.removed === bestRemoved);
+      const bestDiamonds = Math.max(...tied.map((s) => s.diamonds));
+      winnerIds = tied.filter((s) => s.diamonds === bestDiamonds).map((s) => s.id);
+      msg = anyAllXRemoved
+        ? 'Alle 10 X-fiches verwijderd! Overwinning!'
+        : `${next.maxTurns} beurten gespeeld! ${bestRemoved}/10 X-fiches verwijderd.`;
+    } else {
+      const scored = next.players.map((p) => ({
+        id: p.id,
+        total: computeScoresOnBoard(
+          next.board.cells,
+          p.sheet,
+          next.ruleset,
+          Math.max(0, next.maxTurns - nextTurn),
+          p.endedByColors,
+        ).total,
+      }));
+      const best = Math.max(...scored.map((s) => s.total));
+      winnerIds = scored.filter((s) => s.total === best).map((s) => s.id);
+      msg = anyTwoColors
+        ? '2 kleuren compleet! Spel afgelopen.'
+        : `${next.maxTurns} beurten gespeeld! Spel afgelopen.`;
+    }
+
     return {
       ...next,
       claimedColsFirst,
@@ -680,9 +561,8 @@ function advanceAfterPlayerAction(next: EncoreState, roundCols: Set<number>, rou
       gameOver: true,
       winnerIds,
       pendingBombBonus: false,
-      lastMessage: anyTwoColors
-        ? '2 kleuren compleet! Spel afgelopen.'
-        : '30 beurten gespeeld! Spel afgelopen.',
+      pendingFreeCrosses: 0,
+      lastMessage: msg,
     };
   }
 
@@ -700,6 +580,7 @@ function advanceAfterPlayerAction(next: EncoreState, roundCols: Set<number>, rou
     currentPlayerIndex: nextFirst,
     turnOffset: 0,
     pendingBombBonus: false,
+    pendingFreeCrosses: 0,
   });
 }
 
@@ -713,37 +594,53 @@ export function applyEncoreMove(
     useSpecialDie?: boolean;
     isHeartSpecial?: boolean;
     isRowBombBonus?: boolean;
+    isFreeCrossBonus?: boolean;
   },
 ): EncoreState {
   if (st.gameOver) return st;
+  const level = getLevelConfig(st.levelId);
   const pIdx = st.currentPlayerIndex;
   const player = st.players[pIdx];
   const sheet = cloneSheet(player.sheet);
   let eid = (st.latestEvent?.id ?? 0) + 1;
   const events: EncoreEvent[] = [];
+  const animRef: { anim: EncoreAnimationState | null } = { anim: null };
+  const opponentDelays = { count: 0 };
+
+  const history = [...st.history.slice(-15), createSnapshot(st)];
 
   if (options.jokersUsed) {
     if (sheet.jokersRemaining < options.jokersUsed) return st;
     sheet.jokersRemaining -= options.jokersUsed;
+    sheet.jokersUsed += options.jokersUsed;
   }
 
   if (options.useSpecialDie) {
-    if (st.variant !== 'encore2' || sheet.specialUnlocked - sheet.specialUsed <= 0) return st;
+    if (!level.hasSpecialDie || sheet.specialUnlocked - sheet.specialUsed <= 0) return st;
     sheet.specialUsed += 1;
+    if (st.specialDie === 'bomb') {
+      animRef.anim = { kind: 'bomb', cells, timestamp: Date.now() };
+    }
+  }
+
+  if (options.isRowBombBonus) {
+    animRef.anim = { kind: 'bomb', cells, timestamp: Date.now() };
+  }
+
+  if (options.isFreeCrossBonus) {
+    if (sheet.freeCrossesPending <= 0) return st;
+    sheet.freeCrossesPending -= 1;
   }
 
   if (options.isHeartSpecial) {
-    sheet.hearts = Math.min(5, sheet.hearts + 1);
-    events.push({
-      id: eid++,
-      icon: 'heart',
-      label: `${player.name}: hart erbij!`,
-      detail: `Elke nieuwe kolom geeft +${sheet.hearts} extra pt!`,
-    });
+    if (!level.hasHeartTrack) return st;
+    applyV2HeartSpecial({ sheet, playerName: player.name, events, nextId: () => eid++ });
+    animRef.anim = { kind: 'heart', timestamp: Date.now() };
   } else {
     for (const [r, c] of cells) {
       sheet.checked[r][c] = true;
-      if (st.variant === 'encore2' && ENCORE_BOARD[r][c].hasGoldenDie && sheet.specialUnlocked < 6) {
+      const bCell = st.board.cells[r][c];
+      if (level.hasSpecialDie && bCell.hasGoldenDie && sheet.specialUnlocked < level.maxSpecialDice) {
         sheet.specialUnlocked += 1;
         events.push({
           id: eid++,
@@ -751,6 +648,17 @@ export function applyEncoreMove(
           label: `${player.name}: gouden steen!`,
           detail: `Speciale steen vrijgespeeld (${sheet.specialUnlocked - sheet.specialUsed} klaar)`,
         });
+      }
+      if (level.hasDiamonds && bCell.hasDiamond) {
+        const dr = advanceDiamondProgress({
+          sheet,
+          level,
+          playerName: player.name,
+          events,
+          nextId: () => eid++,
+        });
+        if (dr.opponentDelayTriggered) opponentDelays.count += 1;
+        animRef.anim = { kind: 'diamond', cells: [[r, c]], timestamp: Date.now() };
       }
     }
   }
@@ -760,26 +668,44 @@ export function applyEncoreMove(
   const roundColors = new Set(st.roundColorsClaimed);
   const roundRows = new Set(st.roundRowsClaimed);
 
-  finalizeSheetChecks(
+  finalizeSheetChecks({
     st,
+    level,
     sheet,
-    player.name,
+    playerIdx: pIdx,
+    playerName: player.name,
     events,
-    () => eid++,
-    bombTrigger,
+    nextId: () => eid++,
+    triggerRowBomb: bombTrigger,
     roundCols,
     roundColors,
     roundRows,
-  );
+    animRef,
+    opponentDelays,
+  });
 
   const completedColorCount = ENCORE_COLORS.filter((c) => sheet.completedColors[c] !== null).length;
-  const nextPlayers = st.players.map((p, idx) =>
-    idx === pIdx ? { ...p, sheet, endedByColors: completedColorCount >= 2 } : p,
-  );
+  const xDone = level.hasXTokens && getRemainingXTokens(sheet) === 0;
+  const nextPlayers = st.players.map((p, idx) => {
+    if (idx === pIdx) {
+      return {
+        ...p,
+        sheet,
+        endedByColors: completedColorCount >= 2,
+        endedByXTokens: xDone,
+      };
+    }
+    if (opponentDelays.count > 0 && level.hasXTokens) {
+      const oppSheet = cloneSheet(p.sheet);
+      oppSheet.opponentShieldHits += opponentDelays.count;
+      return { ...p, sheet: oppSheet };
+    }
+    return p;
+  });
 
-  // If active player chooses dice after turn 3, mark those dice as removed for other players in this round
   const isFirstActive = st.turnOffset === 0;
-  const shouldRemove = st.mode === 'multi' && isFirstActive && !isAllDiceSharedTurn(st) && !options.isRowBombBonus;
+  const isBonusOnly = Boolean(options.isRowBombBonus || options.isFreeCrossBonus);
+  const shouldRemove = st.mode === 'multi' && isFirstActive && !isAllDiceSharedTurn(st) && !isBonusOnly;
   const colorDice = st.colorDice.map((d, i) =>
     shouldRemove && !options.useSpecialDie && options.colorDieIdx === i ? { ...d, usedByActive: true } : d,
   );
@@ -798,6 +724,8 @@ export function applyEncoreMove(
     roundColorsClaimed: roundColors,
     roundRowsClaimed: roundRows,
     latestEvent: events.length > 0 ? events[events.length - 1] : st.latestEvent,
+    lastAnimation: animRef.anim ?? st.lastAnimation,
+    history,
   };
 
   if (bombTrigger.flag && !player.isAi) {
@@ -808,15 +736,79 @@ export function applyEncoreMove(
     };
   }
 
-  return advanceAfterPlayerAction(next, roundCols, roundColors, roundRows);
+  if (level.hasXTokens && sheet.freeCrossesPending > 0 && !player.isAi && !xDone) {
+    return {
+      ...next,
+      pendingFreeCrosses: sheet.freeCrossesPending,
+      lastMessage: `${player.name}: GRATIS KRUISJE verdiend! Kies 1 aangrenzend vakje.`,
+    };
+  }
+
+  // AI consumes free crosses silently or saves cleanly (no infinite loop)
+  return advanceAfterPlayerAction(
+    { ...next, pendingBombBonus: false, pendingFreeCrosses: 0 },
+    roundCols,
+    roundColors,
+    roundRows,
+  );
 }
 
 export function passEncoreTurn(st: EncoreState): EncoreState {
   if (st.gameOver) return st;
+  const level = getLevelConfig(st.levelId);
+  const pIdx = st.currentPlayerIndex;
+  const player = st.players[pIdx];
+  const history = [...st.history.slice(-15), createSnapshot(st)];
+  let eid = (st.latestEvent?.id ?? 0) + 1;
+  const events: EncoreEvent[] = [];
+  let nextPlayers = st.players;
+  let lastMessage = `${player.name} past.`;
+  let lastAnim: EncoreAnimationState | null = st.lastAnimation;
+
+  if (level.hasPassTrack && st.passCombo) {
+    const sheet = cloneSheet(player.sheet);
+    const matches = countPassMatches(st.passCombo, st.colorDice, st.numberDice);
+    if (matches.total > 0) {
+      const res = advancePassTrack({
+        sheet,
+        level,
+        steps: matches.total,
+        playerName: player.name,
+        events,
+        nextId: () => eid++,
+      });
+      lastMessage = `${player.name} past: ${matches.total} pass-match${matches.total > 1 ? 'es' : ''}! Passpoor → ${sheet.passTrack}/${level.passTrackLength}.`;
+      if (res.freeCrossesGranted > 0 && !player.isAi) {
+        const nextSt: EncoreState = {
+          ...st,
+          players: st.players.map((p, i) => (i === pIdx ? { ...p, sheet } : p)),
+          pendingBombBonus: false,
+          pendingFreeCrosses: sheet.freeCrossesPending,
+          latestEvent: events.length > 0 ? events[events.length - 1] : st.latestEvent,
+          lastAnimation: { kind: 'xtoken', timestamp: Date.now() },
+          lastMessage: `${lastMessage} Gratis kruisje klaar!`,
+          history,
+        };
+        return nextSt;
+      }
+      if (events.length > 0) {
+        lastAnim = { kind: 'xtoken', timestamp: Date.now() };
+      }
+      nextPlayers = st.players.map((p, i) => (i === pIdx ? { ...p, sheet } : p));
+    } else {
+      lastMessage = `${player.name} past (0 matches met pass-dobbelstenen).`;
+    }
+  }
+
   const next: EncoreState = {
     ...st,
+    players: nextPlayers,
     pendingBombBonus: false,
-    lastMessage: `${st.players[st.currentPlayerIndex].name} past.`,
+    pendingFreeCrosses: 0,
+    latestEvent: events.length > 0 ? events[events.length - 1] : st.latestEvent,
+    lastAnimation: lastAnim,
+    lastMessage,
+    history,
   };
   return advanceAfterPlayerAction(
     next,
@@ -826,138 +818,50 @@ export function passEncoreTurn(st: EncoreState): EncoreState {
   );
 }
 
-/** Enumerate up to `limit` valid connected shapes of exact size `count` for `color`. */
-function findCandidateShapes(
-  sheet: EncoreSheet,
-  color: EncoreColor,
-  count: number,
-  limit = 28,
-): [number, number][][] {
-  const results: [number, number][][] = [];
-  const seenSig = new Set<string>();
-  const anchors: [number, number][] = [];
+/** Undo last human action within the current session history stack. */
+export function undoEncoreMove(st: EncoreState): EncoreState {
+  if (st.history.length === 0 || st.gameOver) return st;
+  const prev = st.history[st.history.length - 1];
+  return {
+    ...st,
+    players: clonePlayers(prev.players),
+    firstPlayerIndex: prev.firstPlayerIndex,
+    currentPlayerIndex: prev.currentPlayerIndex,
+    turnOffset: prev.turnOffset,
+    turn: prev.turn,
+    colorDice: prev.colorDice.map((d) => ({ ...d })),
+    numberDice: prev.numberDice.map((d) => ({ ...d })),
+    specialDie: prev.specialDie,
+    specialUsedByActive: prev.specialUsedByActive,
+    claimedColsFirst: [...prev.claimedColsFirst],
+    claimedColorsFirst: { ...prev.claimedColorsFirst },
+    claimedRowsFirst: [...prev.claimedRowsFirst],
+    roundColsClaimed: new Set(prev.roundColsClaimed),
+    roundColorsClaimed: new Set(prev.roundColorsClaimed),
+    roundRowsClaimed: new Set(prev.roundRowsClaimed),
+    pendingBombBonus: prev.pendingBombBonus,
+    pendingFreeCrosses: prev.pendingFreeCrosses,
+    lastMessage: 'Laatste zet ongedaan gemaakt.',
+    history: st.history.slice(0, -1),
+  };
+}
 
-  for (let r = 0; r < ENCORE_ROWS; r++) {
-    for (let c = 0; c < ENCORE_COLS; c++) {
-      if (!sheet.checked[r][c] && ENCORE_BOARD[r][c].color === color && isAdjacentToCheckedOrStart(sheet, r, c)) {
-        anchors.push([r, c]);
-      }
-    }
-  }
-  if (anchors.length === 0) return results;
-
-  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-
-  function dfs(cells: [number, number][], cellSet: Set<string>) {
-    if (results.length >= limit) return;
-    if (cells.length === count) {
-      const sig = [...cellSet].sort().join('|');
-      if (!seenSig.has(sig)) {
-        seenSig.add(sig);
-        results.push(cells.map((x) => [x[0], x[1]]));
-      }
-      return;
-    }
-    const frontier = new Set<string>();
-    for (const [r, c] of cells) {
-      for (const [dr, dc] of dirs) {
-        const nr = r + dr;
-        const nc = c + dc;
-        if (nr < 0 || nr >= ENCORE_ROWS || nc < 0 || nc >= ENCORE_COLS) continue;
-        const k = getKey(nr, nc);
-        if (cellSet.has(k) || sheet.checked[nr][nc] || ENCORE_BOARD[nr][nc].color !== color) continue;
-        frontier.add(k);
-      }
-    }
-    for (const k of frontier) {
-      if (results.length >= limit) return;
-      const [nr, nc] = k.split(',').map(Number);
-      cellSet.add(k);
-      cells.push([nr, nc]);
-      dfs(cells, cellSet);
-      cells.pop();
-      cellSet.delete(k);
-    }
-  }
-
-  for (const [ar, ac] of anchors) {
-    if (results.length >= limit) break;
-    const k = getKey(ar, ac);
-    dfs([[ar, ac]], new Set([k]));
-  }
-  return results;
+export function getEncoreHint(st: EncoreState): EncoreHintSuggestion | null {
+  return computeEncoreHint(st, isAllDiceSharedTurn(st));
 }
 
 export function pickEncoreAiMove(st: EncoreState): {
   cells: [number, number][];
-  colorDieIdx: number;
-  numDieIdx: number;
+  colorDieIdx: number | null;
+  numDieIdx: number | null;
   jokersUsed: number;
 } | null {
-  const player = st.players[st.currentPlayerIndex];
-  const sheet = player.sheet;
-  const isFirstActive = st.turnOffset === 0;
-  const availColors = st.colorDice
-    .map((d, i) => ({ d, i }))
-    .filter(({ d }) => isFirstActive || isAllDiceSharedTurn(st) || !d.usedByActive);
-  const availNums = st.numberDice
-    .map((d, i) => ({ d, i }))
-    .filter(({ d }) => isFirstActive || isAllDiceSharedTurn(st) || !d.usedByActive);
-
-  let best: { cells: [number, number][]; colorDieIdx: number; numDieIdx: number; jokersUsed: number; score: number } | null = null;
-
-  for (const cEntry of availColors) {
-    const colorOptions: EncoreColor[] = cEntry.d.face === 'joker' ? ENCORE_COLORS : [cEntry.d.face];
-    const cJoker = cEntry.d.face === 'joker' ? 1 : 0;
-    for (const nEntry of availNums) {
-      const numOptions: number[] = nEntry.d.value === 0 ? [5, 4, 3, 2, 1] : [nEntry.d.value];
-      const nJoker = nEntry.d.value === 0 ? 1 : 0;
-      const jokersNeeded = cJoker + nJoker;
-      if (jokersNeeded > sheet.jokersRemaining) continue;
-
-      for (const color of colorOptions) {
-        for (const count of numOptions) {
-          const shapes = findCandidateShapes(sheet, color, count, 18);
-          for (const cells of shapes) {
-            let val = cells.length * 3.2 - jokersNeeded * 2.8;
-            for (const [r, c] of cells) {
-              if (ENCORE_BOARD[r][c].hasStar) val += 3.5;
-              if (st.variant === 'encore2' && ENCORE_BOARD[r][c].hasGoldenDie) val += 2.6;
-              // Prefer completing columns close to done
-              const colFilled = sheet.checked.filter((row) => row[c]).length;
-              const colBonus = ENCORE_COL_SCORES_FIRST[c];
-              if (colFilled + cells.filter(([, cc]) => cc === c).length === ENCORE_ROWS) {
-                val += colBonus * 2.5 + 4;
-              } else {
-                val += (colFilled / ENCORE_ROWS) * 1.2;
-              }
-              if (st.variant === 'encore2') {
-                const rowFilled = sheet.checked[r].filter(Boolean).length;
-                if (rowFilled + cells.filter(([rr]) => rr === r).length === ENCORE_COLS) {
-                  val += 9;
-                }
-              }
-            }
-            // Slight bonus for progressing toward completing a color
-            let colorChecked = 0;
-            for (let r = 0; r < ENCORE_ROWS; r++) {
-              for (let c = 0; c < ENCORE_COLS; c++) {
-                if (ENCORE_BOARD[r][c].color === color && sheet.checked[r][c]) colorChecked++;
-              }
-            }
-            val += (colorChecked / 21) * 3;
-            if (colorChecked + cells.length >= 21) val += 14;
-
-            if (!best || val > best.score) {
-              best = { cells, colorDieIdx: cEntry.i, numDieIdx: nEntry.i, jokersUsed: jokersNeeded, score: val };
-            }
-          }
-        }
-      }
-    }
-  }
-
-  return best
-    ? { cells: best.cells, colorDieIdx: best.colorDieIdx, numDieIdx: best.numDieIdx, jokersUsed: best.jokersUsed }
-    : null;
+  const hint = computeEncoreHint(st, isAllDiceSharedTurn(st));
+  if (!hint) return null;
+  return {
+    cells: hint.cells,
+    colorDieIdx: hint.colorDieIdx,
+    numDieIdx: hint.numDieIdx,
+    jokersUsed: hint.jokersUsed,
+  };
 }

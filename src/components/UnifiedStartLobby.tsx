@@ -13,7 +13,7 @@ interface UnifiedStartLobbyProps {
   creatingRoom?: boolean;
   onStartSolo: () => void;
   onCreateFriendRoom: (opts: { maxPlayers: number; visibility: RoomVisibility }) => void;
-  /** Step 1 content: variant picker or Catan category + board selector */
+  /** Step 1 content: variant picker or EarlyExplorers category + board selector */
   children: ReactNode;
 }
 

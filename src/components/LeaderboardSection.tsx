@@ -46,13 +46,13 @@ export function LeaderboardSection({ stats, loading, currentUid }: LeaderboardSe
     { id: 'spaceinvaders', label: `Space Invaders ${t.leaderboard.maxScore}` },
     { id: 'galaga', label: `Galaga ${t.leaderboard.maxScore}` },
     { id: 'petch', label: `Petch ${t.leaderboard.maxScore}` },
-    { id: 'bookworm', label: `Bookworm ${t.leaderboard.maxScore}` },
+    { id: 'bookworm', label: `ChainLetters ${t.leaderboard.maxScore}` },
     { id: 'blockdrop', label: `Block Drop ${t.leaderboard.maxScore}` },
   ];
 
   const tttTitle = getGameText('tictactoe').title ?? 'Tic-Tac-Toe';
   const chessTitle = getGameText('chess').title ?? 'Chess';
-  const yahtzeeTitle = getGameText('yahtzee').title ?? 'Dobbel zo Clever';
+  const yahtzeeTitle = getGameText('yahtzee').title ?? 'Think Double';
   const best = t.leaderboard.bestSuffix;
 
   return (
@@ -111,7 +111,7 @@ export function LeaderboardSection({ stats, loading, currentUid }: LeaderboardSe
                 <th className="py-3 px-4 text-right">Space Invaders {best}</th>
                 <th className="py-3 px-4 text-right">Galaga {best}</th>
                 <th className="py-3 px-4 text-right">Petch {best}</th>
-                <th className="py-3 px-4 text-right">Bookworm {best}</th>
+                <th className="py-3 px-4 text-right">ChainLetters {best}</th>
                 <th className="py-3 px-5 text-right">Block Drop {best}</th>
               </tr>
             </thead>
