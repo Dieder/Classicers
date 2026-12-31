@@ -23,7 +23,8 @@ export type GameType =
   | 'paodekuai'
   | 'guandan'
   | 'heat'
-  | 'chickenpanic';
+  | 'chickenpanic'
+  | 'typequest';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type RoomVisibility = 'public' | 'invite';
 export type RoomStatus = 'waiting' | 'playing' | 'finished' | 'abandoned';

@@ -142,7 +142,7 @@
         },
         "gameType": {
           "type": "string",
-          "enum": ["tictactoe", "chess", "mastermind", "yahtzee", "breakout", "pacman", "suko", "spaceinvaders", "galaga", "petch", "bookworm", "blockdrop", "chickenpanic"]
+          "enum": ["tictactoe", "chess", "mastermind", "yahtzee", "breakout", "pacman", "suko", "spaceinvaders", "galaga", "petch", "bookworm", "blockdrop", "chickenpanic", "typequest"]
         },
         "mode": {
           "type": "string",
@@ -306,7 +306,7 @@
       "properties": {
         "gameId": {
           "type": "string",
-          "enum": ["tictactoe", "chess", "mastermind", "yahtzee", "encore", "catan", "carcassonne", "breakout", "pacman", "suko", "spaceinvaders", "galaga", "petch", "bookworm", "blockdrop", "pool", "hearts", "oldmaid", "paodekuai", "guandan", "heat", "chickenpanic"]
+          "enum": ["tictactoe", "chess", "mastermind", "yahtzee", "encore", "catan", "carcassonne", "breakout", "pacman", "suko", "spaceinvaders", "galaga", "petch", "bookworm", "blockdrop", "pool", "hearts", "oldmaid", "paodekuai", "guandan", "heat", "chickenpanic", "typequest"]
         },
         "hidden": {
           "type": "boolean"

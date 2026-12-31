@@ -419,6 +419,26 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     soloOnly: true,
     category: 'arcade',
   },
+  {
+    id: 'typequest',
+    title: 'TypeQuest',
+    subtitle: '30 lessen · 6 spelwerelden · AI-Typecoach',
+    players: 'Single player',
+    duration: '5–20 min',
+    difficultyLabel: 'NL & EN · Adaptief',
+    image: '/src/assets/images/game_typequest_card_1798713346478.jpg',
+    imagePosition: 'object-center',
+    description:
+      'Leer blindtypen door te spelen! Doorloop 30 lessen met kleurgecodeerde vingerbegeleiding (≥ 95% nauwkeurigheid), train zwakke letters met de adaptieve AI-Typecoach en speel 6 werelden vrij — van Letterregen en Space Typers tot Drakenkasteel.',
+    rules: [
+      'Elke les heeft een visueel toetsenbord met vaste vingerkleuren en een handwijzer. Behaal minimaal 95% nauwkeurigheid om de volgende les vrij te spelen.',
+      'De adaptieve coach houdt per letter je fouten, reactietijd en verwisselingen bij en maakt automatisch gerichte herhaaloefeningen.',
+      'Speel 6 werelden vrij: Letterland, Woordenbos, Ruimtemissie, Pirateneiland, Racewereld en eindbaas Drakenkasteel (NL & EN).',
+    ],
+    aiNote: 'Inclusief regelgebaseerde AI-Typecoach, dagdoelen, streaks, XP, medailles en volledige NL/EN-ondersteuning.',
+    soloOnly: true,
+    category: 'arcade',
+  },
 ];
 
 export function getGameById(id: GameType): GameCatalogItem {

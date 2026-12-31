@@ -39,6 +39,7 @@ import { GUANDAN_RULES_NL } from './games/guandan/rulesContent';
 import { HeatGame } from './games/fcr/FcrGame';
 import { HeatRulesModal } from './games/fcr/FcrRulesModal';
 import { ChickenPanicGame } from './games/chickenpanic/ChickenPanicGame';
+import { TypeQuestGame } from './games/typequest/TypeQuestGame';
 import type { PoolRoomState } from './games/pool/core/types';
 import { GAME_CATALOG, HERO_IMAGE, getGameById } from './data/games';
 import {
@@ -535,7 +536,8 @@ function ParlorApp() {
       session?.gameType === 'paodekuai' ||
       session?.gameType === 'guandan' ||
       session?.gameType === 'heat' ||
-      session?.gameType === 'chickenpanic');
+      session?.gameType === 'chickenpanic' ||
+      session?.gameType === 'typequest');
 
   return (
     <div className={isFullBleedGame ? 'h-screen overflow-hidden flex flex-col bg-[#0E1713] text-[#17201C]' : 'min-h-screen flex flex-col bg-[#F4F2EC] text-[#17201C]'}>
@@ -654,6 +656,8 @@ function ParlorApp() {
             <HeatGame user={user} onBack={handleLeaveGame} />
           ) : session.gameType === 'chickenpanic' ? (
             <ChickenPanicGame user={user} onBack={handleLeaveGame} />
+          ) : session.gameType === 'typequest' ? (
+            <TypeQuestGame user={user} onBack={handleLeaveGame} />
           ) : session.kind === 'room' && isUnifiedLobbyGame(session.gameType) && liveRoom?.status === 'waiting' ? (
             <MultiPlayerWaitingRoom
               title={getLocalizedGame(getGameById(session.gameType)).title}
