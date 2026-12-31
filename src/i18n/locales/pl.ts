@@ -16,7 +16,7 @@ export const PL: LocaleBundle = {
     playerFallback: 'Gracz',
   },
   hero: {
-    headline: 'Klasyczne gry planszowe, gotowe przy stole.',
+    headline: 'Graj w klasyczne gry.',
     subheadline:
       'Przeglądaj wszystkie gry za darmo. Zaloguj się przez Google, aby zagrać z AI lub zaprosić znajomego.',
     playCta: 'Zagraj w Kółko i Krzyżyk',

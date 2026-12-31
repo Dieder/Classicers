@@ -22,7 +22,8 @@ export type GameType =
   | 'oldmaid'
   | 'paodekuai'
   | 'guandan'
-  | 'heat';
+  | 'heat'
+  | 'chickenpanic';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type RoomVisibility = 'public' | 'invite';
 export type RoomStatus = 'waiting' | 'playing' | 'finished' | 'abandoned';

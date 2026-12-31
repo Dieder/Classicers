@@ -16,7 +16,7 @@ export const NL: LocaleBundle = {
     playerFallback: 'Speler',
   },
   hero: {
-    headline: 'Klassieke bordspellen, direct aan tafel.',
+    headline: 'Speel klassieke spellen.',
     subheadline:
       'Bekijk alle spellen in de speelkamer vrijblijvend. Log in met Google zodra je tegen de AI wilt spelen of een vriend wilt uitnodigen.',
     playCta: 'Speel Boter-Kaas-Eieren',

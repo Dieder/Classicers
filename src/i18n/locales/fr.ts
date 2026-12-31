@@ -16,7 +16,7 @@ export const FR: LocaleBundle = {
     playerFallback: 'Joueur',
   },
   hero: {
-    headline: 'Des jeux de société classiques, prêts sur la table.',
+    headline: 'Jouez aux jeux classiques.',
     subheadline:
       'Explorez librement tous les jeux du salon. Connectez-vous avec Google pour défier l’IA ou inviter un ami.',
     playCta: 'Jouer au Morpion',

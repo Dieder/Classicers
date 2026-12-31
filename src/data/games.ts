@@ -399,6 +399,26 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     soloOnly: true,
     category: 'boardgame',
   },
+  {
+    id: 'chickenpanic',
+    title: 'Chicken Panic!',
+    subtitle: '3D webcam flapper · 10 levels · 2 bosses',
+    players: 'Single player',
+    duration: '2–15 min',
+    difficultyLabel: 'Webcam or Keyboard',
+    image: '/src/assets/images/game_chickenpanic_card_1798707923851.jpg',
+    imagePosition: 'object-center',
+    description:
+      'Flap your hands in front of your webcam—or use keyboard controls—to keep a panicking 3D cartoon chicken flying through 10 chaotic countryside and space levels, laying egg weapons and battling angry rooster bosses!',
+    rules: [
+      'Flap hands up and down (or press SPACE / tap) to stay airborne. Slide left/right (or A/D) to steer around obstacles.',
+      'Close your fist (or press E) to drop eggs that smash wooden fences, crows, and boss weak points.',
+      'Collect golden corn for combos, fill the Panic Meter for 2× Super Panic Mode, and defeat Angry Rooster (Level 5) & Mega Rooster (Level 10).',
+    ],
+    aiNote: 'Optional real-time MediaPipe webcam hand tracking with instant keyboard fallback and 7 unlockable chicken skins.',
+    soloOnly: true,
+    category: 'arcade',
+  },
 ];
 
 export function getGameById(id: GameType): GameCatalogItem {

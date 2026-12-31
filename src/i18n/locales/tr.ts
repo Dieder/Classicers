@@ -16,7 +16,7 @@ export const TR: LocaleBundle = {
     playerFallback: 'Oyuncu',
   },
   hero: {
-    headline: 'Klasik masa oyunları masanızda hazır.',
+    headline: 'Klasik oyunları oyna.',
     subheadline:
       'Tüm oyunları özgürce inceleyin. Yapay zekaya karşı oynamak veya arkadaş davet etmek için Google ile giriş yapın.',
     playCta: 'XOX Oyna',

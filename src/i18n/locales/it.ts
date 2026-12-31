@@ -16,7 +16,7 @@ export const IT: LocaleBundle = {
     playerFallback: 'Giocatore',
   },
   hero: {
-    headline: 'Giochi da tavolo classici, pronti sul tavolo.',
+    headline: 'Gioca ai giochi classici.',
     subheadline:
       'Esplora liberamente tutti i giochi. Accedi con Google per sfidare l’IA o invitare un amico.',
     playCta: 'Gioca a Tris',

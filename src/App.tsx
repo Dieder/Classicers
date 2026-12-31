@@ -38,6 +38,7 @@ import { PDK_RULES_NL } from './games/paodekuai/rulesContent';
 import { GUANDAN_RULES_NL } from './games/guandan/rulesContent';
 import { HeatGame } from './games/fcr/FcrGame';
 import { HeatRulesModal } from './games/fcr/FcrRulesModal';
+import { ChickenPanicGame } from './games/chickenpanic/ChickenPanicGame';
 import type { PoolRoomState } from './games/pool/core/types';
 import { GAME_CATALOG, HERO_IMAGE, getGameById } from './data/games';
 import {
@@ -403,8 +404,6 @@ function ParlorApp() {
     (g) => !g.soloOnly && !isGameHidden(g.id) && !isGameDisabled(g.id),
   );
   const visibleCatalogGames = GAME_CATALOG.filter((g) => !isGameHidden(g.id));
-  const firstAvailableGame =
-    visibleCatalogGames.find((g) => !isGameDisabled(g.id)) ?? GAME_CATALOG[0];
   const visiblePublicRooms = publicRooms.filter(
     (r) => !isGameHidden(r.gameType) && !isGameDisabled(r.gameType),
   );
@@ -535,7 +534,8 @@ function ParlorApp() {
       session?.gameType === 'oldmaid' ||
       session?.gameType === 'paodekuai' ||
       session?.gameType === 'guandan' ||
-      session?.gameType === 'heat');
+      session?.gameType === 'heat' ||
+      session?.gameType === 'chickenpanic');
 
   return (
     <div className={isFullBleedGame ? 'h-screen overflow-hidden flex flex-col bg-[#0E1713] text-[#17201C]' : 'min-h-screen flex flex-col bg-[#F4F2EC] text-[#17201C]'}>
@@ -652,6 +652,8 @@ function ParlorApp() {
             <GuanDanGame user={user} onBack={handleLeaveGame} />
           ) : session.gameType === 'heat' ? (
             <HeatGame user={user} onBack={handleLeaveGame} />
+          ) : session.gameType === 'chickenpanic' ? (
+            <ChickenPanicGame user={user} onBack={handleLeaveGame} />
           ) : session.kind === 'room' && isUnifiedLobbyGame(session.gameType) && liveRoom?.status === 'waiting' ? (
             <MultiPlayerWaitingRoom
               title={getLocalizedGame(getGameById(session.gameType)).title}
@@ -729,15 +731,6 @@ function ParlorApp() {
                   {t.hero.subheadline}
                 </p>
                 <div className="mt-7 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    disabled={isGameDisabled(firstAvailableGame.id)}
-                    onClick={() => handleOpenSetup(firstAvailableGame, 'ai')}
-                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-lg bg-[#0F4C35] text-white hover:bg-[#0B3A28] disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    {t.hero.playCta}
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
                   <button
                     type="button"
                     onClick={() => handleNavigate('rooms')}

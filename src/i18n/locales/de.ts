@@ -16,7 +16,7 @@ export const DE: LocaleBundle = {
     playerFallback: 'Spieler',
   },
   hero: {
-    headline: 'Klassische Brettspiele, bereit am Tisch.',
+    headline: 'Spiele klassische Spiele.',
     subheadline:
       'Stöbere frei durch alle Spiele im Salon. Melde dich mit Google an, um gegen die KI anzutreten oder Freunde einzuladen.',
     playCta: 'Tic-Tac-Toe spielen',
