@@ -298,6 +298,36 @@
         }
       },
       "required": ["code", "createdBy", "createdAt"]
+    },
+    "GameAvailability": {
+      "title": "GameAvailability",
+      "description": "Public operational availability state for each game managed by verified admins.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "enum": ["tictactoe", "chess", "mastermind", "yahtzee", "encore", "catan", "carcassonne", "breakout", "pacman", "suko", "spaceinvaders", "galaga", "petch", "bookworm", "blockdrop", "pool", "hearts", "oldmaid", "paodekuai", "guandan", "heat"]
+        },
+        "hidden": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 254
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["gameId", "hidden", "disabled", "reason", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
@@ -320,6 +350,10 @@
     "/rooms/{roomId}/secrets/{secretId}": {
       "schema": { "$ref": "RoomSecret" },
       "description": "Hidden Mastermind secret codes accessible only to the codemaker until the room finishes."
+    },
+    "/gameAvailability/{gameId}": {
+      "schema": { "$ref": "GameAvailability" },
+      "description": "Per-game visibility and offline status controlled by verified administrators."
     }
   }
 }

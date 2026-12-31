@@ -430,5 +430,36 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(mapId) && isCatanAdmin();
     }
+
+    // ---------- /gameAvailability (Public Read, Admin-Only Write) ----------
+    function isValidGameAvailability(data, expectedGameId) {
+      return data.keys().hasAll(['gameId', 'hidden', 'disabled', 'reason', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['gameId', 'hidden', 'disabled', 'reason', 'updatedBy', 'updatedAt'])
+        && isValidId(data.gameId)
+        && isValidGameType(data.gameId)
+        && data.gameId == expectedGameId
+        && data.hidden is bool
+        && data.disabled is bool
+        && isBoundedString(data.reason, 0, 160)
+        && isBoundedString(data.updatedBy, 0, 254)
+        && data.updatedAt is timestamp;
+    }
+
+    match /gameAvailability/{gameId} {
+      allow get, list: if true;
+      allow create: if isValidId(gameId)
+        && isValidGameType(gameId)
+        && isCatanAdmin()
+        && isValidGameAvailability(incoming(), gameId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(gameId)
+        && isValidGameType(gameId)
+        && isCatanAdmin()
+        && isValidGameAvailability(incoming(), gameId)
+        && incoming().gameId == existing().gameId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['hidden', 'disabled', 'reason', 'updatedBy', 'updatedAt']);
+      allow delete: if isValidId(gameId) && isValidGameType(gameId) && isCatanAdmin();
+    }
   }
 }

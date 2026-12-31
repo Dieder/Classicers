@@ -1,10 +1,11 @@
-import { LogOut, User as UserIcon } from 'lucide-react';
+import { LogOut, Shield, User as UserIcon } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
 import type { User } from 'firebase/auth';
 import { useI18n } from '../i18n/LanguageContext';
+import { isAppAdmin } from '../lib/admin';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
-export type NavSection = 'games' | 'rooms' | 'leaderboard' | 'history';
+export type NavSection = 'games' | 'rooms' | 'leaderboard' | 'history' | 'admin';
 
 interface TopBarProps {
   activeSection: NavSection;
@@ -39,11 +40,13 @@ export function TopBar({
     return () => document.removeEventListener('mousedown', handleOutside);
   }, []);
 
+  const showAdmin = isAppAdmin(user);
   const links: { id: NavSection; label: string }[] = [
     { id: 'games', label: t.nav.games },
     { id: 'rooms', label: t.nav.rooms },
     { id: 'leaderboard', label: t.nav.leaderboard },
     { id: 'history', label: t.nav.history },
+    ...(showAdmin ? [{ id: 'admin' as const, label: 'Admin' }] : []),
   ];
 
   return (
@@ -71,6 +74,7 @@ export function TopBar({
                     : 'text-[#4D5A54] border-transparent hover:text-[#17201C] hover:border-[#C5BEB0]'
                 }`}
               >
+                {link.id === 'admin' && <Shield className="w-3.5 h-3.5 inline-block mr-1 -mt-0.5" />}
                 {link.label}
               </button>
             );
@@ -123,6 +127,19 @@ export function TopBar({
                     >
                       {t.nav.matchHistory}
                     </button>
+                    {showAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMenuOpen(false);
+                          onNavigate('admin');
+                        }}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-[#0F4C35] hover:bg-[#E9F3EE] rounded-lg transition-colors cursor-pointer"
+                      >
+                        <Shield className="w-4 h-4" />
+                        Admin Controls
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => {

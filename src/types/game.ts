@@ -38,11 +38,21 @@ export interface GameCatalogItem {
   duration: string;
   difficultyLabel: string;
   image: string;
+  imagePosition?: string;
   description: string;
   rules: string[];
   aiNote: string;
   soloOnly?: boolean;
   category: GameCategory;
+}
+
+export interface GameAvailability {
+  gameId: GameType;
+  hidden: boolean;
+  disabled: boolean;
+  reason: string;
+  updatedBy: string;
+  updatedAt?: Timestamp | null;
 }
 
 export interface PlayerStats {

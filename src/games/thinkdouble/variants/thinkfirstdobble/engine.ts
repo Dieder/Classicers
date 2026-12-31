@@ -199,6 +199,8 @@ export interface PCState {
   eventSeq: number;
   lastMessage: string;
   winnerIds: string[];
+  extraReturnPhase?: PCPhase | null;
+  extraDiePlayerIndex?: number | null;
 }
 
 export function createEmptyPCSheet(): PCSheet {
@@ -360,6 +362,49 @@ export function getPCActiveDice(state: PCState): PCDie[] {
 
 export function getPCTrayDice(state: PCState): PCDie[] {
   return state.dice.filter((d) => d.location === 'tray');
+}
+
+export function getPCPassiveOfferPool(state: PCState): {
+  dice: PCDie[];
+  trayDice: PCDie[];
+  opponentDice: PCDie[];
+  usingOpponentFallback: boolean;
+} {
+  const pIdx = state.passivePlayerIndex ?? state.activePlayerIndex;
+  const sheet = state.players[pIdx].sheet;
+  const trayDice = getPCTrayDice(state);
+  const opponentDice = state.dice.filter((d) => d.location === 'used');
+  const trayHasMove = trayDice.some((d) => getPCValidTargets(sheet, d, state.dice).length > 0);
+  if (trayHasMove) {
+    return { dice: trayDice, trayDice, opponentDice, usingOpponentFallback: false };
+  }
+  const fallbackDice = state.dice.filter((d) => d.location === 'tray' || d.location === 'used');
+  return { dice: fallbackDice, trayDice, opponentDice, usingOpponentFallback: true };
+}
+
+export function hasPCValidActiveMove(state: PCState): boolean {
+  const sheet = state.players[state.activePlayerIndex].sheet;
+  return getPCActiveDice(state).some((d) => getPCValidTargets(sheet, d, state.dice).length > 0);
+}
+
+export function hasPCValidPassiveMove(state: PCState): boolean {
+  const pIdx = state.passivePlayerIndex ?? state.activePlayerIndex;
+  const sheet = state.players[pIdx].sheet;
+  return getPCPassiveOfferPool(state).dice.some((d) => getPCValidTargets(sheet, d, state.dice).length > 0);
+}
+
+export function canPCRollNext(state: PCState): boolean {
+  if (state.phase !== 'readyToRoll') return false;
+  if (state.mode === 'solo' && state.soloHalfTurn === 'passive') return true;
+  if (state.rollsLeft <= 0) return false;
+  return state.dice.some((d) => d.location === 'cup' || d.location === 'active');
+}
+
+export function canPCPassPhase(state: PCState): boolean {
+  if (state.phase === 'selectDie') return !hasPCValidActiveMove(state);
+  if (state.phase === 'passiveOffer') return !hasPCValidPassiveMove(state);
+  if (state.phase === 'readyToRoll') return !canPCRollNext(state);
+  return false;
 }
 
 function getCombinedBlueSum(allDice: PCDie[], chosenDie: PCDie): number {
@@ -617,6 +662,7 @@ export function rollPCDice(state: PCState, isReroll = false): PCState {
     return next;
   }
 
+  if (next.phase !== 'readyToRoll') return state;
   if (next.rollsLeft <= 0) return state;
   const pool = next.dice.filter((d) => d.location === 'cup' || d.location === 'active');
   if (pool.length === 0) return state;
@@ -729,13 +775,45 @@ export function commitPCMove(state: PCState, dieId: number, target: PCTarget): P
 
   const isPassive = next.phase === 'passiveOffer';
   const isExtra = next.phase === 'extraDie';
-  const playerIdx = isPassive && next.passivePlayerIndex !== null ? next.passivePlayerIndex : next.activePlayerIndex;
+  const playerIdx = isExtra
+    ? (next.extraDiePlayerIndex ?? next.passivePlayerIndex ?? next.activePlayerIndex)
+    : isPassive && next.passivePlayerIndex !== null
+      ? next.passivePlayerIndex
+      : next.activePlayerIndex;
 
-  markTargetAndCheckBonuses(next, playerIdx, target, isExtra ? 'extraDie' : isPassive ? 'passiveOffer' : 'selectDie');
+  if (isPassive) {
+    const pool = getPCPassiveOfferPool(next);
+    if (!pool.dice.some((d) => d.id === dieId)) return state;
+  }
+  if (isExtra) {
+    if (getAvailableActions(next.players[playerIdx].sheet.actions.extraDie) <= 0) return state;
+    if (next.extraUsedDiceIdsThisTurn.includes(dieId)) return state;
+  }
+
+  const returnAfterBonus: PCPhase = isExtra
+    ? (next.extraReturnPhase ?? 'readyToRoll')
+    : isPassive
+      ? 'passiveOffer'
+      : 'selectDie';
+
+  markTargetAndCheckBonuses(next, playerIdx, target, isExtra ? 'extraDie' : returnAfterBonus);
 
   if (isExtra) {
+    next.players[playerIdx].sheet.actions.extraDie = useNextAction(
+      next.players[playerIdx].sheet.actions.extraDie,
+    );
     next.extraUsedDiceIdsThisTurn.push(dieId);
-    finalizePhase(next, 'extraDie');
+    const resumePhase = next.extraReturnPhase ?? 'readyToRoll';
+    next.extraReturnPhase = null;
+    next.extraDiePlayerIndex = null;
+    if (next.bonusQueue.length > 0) {
+      next.extraReturnPhase = resumePhase;
+      next.phase = 'freeBonus';
+      next.lastMessage = `Directe bonus: ${PC_BONUS_LABELS[next.bonusQueue[0].kind]}`;
+      return next;
+    }
+    next.phase = resumePhase;
+    next.lastMessage = `Extra steen (${PC_COLOR_LABELS[die.color]} ${die.value}): ${target.label}!`;
     return next;
   }
 
@@ -759,6 +837,11 @@ export function applyPCFreeBonus(state: PCState, target: PCTarget): PCState {
   const next = cloneState(state);
   const entry = next.bonusQueue.shift()!;
   markTargetAndCheckBonuses(next, entry.playerIdx, target, entry.returnPhase);
+  if (next.bonusQueue.length === 0 && entry.returnPhase === 'extraDie' && next.extraReturnPhase) {
+    next.phase = next.extraReturnPhase;
+    next.extraReturnPhase = null;
+    return next;
+  }
   finalizePhase(next, entry.returnPhase);
   return next;
 }
@@ -767,20 +850,24 @@ export function skipPCBonusOrPassive(state: PCState): PCState {
   const next = cloneState(state);
   if (next.phase === 'freeBonus' && next.bonusQueue.length > 0) {
     const entry = next.bonusQueue.shift()!;
+    if (next.bonusQueue.length === 0 && entry.returnPhase === 'extraDie' && next.extraReturnPhase) {
+      next.phase = next.extraReturnPhase;
+      next.extraReturnPhase = null;
+      return next;
+    }
     finalizePhase(next, entry.returnPhase);
     return next;
   }
   if (next.phase === 'passiveOffer') {
+    if (hasPCValidPassiveMove(state)) return state;
     finalizePhase(next, 'passiveOffer');
     return next;
   }
   if (next.phase === 'extraDie') {
-    next.phase = next.rollsLeft > 0 ? 'readyToRoll' : 'selectDie';
-    next.lastMessage = 'Extra steen geannuleerd.';
-    return next;
+    return cancelPCExtraDie(state);
   }
   if (next.phase === 'selectDie') {
-    // Cannot use any die -> advance
+    if (hasPCValidActiveMove(state)) return state;
     finalizePhase(next, 'selectDie');
     return next;
   }
@@ -788,15 +875,33 @@ export function skipPCBonusOrPassive(state: PCState): PCState {
 }
 
 export function startPCExtraDie(state: PCState): PCState {
+  if (
+    state.phase !== 'readyToRoll' &&
+    state.phase !== 'selectDie' &&
+    state.phase !== 'passiveOffer'
+  ) {
+    return state;
+  }
   const playerIdx =
     state.phase === 'passiveOffer' && state.passivePlayerIndex !== null
       ? state.passivePlayerIndex
       : state.activePlayerIndex;
   if (getAvailableActions(state.players[playerIdx].sheet.actions.extraDie) <= 0) return state;
   const next = cloneState(state);
-  next.players[playerIdx].sheet.actions.extraDie = useNextAction(next.players[playerIdx].sheet.actions.extraDie);
+  next.extraReturnPhase = state.phase;
+  next.extraDiePlayerIndex = playerIdx;
   next.phase = 'extraDie';
-  next.lastMessage = 'Extra steen (+1): kies een willekeurige dobbelsteen!';
+  next.lastMessage = 'Extra steen (+1): kies een dobbelsteen, bevestig en vul direct in!';
+  return next;
+}
+
+export function cancelPCExtraDie(state: PCState): PCState {
+  if (state.phase !== 'extraDie') return state;
+  const next = cloneState(state);
+  next.phase = next.extraReturnPhase ?? (next.rollsLeft > 0 ? 'readyToRoll' : 'selectDie');
+  next.extraReturnPhase = null;
+  next.extraDiePlayerIndex = null;
+  next.lastMessage = 'Extra steen geannuleerd.';
   return next;
 }
 
@@ -804,7 +909,7 @@ export function pickPCAiMove(state: PCState): { dieId: number; target: PCTarget 
   const isPassive = state.phase === 'passiveOffer';
   const playerIdx = isPassive && state.passivePlayerIndex !== null ? state.passivePlayerIndex : state.activePlayerIndex;
   const sheet = state.players[playerIdx].sheet;
-  const pool = isPassive ? getPCTrayDice(state) : getPCActiveDice(state);
+  const pool = isPassive ? getPCPassiveOfferPool(state).dice : getPCActiveDice(state);
   let best: { dieId: number; target: PCTarget; score: number } | null = null;
   for (const d of pool) {
     const ts = getPCValidTargets(sheet, d, state.dice);

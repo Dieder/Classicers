@@ -139,6 +139,8 @@ export interface CleverState {
   soloPassiveDoneThisRound: boolean;
   /** Return phase resumes cleanly to this phase */
   returnFromPhase: 'readyToRoll' | 'selectDie' | 'passiveOffer';
+  /** Player index using the extra die action (supports passiveOffer extra die) */
+  extraDiePlayerIndex?: number | null;
 }
 
 export const CLEVER_DIE_ORDER: CleverColor[] = [

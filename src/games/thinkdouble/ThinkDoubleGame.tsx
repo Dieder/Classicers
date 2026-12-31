@@ -30,15 +30,20 @@ import { Clever4EverGameView } from './variants/doubledutch/DoubleDutchGameView'
 import {
   applyFreeBonusMove,
   applySilverExtraMove,
+  cancelExtraDiePhase,
   cancelReturnDie,
+  canPassCurrentPhase,
+  canRollNext,
   commitDieMove,
   computeAreaScores,
   createInitialGame,
   getActiveDice,
   getFreeBonusTargets,
+  getPassiveOfferPool,
   getSilverExtraTargets,
   getTrayDice,
   getValidTargetsForDie,
+  hasAnyValidPassiveMove,
   pickBestMoveForAi,
   returnDieFromTray,
   rollDice,
@@ -152,6 +157,8 @@ export function YahtzeeGame({
   const [rollTrigger, setRollTrigger] = useState(0);
   const [isRollAnimating, setIsRollAnimating] = useState(false);
   const [selectedDieId, setSelectedDieId] = useState<number | null>(null);
+  const [pendingExtraDieId, setPendingExtraDieId] = useState<number | null>(null);
+  const [extraDieConfirmed, setExtraDieConfirmed] = useState(false);
   const [inspectPlayerIdx, setInspectPlayerIdx] = useState<number | null>(null);
   const [idleSeconds, setIdleSeconds] = useState(0);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -159,6 +166,13 @@ export function YahtzeeGame({
   const [localBest, setLocalBest] = useState(() => loadLocalHighScore());
   const recordedGameRef = useRef<number | null>(null);
   const aiTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (state.phase !== 'extraDie') {
+      setPendingExtraDieId(null);
+      setExtraDieConfirmed(false);
+    }
+  }, [state.phase, state.activePlayerIndex, state.passivePlayerIndex]);
 
   useEffect(() => {
     rcAudio.setEnabled(settings.soundEnabled);
@@ -253,18 +267,31 @@ export function YahtzeeGame({
 
   const activeDice = useMemo(() => getActiveDice(state), [state]);
   const trayDice = useMemo(() => getTrayDice(state), [state]);
+  const passivePool = useMemo(() => getPassiveOfferPool(state), [state]);
+  const opponentThrownDice = useMemo(
+    () => (state.phase === 'passiveOffer' ? passivePool.opponentDice : []),
+    [state.phase, passivePool.opponentDice],
+  );
   const selectableDice = useMemo(() => {
-    if (state.phase === 'passiveOffer' || state.phase === 'returnDie') return trayDice;
+    if (state.phase === 'returnDie') return trayDice;
+    if (state.phase === 'passiveOffer') return passivePool.dice;
     if (state.phase === 'extraDie') {
       return state.dice.filter((d) => !state.extraUsedDiceIdsThisRound.includes(d.id));
     }
     return activeDice;
-  }, [state.phase, state.dice, state.extraUsedDiceIdsThisRound, activeDice, trayDice]);
+  }, [state.phase, state.dice, state.extraUsedDiceIdsThisRound, activeDice, trayDice, passivePool.dice]);
 
   const selectedDie = useMemo(
     () => selectableDice.find((d) => d.id === selectedDieId) ?? null,
     [selectableDice, selectedDieId],
   );
+  const pendingExtraDie = useMemo(
+    () => (pendingExtraDieId !== null ? state.dice.find((d) => d.id === pendingExtraDieId) ?? null : null),
+    [pendingExtraDieId, state.dice],
+  );
+  const canPassNow = useMemo(() => canPassCurrentPhase(state), [state]);
+  const canRollNow = isHumanTurn && !isRollAnimating && canRollNext(state);
+  const passiveHasValidMove = useMemo(() => hasAnyValidPassiveMove(state), [state]);
 
   const targetKey = (t: CleverTarget) =>
     `${t.area}:${t.silverRow ?? ''}:${t.row ?? ''}:${t.col ?? ''}:${t.slotIndex ?? ''}`;
@@ -280,6 +307,14 @@ export function YahtzeeGame({
     }
     if (state.phase !== 'selectDie' && state.phase !== 'passiveOffer' && state.phase !== 'extraDie') {
       return { validTargets: [] as CleverTarget[], targetDieMap: map };
+    }
+    if (state.phase === 'extraDie') {
+      if (!extraDieConfirmed || !selectedDie) {
+        return { validTargets: [] as CleverTarget[], targetDieMap: map };
+      }
+      const ts = getValidTargetsForDie(viewingPlayer.sheet, selectedDie, state.dice);
+      for (const t of ts) map.set(targetKey(t), selectedDie.id);
+      return { validTargets: ts, targetDieMap: map };
     }
     const diceToCheck = selectedDie
       ? [selectedDie]
@@ -297,7 +332,7 @@ export function YahtzeeGame({
       }
     }
     return { validTargets: unique, targetDieMap: map };
-  }, [isHumanTurn, isRollAnimating, state, selectedDie, selectableDice, viewingPlayer.sheet]);
+  }, [isHumanTurn, isRollAnimating, state, selectedDie, selectableDice, viewingPlayer.sheet, extraDieConfirmed]);
 
   const hint = useMemo(
     () => (isHumanTurn ? computeHintSuggestion(state, settings.hintLevel, idleSeconds) : null),
@@ -357,7 +392,29 @@ export function YahtzeeGame({
       setSelectedDieId(null);
       return;
     }
-    if (state.phase !== 'selectDie' && state.phase !== 'passiveOffer' && state.phase !== 'extraDie') return;
+    if (state.phase === 'extraDie') {
+      if (state.extraUsedDiceIdsThisRound.includes(dieId)) return;
+      rcAudio.dieSelect();
+      setPendingExtraDieId(dieId);
+      setExtraDieConfirmed(false);
+      setSelectedDieId(dieId);
+      return;
+    }
+    if (
+      state.phase === 'passiveOffer' &&
+      !selectableDice.some((d) => d.id === dieId) &&
+      extraAvail > 0 &&
+      !state.extraUsedDiceIdsThisRound.includes(dieId)
+    ) {
+      rcAudio.bonusUnlock();
+      setState((prev) => startExtraDiePhase(prev));
+      setPendingExtraDieId(dieId);
+      setExtraDieConfirmed(false);
+      setSelectedDieId(dieId);
+      return;
+    }
+    if (state.phase !== 'selectDie' && state.phase !== 'passiveOffer') return;
+    if (!selectableDice.some((d) => d.id === dieId)) return;
     rcAudio.dieSelect();
     setSelectedDieId((prev) => (prev === dieId ? null : dieId));
   }
@@ -599,7 +656,7 @@ export function YahtzeeGame({
             selectedDieId={selectedDieId}
             hintedDieId={hint?.dieId ?? null}
             canSelectDice={canSelectDice}
-            canRoll={isHumanTurn && !isRollAnimating && (state.phase === 'readyToRoll' || state.phase === 'selectDie') && state.rollsLeft > 0}
+            canRoll={canRollNow}
             animationSpeed={settings.animationSpeed}
             reducedMotion={settings.reducedMotion}
             onSelectDie={handleDieClick}
@@ -624,19 +681,17 @@ export function YahtzeeGame({
                 )}
               </p>
 
-              {(state.phase === 'readyToRoll' || state.phase === 'selectDie') &&
-                isHumanTurn &&
-                state.rollsLeft > 0 && (
-                  <button
-                    type="button"
-                    disabled={isRollAnimating}
-                    onClick={() => handleRoll(false)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F4C35] hover:bg-[#0B3A28] text-white text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50"
-                  >
-                    <Dices className="w-4 h-4" />
-                    Gooi ({state.rollsLeft})
-                  </button>
-                )}
+              {canRollNow && (
+                <button
+                  type="button"
+                  disabled={isRollAnimating}
+                  onClick={() => handleRoll(false)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F4C35] hover:bg-[#0B3A28] text-white text-xs font-semibold cursor-pointer whitespace-nowrap disabled:opacity-50"
+                >
+                  <Dices className="w-4 h-4" />
+                  Gooi ({state.rollsLeft})
+                </button>
+              )}
 
               {state.phase === 'silverExtras' && isHumanTurn && (
                 <button
@@ -658,7 +713,22 @@ export function YahtzeeGame({
                 </button>
               )}
 
-              {(state.phase === 'passiveOffer' || state.phase === 'freeBonus') && isHumanTurn && (
+              {state.phase === 'extraDie' && isHumanTurn && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingExtraDieId(null);
+                    setExtraDieConfirmed(false);
+                    setSelectedDieId(null);
+                    setState((prev) => cancelExtraDiePhase(prev));
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-semibold text-slate-800 cursor-pointer"
+                >
+                  Annuleer extra steen
+                </button>
+              )}
+
+              {((state.phase === 'passiveOffer' && !passiveHasValidMove) || state.phase === 'freeBonus') && isHumanTurn && (
                 <button
                   type="button"
                   onClick={() =>
@@ -672,6 +742,49 @@ export function YahtzeeGame({
                 </button>
               )}
             </div>
+
+            {/* Extra die pickup confirmation bar */}
+            {state.phase === 'extraDie' && isHumanTurn && (
+              <div className="rounded-xl border border-pink-400 bg-pink-50 px-3 py-2 text-xs text-pink-950 flex flex-wrap items-center justify-between gap-2">
+                {!pendingExtraDie ? (
+                  <span>Extra steen (+1): kies eerst een dobbelsteen om op te pakken.</span>
+                ) : !extraDieConfirmed ? (
+                  <>
+                    <span>
+                      Steen <strong>{CLEVER_COLOR_LABELS[pendingExtraDie.color]} {pendingExtraDie.value}</strong> opgepakt — bevestig als <strong>Extra steen (+1)</strong>?
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          rcAudio.bonusUnlock();
+                          setExtraDieConfirmed(true);
+                          setSelectedDieId(pendingExtraDie.id);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-pink-700 hover:bg-pink-800 text-white font-semibold cursor-pointer"
+                      >
+                        Bevestig Extra steen
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPendingExtraDieId(null);
+                          setExtraDieConfirmed(false);
+                          setSelectedDieId(null);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-pink-300 text-pink-900 font-medium cursor-pointer"
+                      >
+                        Andere steen
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <span>
+                    Bevestigd: <strong>{CLEVER_COLOR_LABELS[pendingExtraDie.color]} {pendingExtraDie.value}</strong> — klik een oplichtend vakje op het scoreblad.
+                  </span>
+                )}
+              </div>
+            )}
 
             {/* Active / Extra dice strip */}
             {state.phase !== 'passiveOffer' && state.phase !== 'returnDie' && selectableDice.length > 0 && (
@@ -750,9 +863,65 @@ export function YahtzeeGame({
               )}
             </div>
 
-            {(state.phase === 'readyToRoll' || state.phase === 'selectDie') &&
+            {/* Always show opponent's thrown/used dice during passiveOffer */}
+            {state.phase === 'passiveOffer' && opponentThrownDice.length > 0 && (
+              <div
+                className={`rounded-xl border p-2.5 space-y-1.5 ${
+                  passivePool.usingOpponentFallback
+                    ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-300'
+                    : 'bg-[#F0EAE0] border-[#CFC3AA]'
+                }`}
+              >
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-950 flex items-center justify-between gap-2">
+                  <span>Gegooide / gekozen stenen van tegenstander</span>
+                  {passivePool.usingOpponentFallback && (
+                    <span className="text-amber-800">Fallback actief</span>
+                  )}
+                </div>
+                {passivePool.usingOpponentFallback && (
+                  <p className="text-[11px] text-amber-900 font-medium leading-snug">
+                    Geen bruikbare steen op het dienblad — je mag 1 steen van de tegenstander gebruiken!
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                  {opponentThrownDice.map((d) => {
+                    const canPickFallback = passivePool.usingOpponentFallback;
+                    const canPickAsExtra = !canPickFallback && extraAvail > 0 && !state.extraUsedDiceIdsThisRound.includes(d.id);
+                    const interactive = isHumanTurn && (canPickFallback || canPickAsExtra);
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        disabled={!interactive}
+                        onClick={() => handleDieClick(d.id)}
+                        className={`w-10 h-10 rounded-xl border-2 font-mono text-base font-extrabold flex items-center justify-center shadow-xs transition-all ${
+                          CHIP_STYLE[d.color]
+                        } ${
+                          interactive
+                            ? selectedDieId === d.id
+                              ? 'ring-3 ring-amber-400 -translate-y-0.5 cursor-pointer'
+                              : 'hover:-translate-y-0.5 cursor-pointer'
+                            : 'opacity-70 cursor-default'
+                        }`}
+                        title={
+                          canPickFallback
+                            ? `${CLEVER_COLOR_LABELS[d.color]} ${d.value} (tegenstander-fallback)`
+                            : canPickAsExtra
+                              ? `${CLEVER_COLOR_LABELS[d.color]} ${d.value} (klik om als Extra steen +1 op te pakken)`
+                              : `${CLEVER_COLOR_LABELS[d.color]} ${d.value} (gekozen door tegenstander)`
+                        }
+                      >
+                        {d.value}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {canPassNow &&
               isHumanTurn &&
-              state.rollsUsedThisTurn > 0 && (
+              (state.phase === 'readyToRoll' || state.phase === 'selectDie') && (
                 <div className="flex justify-end">
                   <button
                     type="button"

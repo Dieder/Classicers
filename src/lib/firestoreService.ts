@@ -20,6 +20,7 @@ import { isRoomExpired, TABLE_EXPIRED_REASON } from './roomExpiry';
 import { buildInitialPoolRoomState } from '../games/pool/core/GameEngine';
 import type {
   AnyRoomState,
+  GameAvailability,
   GameRoom,
   GameType,
   MatchRecord,
@@ -667,5 +668,61 @@ export async function recordMatchResult(params: {
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, statsPath);
+  }
+}
+
+export function subscribeToGameAvailability(
+  onData: (map: Partial<Record<GameType, GameAvailability>>) => void,
+  onError?: (err: unknown) => void,
+): Unsubscribe {
+  const path = 'gameAvailability';
+  const q = query(collection(db, path), limit(50));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const next: Partial<Record<GameType, GameAvailability>> = {};
+      for (const d of snap.docs) {
+        const data = d.data() as GameAvailability;
+        if (data && data.gameId) {
+          next[data.gameId] = {
+            gameId: data.gameId,
+            hidden: Boolean(data.hidden),
+            disabled: Boolean(data.disabled),
+            reason: typeof data.reason === 'string' ? data.reason.slice(0, 160) : '',
+            updatedBy: typeof data.updatedBy === 'string' ? data.updatedBy.slice(0, 254) : '',
+            updatedAt: data.updatedAt ?? null,
+          };
+        }
+      }
+      onData(next);
+    },
+    (err) => {
+      onError?.(err);
+      handleFirestoreError(err, OperationType.LIST, path);
+    },
+  );
+}
+
+export async function setGameAvailability(params: {
+  gameId: GameType;
+  hidden: boolean;
+  disabled: boolean;
+  reason: string;
+  user: User;
+}): Promise<void> {
+  const { gameId, hidden, disabled, reason, user } = params;
+  const path = `gameAvailability/${gameId}`;
+  const payload = {
+    gameId,
+    hidden: Boolean(hidden),
+    disabled: Boolean(disabled),
+    reason: clampString(reason, 160, ''),
+    updatedBy: clampString(user.email, 254, ''),
+    updatedAt: serverTimestamp(),
+  };
+  try {
+    await setDoc(doc(db, 'gameAvailability', gameId), payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
   }
 }

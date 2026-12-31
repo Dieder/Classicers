@@ -1,200 +1,651 @@
-import { useMemo, useState } from 'react';
-import type { PlayerStats } from '../types/game';
+import { useEffect, useMemo, useState } from 'react';
+import { Award, ChevronDown, Crown, Medal, Star, Trophy } from 'lucide-react';
+import type { GameAvailability, GameType, PlayerStats } from '../types/game';
 import { useI18n } from '../i18n/LanguageContext';
 
 interface LeaderboardSectionProps {
   stats: PlayerStats[];
   loading: boolean;
   currentUid: string | null;
+  availability?: Partial<Record<GameType, GameAvailability>>;
 }
 
-export function LeaderboardSection({ stats, loading, currentUid }: LeaderboardSectionProps) {
+type PeriodId = 'today' | 'week' | 'month' | 'all';
+
+type MetricId =
+  | 'wins'
+  | 'yahtzee'
+  | 'tictactoe'
+  | 'chess'
+  | 'mastermind'
+  | 'breakout'
+  | 'pacman'
+  | 'suko'
+  | 'spaceinvaders'
+  | 'galaga'
+  | 'petch'
+  | 'bookworm'
+  | 'blockdrop';
+
+interface GameMetricConfig {
+  id: MetricId;
+  gameType?: GameType;
+  label: string;
+  metricHeader: string;
+  unitLabel: string;
+  formatValue: (value: number) => string;
+  getValue: (row: PlayerStats) => number;
+  getSecondaryCount: (row: PlayerStats) => number;
+  secondaryHeader: string;
+  sortMode: 'desc' | 'asc';
+  requirePositive?: boolean;
+}
+
+const PERIOD_OPTIONS: { id: PeriodId; label: string; ms: number | null }[] = [
+  { id: 'today', label: 'Today', ms: 24 * 60 * 60 * 1000 },
+  { id: 'week', label: 'This Week', ms: 7 * 24 * 60 * 60 * 1000 },
+  { id: 'month', label: 'This Month', ms: 30 * 24 * 60 * 60 * 1000 },
+  { id: 'all', label: 'All Time', ms: null },
+];
+
+function formatNumber(value: number): string {
+  return new Intl.NumberFormat('en-US').format(value);
+}
+
+function getWinRate(row: PlayerStats): string {
+  if (!row.gamesPlayed || row.gamesPlayed <= 0) return '0%';
+  return `${Math.round((row.wins / row.gamesPlayed) * 100)}%`;
+}
+
+function AvatarBadge({
+  player,
+  sizeClass,
+  isFirst = false,
+}: {
+  player: PlayerStats;
+  sizeClass: string;
+  isFirst?: boolean;
+}) {
+  if (player.photoURL) {
+    return (
+      <img
+        src={player.photoURL}
+        alt={player.displayName}
+        referrerPolicy="no-referrer"
+        className={`${sizeClass} rounded-full object-cover shrink-0 border-2 ${
+          isFirst ? 'border-[#f6c66e] shadow-[0_0_18px_rgba(230,173,75,0.4)]' : 'border-[#4a628a]'
+        }`}
+      />
+    );
+  }
+  return (
+    <span
+      className={`${sizeClass} rounded-full flex items-center justify-center font-extrabold shrink-0 border-2 ${
+        isFirst
+          ? 'bg-[#c38b37] text-[#172038] border-[#f6c66e] shadow-[0_0_18px_rgba(230,173,75,0.35)]'
+          : 'bg-[#425b83] text-[#edf3ff] border-[#5b76a3]'
+      }`}
+    >
+      {player.displayName.charAt(0).toUpperCase()}
+    </span>
+  );
+}
+
+function PodiumRankIcon({ rank }: { rank: 1 | 2 | 3 }) {
+  if (rank === 1) {
+    return <Crown className="w-6 h-6 sm:w-8 sm:h-8 text-[#f6c66e] mx-auto" aria-hidden="true" />;
+  }
+  if (rank === 2) {
+    return <Medal className="w-5 h-5 sm:w-7 sm:h-7 text-[#cbd5e1] mx-auto" aria-hidden="true" />;
+  }
+  return <Award className="w-5 h-5 sm:w-7 sm:h-7 text-[#d99b66] mx-auto" aria-hidden="true" />;
+}
+
+export function LeaderboardSection({
+  stats,
+  loading,
+  currentUid,
+  availability = {},
+}: LeaderboardSectionProps) {
   const { t, getGameText } = useI18n();
-  const [sortMode, setSortMode] = useState<
-    'wins' | 'breakout' | 'pacman' | 'suko' | 'spaceinvaders' | 'galaga' | 'petch' | 'bookworm' | 'blockdrop'
-  >('wins');
+  const [selectedMetric, setSelectedMetric] = useState<MetricId>('wins');
+  const [selectedPeriod, setSelectedPeriod] = useState<PeriodId>('all');
+  const [showAllRows, setShowAllRows] = useState(false);
 
-  const sortedStats = useMemo(() => {
-    const copy = [...stats];
-    if (sortMode === 'breakout') {
-      copy.sort((a, b) => (b.breakoutBest ?? 0) - (a.breakoutBest ?? 0));
-    } else if (sortMode === 'pacman') {
-      copy.sort((a, b) => (b.pacmanBest ?? 0) - (a.pacmanBest ?? 0));
-    } else if (sortMode === 'suko') {
-      copy.sort((a, b) => (b.sukoBest ?? 0) - (a.sukoBest ?? 0));
-    } else if (sortMode === 'spaceinvaders') {
-      copy.sort((a, b) => (b.spaceInvadersBest ?? 0) - (a.spaceInvadersBest ?? 0));
-    } else if (sortMode === 'galaga') {
-      copy.sort((a, b) => (b.galagaBest ?? 0) - (a.galagaBest ?? 0));
-    } else if (sortMode === 'petch') {
-      copy.sort((a, b) => (b.petchBest ?? 0) - (a.petchBest ?? 0));
-    } else if (sortMode === 'bookworm') {
-      copy.sort((a, b) => (b.bookwormBest ?? 0) - (a.bookwormBest ?? 0));
-    } else if (sortMode === 'blockdrop') {
-      copy.sort((a, b) => (b.blockDropBest ?? 0) - (a.blockDropBest ?? 0));
-    } else {
-      copy.sort((a, b) => b.wins - a.wins);
+  const metrics: GameMetricConfig[] = useMemo(() => {
+    const tttTitle = getGameText('tictactoe').title ?? 'Tic-Tac-Toe';
+    const chessTitle = getGameText('chess').title ?? 'Chess';
+    const thinkDoubleTitle = getGameText('yahtzee').title ?? 'Think Double';
+
+    const allMetrics: GameMetricConfig[] = [
+      {
+        id: 'wins',
+        label: t.leaderboard.overallWins || 'Overall (Most Wins)',
+        metricHeader: t.leaderboard.wins || 'Wins',
+        unitLabel: 'wins',
+        formatValue: formatNumber,
+        getValue: (r) => r.wins,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: t.leaderboard.played || 'Played',
+        sortMode: 'desc',
+      },
+      {
+        id: 'yahtzee',
+        gameType: 'yahtzee',
+        label: `${thinkDoubleTitle} · Best Score`,
+        metricHeader: 'Score',
+        unitLabel: 'pts',
+        formatValue: formatNumber,
+        getValue: (r) => r.yahtzeeBest ?? 0,
+        getSecondaryCount: (r) => r.yahtzeeWins ?? 0,
+        secondaryHeader: 'Wins',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'tictactoe',
+        gameType: 'tictactoe',
+        label: `${tttTitle} · Victories`,
+        metricHeader: 'Wins',
+        unitLabel: 'wins',
+        formatValue: formatNumber,
+        getValue: (r) => r.tttWins ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'chess',
+        gameType: 'chess',
+        label: `${chessTitle} · Victories`,
+        metricHeader: 'Wins',
+        unitLabel: 'wins',
+        formatValue: formatNumber,
+        getValue: (r) => r.chessWins ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'mastermind',
+        gameType: 'mastermind',
+        label: 'Mastermind · Victories',
+        metricHeader: 'Wins',
+        unitLabel: 'wins',
+        formatValue: formatNumber,
+        getValue: (r) => r.mastermindWins ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'breakout',
+        gameType: 'breakout',
+        label: 'Breakout · High Score',
+        metricHeader: 'Score',
+        unitLabel: 'pts',
+        formatValue: formatNumber,
+        getValue: (r) => r.breakoutBest ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'pacman',
+        gameType: 'pacman',
+        label: 'Pac-Man · High Score',
+        metricHeader: 'Score',
+        unitLabel: 'pts',
+        formatValue: formatNumber,
+        getValue: (r) => r.pacmanBest ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'suko',
+        gameType: 'suko',
+        label: 'Suko · High Score',
+        metricHeader: 'Score',
+        unitLabel: 'pts',
+        formatValue: formatNumber,
+        getValue: (r) => r.sukoBest ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'spaceinvaders',
+        gameType: 'spaceinvaders',
+        label: 'Space Invaders · High Score',
+        metricHeader: 'Score',
+        unitLabel: 'pts',
+        formatValue: formatNumber,
+        getValue: (r) => r.spaceInvadersBest ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'galaga',
+        gameType: 'galaga',
+        label: 'Galaga · High Score',
+        metricHeader: 'Score',
+        unitLabel: 'pts',
+        formatValue: formatNumber,
+        getValue: (r) => r.galagaBest ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'petch',
+        gameType: 'petch',
+        label: 'Petch · High Score',
+        metricHeader: 'Score',
+        unitLabel: 'pts',
+        formatValue: formatNumber,
+        getValue: (r) => r.petchBest ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'bookworm',
+        gameType: 'bookworm',
+        label: 'ChainLetters · High Score',
+        metricHeader: 'Score',
+        unitLabel: 'pts',
+        formatValue: formatNumber,
+        getValue: (r) => r.bookwormBest ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'blockdrop',
+        gameType: 'blockdrop',
+        label: 'Block Drop · High Score',
+        metricHeader: 'Score',
+        unitLabel: 'pts',
+        formatValue: formatNumber,
+        getValue: (r) => r.blockDropBest ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+    ];
+
+    return allMetrics.filter((m) => !m.gameType || !availability[m.gameType]?.hidden);
+  }, [availability, getGameText, t.leaderboard]);
+
+  useEffect(() => {
+    if (!metrics.some((m) => m.id === selectedMetric)) {
+      setSelectedMetric('wins');
     }
-    return copy;
-  }, [stats, sortMode]);
+  }, [metrics, selectedMetric]);
 
-  const sortOptions: { id: typeof sortMode; label: string }[] = [
-    { id: 'wins', label: t.leaderboard.overallWins },
-    { id: 'breakout', label: `Breakout ${t.leaderboard.maxScore}` },
-    { id: 'pacman', label: `Pac-Man ${t.leaderboard.maxScore}` },
-    { id: 'suko', label: `Suko ${t.leaderboard.maxScore}` },
-    { id: 'spaceinvaders', label: `Space Invaders ${t.leaderboard.maxScore}` },
-    { id: 'galaga', label: `Galaga ${t.leaderboard.maxScore}` },
-    { id: 'petch', label: `Petch ${t.leaderboard.maxScore}` },
-    { id: 'bookworm', label: `ChainLetters ${t.leaderboard.maxScore}` },
-    { id: 'blockdrop', label: `Block Drop ${t.leaderboard.maxScore}` },
-  ];
+  const activeMetric = metrics.find((m) => m.id === selectedMetric) ?? metrics[0];
+  const activePeriod = PERIOD_OPTIONS.find((p) => p.id === selectedPeriod) ?? PERIOD_OPTIONS[3];
 
-  const tttTitle = getGameText('tictactoe').title ?? 'Tic-Tac-Toe';
-  const chessTitle = getGameText('chess').title ?? 'Chess';
-  const yahtzeeTitle = getGameText('yahtzee').title ?? 'Think Double';
-  const best = t.leaderboard.bestSuffix;
+  const rankedStats = useMemo(() => {
+    const now = Date.now();
+    const filtered = stats.filter((row) => {
+      if (activePeriod.ms !== null) {
+        const updatedMs = row.updatedAt?.toMillis?.() ?? 0;
+        if (!updatedMs || now - updatedMs > activePeriod.ms) return false;
+      }
+      if (activeMetric.requirePositive && activeMetric.getValue(row) <= 0) {
+        return false;
+      }
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      const av = activeMetric.getValue(a);
+      const bv = activeMetric.getValue(b);
+      if (av !== bv) {
+        return activeMetric.sortMode === 'asc' ? av - bv : bv - av;
+      }
+      if (b.wins !== a.wins) return b.wins - a.wins;
+      return b.gamesPlayed - a.gamesPlayed;
+    });
+
+    return filtered;
+  }, [activeMetric, activePeriod, stats]);
+
+  const visibleRows = showAllRows ? rankedStats : rankedStats.slice(0, 8);
+  const myRankIndex = currentUid ? rankedStats.findIndex((r) => r.uid === currentUid) : -1;
+  const myRow = myRankIndex >= 0 ? rankedStats[myRankIndex] : null;
+
+  // Podium order: 2nd left, 1st center, 3rd right (falls back cleanly for 1-2 players)
+  const podiumEntries = useMemo(() => {
+    const entries: { player: PlayerStats; rank: 1 | 2 | 3 }[] = [];
+    if (rankedStats[1]) entries.push({ player: rankedStats[1], rank: 2 });
+    if (rankedStats[0]) entries.push({ player: rankedStats[0], rank: 1 });
+    if (rankedStats[2]) entries.push({ player: rankedStats[2], rank: 3 });
+    return entries;
+  }, [rankedStats]);
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#DED9CD] pb-5">
-        <div>
-          <h2 className="font-display text-3xl font-semibold text-[#17201C]">
-            {t.leaderboard.title}
+    <section
+      className="max-w-[1100px] mx-auto rounded-2xl sm:rounded-3xl border border-[#2b3c58] bg-gradient-to-br from-[#101b32] via-[#0b1326] to-[#080e1c] text-[#edf3ff] p-4 sm:p-7 lg:p-8 shadow-2xl space-y-6 sm:space-y-8"
+      aria-label="Hall of Fame Leaderboards"
+    >
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6">
+        <div className="min-w-0">
+          <div className="text-[11px] font-extrabold tracking-[0.18em] uppercase text-[#e6ad4b]">
+            Classicers / Hall of Fame
+          </div>
+          <h2 className="mt-1.5 flex items-center gap-2.5 text-2xl sm:text-3xl font-extrabold tracking-tight text-[#edf3ff]">
+            <Trophy className="w-6 h-6 sm:w-8 sm:h-8 text-[#e6ad4b] shrink-0" aria-hidden="true" />
+            <span className="truncate">{t.leaderboard.title}</span>
           </h2>
-          <p className="text-sm text-[#4D5A54] mt-1">{t.leaderboard.subtitle}</p>
+          <p className="mt-1 text-xs sm:text-sm text-[#9aaac5]">
+            {t.leaderboard.subtitle || 'The best players. The greatest legends.'}
+          </p>
         </div>
 
-        <div className="inline-flex flex-wrap items-center gap-1 p-1 bg-[#E9E4D8] rounded-lg shrink-0 self-start sm:self-auto">
-          {sortOptions.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setSortMode(opt.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
-                sortMode === opt.id
-                  ? 'bg-white text-[#17201C] shadow-sm'
-                  : 'text-[#4D5A54] hover:text-[#17201C]'
-              }`}
+        <div className="w-full md:w-auto md:min-w-[250px] shrink-0">
+          <label
+            htmlFor="leaderboardGameSelect"
+            className="block text-[11px] font-bold uppercase tracking-wider text-[#9aaac5] mb-1.5"
+          >
+            Select Game
+          </label>
+          <div className="relative">
+            <select
+              id="leaderboardGameSelect"
+              value={selectedMetric}
+              onChange={(e) => {
+                setSelectedMetric(e.target.value as MetricId);
+                setShowAllRows(false);
+              }}
+              className="w-full appearance-none rounded-xl bg-[#202e49] border border-[#354866] text-[#edf3ff] text-sm font-medium pl-4 pr-10 py-3 focus:outline-none focus-visible:outline-2 focus-visible:outline-[#86bfff] focus-visible:outline-offset-2 cursor-pointer"
             >
-              {opt.label}
-            </button>
-          ))}
+              {metrics.map((m) => (
+                <option key={m.id} value={m.id} className="bg-[#14223a] text-[#edf3ff]">
+                  {m.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="w-4 h-4 text-[#9aaac5] pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2"
+              aria-hidden="true"
+            />
+          </div>
         </div>
       </div>
 
+      {/* Period Filters (2x2 on phones, single row on larger screens) */}
+      <div
+        className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5"
+        role="group"
+        aria-label="Filter leaderboard by period"
+      >
+        {PERIOD_OPTIONS.map((period) => {
+          const active = selectedPeriod === period.id;
+          return (
+            <button
+              key={period.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setSelectedPeriod(period.id);
+                setShowAllRows(false);
+              }}
+              className={`px-3.5 sm:px-4.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#86bfff] focus-visible:outline-offset-2 ${
+                active
+                  ? 'bg-[#e6ad4b] text-[#172038] border-[#e6ad4b] font-bold shadow-sm'
+                  : 'bg-[#202e49] text-[#edf3ff] border-[#354866] font-medium hover:bg-[#2c3f61]'
+              }`}
+            >
+              {period.label}
+            </button>
+          );
+        })}
+      </div>
+
       {loading ? (
-        <div className="bg-white border border-[#D4CEC1] rounded-xl p-10 text-center text-sm text-[#5C6963]">
+        <div className="rounded-2xl bg-[#14223a] border border-[#354866] px-6 py-12 text-center text-sm text-[#9aaac5]">
           {t.leaderboard.loading}
         </div>
-      ) : sortedStats.length === 0 ? (
-        <div className="bg-white border border-[#D4CEC1] rounded-xl p-10 text-center">
-          <p className="font-display text-xl text-[#17201C] mb-1">{t.leaderboard.noMatches}</p>
-          <p className="text-sm text-[#5C6963]">{t.leaderboard.noMatchesDesc}</p>
+      ) : rankedStats.length === 0 ? (
+        <div className="rounded-2xl bg-[#14223a] border border-[#354866] px-6 py-12 text-center space-y-2">
+          <p className="text-lg font-bold text-[#edf3ff]">{t.leaderboard.noMatches}</p>
+          <p className="text-sm text-[#9aaac5] max-w-md mx-auto">
+            {selectedPeriod !== 'all'
+              ? `No ${activeMetric.label} results were updated in ${activePeriod.label.toLowerCase()}.`
+              : t.leaderboard.noMatchesDesc}
+          </p>
+          {selectedPeriod !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setSelectedPeriod('all')}
+              className="mt-2 inline-flex items-center px-4 py-2 rounded-xl bg-[#e6ad4b] text-[#172038] text-xs font-bold hover:bg-[#f0be67] transition-colors cursor-pointer"
+            >
+              View All Time
+            </button>
+          )}
         </div>
       ) : (
-        <div className="bg-white border border-[#D4CEC1] rounded-xl overflow-x-auto">
-          <table className="w-full text-left text-sm min-w-[1460px]">
-            <thead>
-              <tr className="bg-[#F9F7F2] border-b border-[#E3DDD0] text-xs font-semibold text-[#4D5A54]">
-                <th className="py-3 px-5 w-14">{t.leaderboard.rank}</th>
-                <th className="py-3 px-4">{t.leaderboard.player}</th>
-                <th className="py-3 px-4 text-right">{t.leaderboard.wins}</th>
-                <th className="py-3 px-4 text-right">{t.leaderboard.played}</th>
-                <th className="py-3 px-4 text-right">{tttTitle}</th>
-                <th className="py-3 px-4 text-right">{chessTitle}</th>
-                <th className="py-3 px-4 text-right">Mastermind</th>
-                <th className="py-3 px-4 text-right">{yahtzeeTitle}</th>
-                <th className="py-3 px-4 text-right">Breakout {best}</th>
-                <th className="py-3 px-4 text-right">Pac-Man {best}</th>
-                <th className="py-3 px-4 text-right">Suko {best}</th>
-                <th className="py-3 px-4 text-right">Space Invaders {best}</th>
-                <th className="py-3 px-4 text-right">Galaga {best}</th>
-                <th className="py-3 px-4 text-right">Petch {best}</th>
-                <th className="py-3 px-4 text-right">ChainLetters {best}</th>
-                <th className="py-3 px-5 text-right">Block Drop {best}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F0ECE2]">
-              {sortedStats.map((row, idx) => {
-                const isMe = currentUid === row.uid;
+        <>
+          {/* Top Players Podium */}
+          <div className="space-y-3 sm:space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-base sm:text-xl font-bold text-[#edf3ff]">
+                <Medal className="w-5 h-5 text-[#e6ad4b] shrink-0" aria-hidden="true" />
+                Top Players
+              </h3>
+              <span className="text-xs sm:text-sm text-[#9aaac5]">{activePeriod.label}</span>
+            </div>
+
+            <div
+              className={`grid items-end gap-2 sm:gap-4 ${
+                podiumEntries.length === 1
+                  ? 'grid-cols-1 max-w-xs mx-auto'
+                  : podiumEntries.length === 2
+                    ? 'grid-cols-2 max-w-lg mx-auto'
+                    : 'grid-cols-3'
+              }`}
+            >
+              {podiumEntries.map(({ player, rank }) => {
+                const isFirst = rank === 1;
+                const isMe = currentUid === player.uid;
                 return (
-                  <tr
-                    key={row.uid}
-                    className={isMe ? 'bg-[#EEF4F0]/60' : 'hover:bg-[#FAF8F4]'}
+                  <div
+                    key={player.uid}
+                    className={`rounded-2xl border text-center flex flex-col items-center transition-transform min-w-0 ${
+                      isFirst
+                        ? 'bg-gradient-to-b from-[#584522] to-[#232735] border-[#a17c3d] px-2 pt-5 pb-6 sm:px-4 sm:pt-8 sm:pb-10 shadow-[0_12px_36px_rgba(230,173,75,0.16)]'
+                        : 'bg-gradient-to-b from-[#243552] to-[#17253e] border-[#354866] px-2 py-4 sm:px-4 sm:py-6'
+                    } ${isMe ? 'ring-2 ring-[#e6ad4b]/80' : ''}`}
                   >
-                    <td className="py-3.5 px-5 font-mono tabular-nums text-[#5C6963]">
-                      {idx + 1}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-3 min-w-0">
-                        {row.photoURL ? (
-                          <img
-                            src={row.photoURL}
-                            alt={row.displayName}
-                            referrerPolicy="no-referrer"
-                            className="w-7 h-7 rounded-full object-cover shrink-0"
-                          />
-                        ) : (
-                          <span className="w-7 h-7 rounded-full bg-[#0F4C35] text-white text-xs font-semibold flex items-center justify-center shrink-0">
-                            {row.displayName.charAt(0).toUpperCase()}
-                          </span>
-                        )}
-                        <span className="font-medium text-[#17201C] truncate">
-                          {row.displayName}
-                          {isMe ? ` ${t.leaderboard.you}` : ''}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-[#0F4C35]">
-                      {row.wins}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#4D5A54]">
-                      {row.gamesPlayed}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#4D5A54]">
-                      {row.tttWins}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#4D5A54]">
-                      {row.chessWins}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#4D5A54]">
-                      {row.mastermindWins}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums text-[#17201C]">
-                      {row.yahtzeeBest || '—'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-[#17201C]">
-                      {row.breakoutBest ? row.breakoutBest.toLocaleString() : '—'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-[#17201C]">
-                      {row.pacmanBest ? row.pacmanBest.toLocaleString() : '—'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-[#17201C]">
-                      {row.sukoBest ? row.sukoBest.toLocaleString() : '—'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-[#17201C]">
-                      {row.spaceInvadersBest ? row.spaceInvadersBest.toLocaleString() : '—'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-[#17201C]">
-                      {row.galagaBest ? row.galagaBest.toLocaleString() : '—'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-[#17201C]">
-                      {row.petchBest ? row.petchBest.toLocaleString() : '—'}
-                    </td>
-                    <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-[#17201C]">
-                      {row.bookwormBest ? row.bookwormBest.toLocaleString() : '—'}
-                    </td>
-                    <td className="py-3.5 px-5 text-right font-mono tabular-nums font-semibold text-[#17201C]">
-                      {row.blockDropBest ? row.blockDropBest.toLocaleString() : '—'}
-                    </td>
-                  </tr>
+                    <PodiumRankIcon rank={rank} />
+
+                    <div className="mt-2.5 sm:mt-4">
+                      <AvatarBadge
+                        player={player}
+                        isFirst={isFirst}
+                        sizeClass={
+                          isFirst
+                            ? 'w-12 h-12 sm:w-[70px] sm:h-[70px] text-lg sm:text-2xl'
+                            : 'w-10 h-10 sm:w-[58px] sm:h-[58px] text-base sm:text-xl'
+                        }
+                      />
+                    </div>
+
+                    <div className="mt-2.5 sm:mt-3.5 text-xs sm:text-base font-extrabold text-[#edf3ff] w-full truncate px-1">
+                      {player.displayName}
+                    </div>
+                    {isMe && (
+                      <span className="text-[10px] font-bold text-[#e6ad4b] leading-none mt-0.5">
+                        You
+                      </span>
+                    )}
+
+                    <div
+                      className={`mt-2 sm:mt-3 font-mono font-extrabold tabular-nums text-[#f6c66e] leading-none ${
+                        isFirst ? 'text-xl sm:text-[28px]' : 'text-base sm:text-2xl'
+                      }`}
+                    >
+                      {activeMetric.formatValue(activeMetric.getValue(player))}
+                    </div>
+                    <div className="mt-1 text-[10px] sm:text-xs text-[#acb9d0]">
+                      {activeMetric.unitLabel}
+                    </div>
+                  </div>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
+            </div>
+          </div>
+
+          {/* Full Leaderboard Table (device-agnostic grid, zero horizontal scroll) */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base sm:text-xl font-bold text-[#edf3ff]">Full Leaderboard</h3>
+              <span className="text-xs sm:text-sm text-[#9aaac5]">
+                {showAllRows
+                  ? `Showing all ${rankedStats.length}`
+                  : `Top ${Math.min(8, rankedStats.length)} of ${rankedStats.length}`}
+              </span>
+            </div>
+
+            <div className="rounded-2xl bg-[#14223a] border border-[#354866] overflow-hidden">
+              <div className="grid grid-cols-[30px_minmax(0,1fr)_76px_50px] sm:grid-cols-[54px_minmax(0,1fr)_124px_86px_84px_76px] items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 bg-[#1e2c46] border-b border-[#2b3a53] text-[11px] font-bold uppercase tracking-wider text-[#9eafcb]">
+                <span>#</span>
+                <span>{t.leaderboard.player}</span>
+                <span className="text-right">{activeMetric.metricHeader}</span>
+                <span className="text-right">{activeMetric.secondaryHeader}</span>
+                <span className="hidden sm:block text-right">Total W</span>
+                <span className="hidden sm:block text-right">Win %</span>
+              </div>
+
+              <div className="divide-y divide-[#25354f]">
+                {visibleRows.map((row, idx) => {
+                  const rank = idx + 1;
+                  const isMe = currentUid === row.uid;
+                  const rankColor =
+                    rank === 1
+                      ? 'text-[#f6c66e]'
+                      : rank === 2
+                        ? 'text-[#cbd5e1]'
+                        : rank === 3
+                          ? 'text-[#d99b66]'
+                          : 'text-[#9aaac5]';
+                  const winPct = row.gamesPlayed > 0 ? Math.round((row.wins / row.gamesPlayed) * 100) : 0;
+                  const winPctColor =
+                    winPct >= 55 ? 'text-[#64dfae]' : winPct >= 35 ? 'text-[#edf3ff]' : 'text-[#ff9292]';
+
+                  return (
+                    <div
+                      key={row.uid}
+                      className={`grid grid-cols-[30px_minmax(0,1fr)_76px_50px] sm:grid-cols-[54px_minmax(0,1fr)_124px_86px_84px_76px] items-center gap-2 sm:gap-3 px-3 sm:px-5 py-3 sm:py-3.5 text-xs sm:text-sm transition-colors ${
+                        isMe
+                          ? 'bg-[#e6ad4b]/12 border-l-2 border-l-[#e6ad4b]'
+                          : 'hover:bg-[#1a2b47]'
+                      }`}
+                    >
+                      <span className={`font-mono font-bold tabular-nums ${rankColor}`}>
+                        {rank}
+                      </span>
+
+                      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <AvatarBadge
+                          player={row}
+                          isFirst={rank === 1}
+                          sizeClass="w-7 h-7 sm:w-8 sm:h-8 text-[11px] sm:text-xs"
+                        />
+                        <div className="min-w-0">
+                          <span className="font-bold text-[#edf3ff] truncate block">
+                            {row.displayName}
+                            {isMe && (
+                              <span className="ml-1.5 text-[10px] font-semibold text-[#e6ad4b]">
+                                {t.leaderboard.you}
+                              </span>
+                            )}
+                          </span>
+                          <span className="sm:hidden text-[10px] text-[#9aaac5]">
+                            {getWinRate(row)} win rate
+                          </span>
+                        </div>
+                      </div>
+
+                      <span className="text-right font-mono font-extrabold tabular-nums text-[#f6c66e]">
+                        {activeMetric.formatValue(activeMetric.getValue(row))}
+                      </span>
+
+                      <span className="text-right font-mono tabular-nums text-[#d6e0f2]">
+                        {formatNumber(activeMetric.getSecondaryCount(row))}
+                      </span>
+
+                      <span className="hidden sm:block text-right font-mono tabular-nums text-[#b8c6de]">
+                        {formatNumber(row.wins)}
+                      </span>
+
+                      <span className={`hidden sm:block text-right font-mono font-semibold tabular-nums ${winPctColor}`}>
+                        {getWinRate(row)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            {rankedStats.length > 8 && (
+              <div className="flex justify-center">
+                <button
+                  type="button"
+                  onClick={() => setShowAllRows((prev) => !prev)}
+                  className="px-4 py-2 rounded-xl bg-[#202e49] border border-[#354866] text-xs font-semibold text-[#edf3ff] hover:bg-[#2c3f61] transition-colors cursor-pointer"
+                >
+                  {showAllRows ? 'Show Top 8' : `Show All ${rankedStats.length} Players`}
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Personal Rank Card */}
+          {currentUid && (
+            <div className="rounded-xl bg-[#342f31] border border-[#e6ad4b] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-wrap items-center justify-between gap-2 text-sm sm:text-base font-bold">
+              <span className="inline-flex items-center gap-2 text-[#edf3ff]">
+                <Star className="w-4 h-4 text-[#e6ad4b] fill-[#e6ad4b] shrink-0" aria-hidden="true" />
+                {myRow ? (
+                  <span>
+                    Your Rank: <span className="text-[#f6c66e] font-mono">#{myRankIndex + 1}</span>
+                  </span>
+                ) : (
+                  <span className="text-[#d6e0f2] font-medium">
+                    Not yet ranked for {activeMetric.label} ({activePeriod.label})
+                  </span>
+                )}
+              </span>
+
+              {myRow && (
+                <span className="font-mono text-[#f6c66e]">
+                  {activeMetric.formatValue(activeMetric.getValue(myRow))} {activeMetric.unitLabel}
+                </span>
+              )}
+            </div>
+          )}
+        </>
       )}
+
+      <div className="text-[11px] sm:text-xs text-[#8e9fba] pt-1">
+        Classicers Hall of Fame · Live player stats ranked by {activeMetric.label}
+      </div>
     </section>
   );
 }

@@ -135,7 +135,7 @@ assert.equal(retDone.dice[0].location, 'active');
 assert.equal(getAvailableActions(retDone.players[0].sheet.actions.returnDie), 0);
 
 // 10. Official Solo Rank Table (PDF p.8)
-assert.equal(getSoloRank(330).label, 'Twice as clever!');
+assert.equal(getSoloRank(330).label, 'Double Dutch Master!');
 assert.equal(getSoloRank(120).label, 'Half as clever.');
 
 // 11. Sanity roll

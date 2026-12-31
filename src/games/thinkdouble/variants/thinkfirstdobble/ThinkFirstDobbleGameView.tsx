@@ -11,15 +11,19 @@ import {
   PC_BONUS_LABELS,
   PC_COLOR_LABELS,
   applyPCFreeBonus,
+  cancelPCExtraDie,
   choosePCRound4Bonus,
   commitPCMove,
   computePCScores,
   createPCGame,
   getPCActiveDice,
   getPCFreeBonusTargets,
+  getPCPassiveOfferPool,
   getPCSoloRank,
   getPCTrayDice,
   getPCValidTargets,
+  hasPCValidActiveMove,
+  hasPCValidPassiveMove,
   pickPCAiMove,
   rollPCDice,
   skipPCBonusOrPassive,
@@ -74,9 +78,18 @@ export function PrettyGameView({
   const [rollTrigger, setRollTrigger] = useState(0);
   const [isAnimating, setIsAnimating] = useState(false);
   const [selectedDieId, setSelectedDieId] = useState<number | null>(null);
+  const [pendingExtraDieId, setPendingExtraDieId] = useState<number | null>(null);
+  const [extraDieConfirmed, setExtraDieConfirmed] = useState(false);
   const [inspectPlayerIdx, setInspectPlayerIdx] = useState<number | null>(null);
   const [showToast, setShowToast] = useState(false);
   const recordedRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (state.phase !== 'extraDie') {
+      setPendingExtraDieId(null);
+      setExtraDieConfirmed(false);
+    }
+  }, [state.phase, state.activePlayerIndex, state.passivePlayerIndex]);
 
   useEffect(() => {
     const mode: CleverMode = playerCount > 1 ? 'classic' : 'solo';
@@ -168,13 +181,18 @@ export function PrettyGameView({
 
   const activeDice = useMemo(() => getPCActiveDice(state), [state]);
   const trayDice = useMemo(() => getPCTrayDice(state), [state]);
+  const passivePool = useMemo(() => getPCPassiveOfferPool(state), [state]);
+  const opponentThrownDice = state.phase === 'passiveOffer' ? passivePool.opponentDice : [];
   const selectableDice = useMemo(() => {
-    if (state.phase === 'passiveOffer') return trayDice;
+    if (state.phase === 'passiveOffer') return passivePool.dice;
     if (state.phase === 'extraDie') return state.dice.filter((d) => !state.extraUsedDiceIdsThisTurn.includes(d.id));
     return activeDice;
-  }, [state.phase, state.dice, state.extraUsedDiceIdsThisTurn, activeDice, trayDice]);
+  }, [state.phase, state.dice, state.extraUsedDiceIdsThisTurn, activeDice, passivePool.dice]);
 
   const selectedDie = selectableDice.find((d) => d.id === selectedDieId) ?? null;
+  const pendingExtraDie = pendingExtraDieId !== null ? state.dice.find((d) => d.id === pendingExtraDieId) ?? null : null;
+  const activeHasValidMove = useMemo(() => hasPCValidActiveMove(state), [state]);
+  const passiveHasValidMove = useMemo(() => hasPCValidPassiveMove(state), [state]);
 
   const targetKey = (t: PCTarget) => `${t.area}:${t.row ?? ''}:${t.col ?? ''}:${t.slotIndex ?? ''}`;
 
@@ -186,6 +204,12 @@ export function PrettyGameView({
     }
     if (state.phase !== 'selectDie' && state.phase !== 'passiveOffer' && state.phase !== 'extraDie') {
       return { validTargets: [] as PCTarget[], targetDieMap: map };
+    }
+    if (state.phase === 'extraDie') {
+      if (!extraDieConfirmed || !selectedDie) return { validTargets: [] as PCTarget[], targetDieMap: map };
+      const ts = getPCValidTargets(viewingPlayer.sheet, selectedDie, state.dice);
+      for (const t of ts) map.set(targetKey(t), selectedDie.id);
+      return { validTargets: ts, targetDieMap: map };
     }
     const pool = selectedDie
       ? [selectedDie]
@@ -201,7 +225,7 @@ export function PrettyGameView({
       }
     }
     return { validTargets: unique, targetDieMap: map };
-  }, [isHumanTurn, isAnimating, state, selectedDie, selectableDice, viewingPlayer.sheet]);
+  }, [isHumanTurn, isAnimating, state, selectedDie, selectableDice, viewingPlayer.sheet, extraDieConfirmed]);
 
   const handleRoll = (isReroll = false) => {
     if (!isHumanTurn || isAnimating) return;
@@ -236,6 +260,35 @@ export function PrettyGameView({
   const extraAvail = getAvailableActions(viewingPlayer.sheet.actions.extraDie);
   const myScore = computePCScores(state.players[0].sheet).total;
   const soloRank = getPCSoloRank(myScore);
+
+  const handleDieClick = (id: number) => {
+    if (!isHumanTurn || isAnimating) return;
+    if (state.phase === 'extraDie') {
+      if (state.extraUsedDiceIdsThisTurn.includes(id)) return;
+      rcAudio.dieSelect();
+      setPendingExtraDieId(id);
+      setExtraDieConfirmed(false);
+      setSelectedDieId(id);
+      return;
+    }
+    if (
+      state.phase === 'passiveOffer' &&
+      !selectableDice.some((d) => d.id === id) &&
+      extraAvail > 0 &&
+      !state.extraUsedDiceIdsThisTurn.includes(id)
+    ) {
+      rcAudio.bonusUnlock();
+      setState((prev) => startPCExtraDie(prev));
+      setPendingExtraDieId(id);
+      setExtraDieConfirmed(false);
+      setSelectedDieId(id);
+      return;
+    }
+    if (state.phase !== 'selectDie' && state.phase !== 'passiveOffer') return;
+    if (!selectableDice.some((d) => d.id === id)) return;
+    rcAudio.dieSelect();
+    setSelectedDieId((prev) => (prev === id ? null : id));
+  };
 
   return (
     <div className="space-y-3">
@@ -281,11 +334,7 @@ export function PrettyGameView({
             canRoll={canRollNow}
             animationSpeed={settings.animationSpeed}
             reducedMotion={settings.reducedMotion}
-            onSelectDie={(id) => {
-              if (!isHumanTurn || isAnimating) return;
-              rcAudio.dieSelect();
-              setSelectedDieId((prev) => (prev === id ? null : id));
-            }}
+            onSelectDie={handleDieClick}
             onRoll={() => handleRoll(false)}
             onRollAnimationComplete={() => {
               rcAudio.diceRoll();
@@ -312,7 +361,24 @@ export function PrettyGameView({
                 </button>
               )}
 
-              {(state.phase === 'passiveOffer' || state.phase === 'freeBonus' || (state.phase === 'selectDie' && validTargets.length === 0)) && isHumanTurn && (
+              {state.phase === 'extraDie' && isHumanTurn && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingExtraDieId(null);
+                    setExtraDieConfirmed(false);
+                    setSelectedDieId(null);
+                    setState((prev) => cancelPCExtraDie(prev));
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 text-xs font-semibold text-slate-800 cursor-pointer"
+                >
+                  Annuleer extra steen
+                </button>
+              )}
+
+              {((state.phase === 'passiveOffer' && !passiveHasValidMove) ||
+                state.phase === 'freeBonus' ||
+                (state.phase === 'selectDie' && !activeHasValidMove)) && isHumanTurn && (
                 <button
                   type="button"
                   onClick={() => setState((prev) => skipPCBonusOrPassive(prev))}
@@ -322,6 +388,48 @@ export function PrettyGameView({
                 </button>
               )}
             </div>
+
+            {state.phase === 'extraDie' && isHumanTurn && (
+              <div className="rounded-xl border border-pink-400 bg-pink-50 px-3 py-2 text-xs text-pink-950 flex flex-wrap items-center justify-between gap-2">
+                {!pendingExtraDie ? (
+                  <span>Extra steen (+1): kies eerst een dobbelsteen om op te pakken.</span>
+                ) : !extraDieConfirmed ? (
+                  <>
+                    <span>
+                      Steen <strong>{PC_COLOR_LABELS[pendingExtraDie.color]} {pendingExtraDie.value}</strong> opgepakt — bevestig als <strong>Extra steen (+1)</strong>?
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          rcAudio.bonusUnlock();
+                          setExtraDieConfirmed(true);
+                          setSelectedDieId(pendingExtraDie.id);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-pink-700 hover:bg-pink-800 text-white font-semibold cursor-pointer"
+                      >
+                        Bevestig Extra steen
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPendingExtraDieId(null);
+                          setExtraDieConfirmed(false);
+                          setSelectedDieId(null);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-pink-300 text-pink-900 font-medium cursor-pointer"
+                      >
+                        Andere steen
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <span>
+                    Bevestigd: <strong>{PC_COLOR_LABELS[pendingExtraDie.color]} {pendingExtraDie.value}</strong> — klik een oplichtend vakje op het scoreblad.
+                  </span>
+                )}
+              </div>
+            )}
 
             {state.phase === 'round4Choice' && isHumanTurn && (
               <div className="grid grid-cols-2 gap-2">
@@ -352,10 +460,7 @@ export function PrettyGameView({
                     <button
                       key={d.id}
                       type="button"
-                      onClick={() => {
-                        rcAudio.dieSelect();
-                        setSelectedDieId((prev) => (prev === d.id ? null : d.id));
-                      }}
+                      onClick={() => handleDieClick(d.id)}
                       className={`w-10 h-10 rounded-xl border-2 font-mono text-base font-extrabold flex items-center justify-center shadow-sm transition-all cursor-pointer ${
                         CHIP_STYLE[d.color]
                       } ${selectedDieId === d.id ? 'ring-3 ring-amber-400 -translate-y-0.5 scale-105' : 'hover:-translate-y-0.5'}`}
@@ -389,10 +494,7 @@ export function PrettyGameView({
                       key={d.id}
                       type="button"
                       disabled={state.phase !== 'passiveOffer' || !isHumanTurn}
-                      onClick={() => {
-                        rcAudio.dieSelect();
-                        setSelectedDieId((prev) => (prev === d.id ? null : d.id));
-                      }}
+                      onClick={() => handleDieClick(d.id)}
                       className={`w-10 h-10 rounded-xl border-2 font-mono text-base font-extrabold flex items-center justify-center shadow-xs ${
                         CHIP_STYLE[d.color]
                       } ${
@@ -409,6 +511,52 @@ export function PrettyGameView({
                 </div>
               )}
             </div>
+
+            {state.phase === 'passiveOffer' && opponentThrownDice.length > 0 && (
+              <div
+                className={`rounded-xl border p-2.5 space-y-1.5 ${
+                  passivePool.usingOpponentFallback
+                    ? 'bg-amber-50 border-amber-500 ring-2 ring-amber-300'
+                    : 'bg-[#F0EAE0] border-[#CFC3AA]'
+                }`}
+              >
+                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-950 flex items-center justify-between gap-2">
+                  <span>Gegooide / gekozen stenen van tegenstander</span>
+                  {passivePool.usingOpponentFallback && <span className="text-amber-800">Fallback actief</span>}
+                </div>
+                {passivePool.usingOpponentFallback && (
+                  <p className="text-[11px] text-amber-900 font-medium leading-snug">
+                    Geen bruikbare steen op het dienblad — je mag 1 steen van de tegenstander gebruiken!
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                  {opponentThrownDice.map((d) => {
+                    const canPickFallback = passivePool.usingOpponentFallback;
+                    const canPickAsExtra = !canPickFallback && extraAvail > 0 && !state.extraUsedDiceIdsThisTurn.includes(d.id);
+                    const interactive = isHumanTurn && (canPickFallback || canPickAsExtra);
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        disabled={!interactive}
+                        onClick={() => handleDieClick(d.id)}
+                        className={`w-10 h-10 rounded-xl border-2 font-mono text-base font-extrabold flex items-center justify-center shadow-xs transition-all ${
+                          CHIP_STYLE[d.color]
+                        } ${
+                          interactive
+                            ? selectedDieId === d.id
+                              ? 'ring-3 ring-amber-400 -translate-y-0.5 cursor-pointer'
+                              : 'hover:-translate-y-0.5 cursor-pointer'
+                            : 'opacity-70 cursor-default'
+                        }`}
+                      >
+                        {d.value}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* 2 Official Action Bars (Reroll + Extra Die) */}

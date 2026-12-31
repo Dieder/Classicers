@@ -83,7 +83,8 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     players: '1–4 players',
     duration: '15–30 min',
     difficultyLabel: '7 levels',
-    image: '/src/assets/images/crossquest_game_cover_1798633735272.jpg',
+    image: '/assets/aistudio/CrossQuensts2_c6673953.png',
+    imagePosition: 'object-[50%_6%]',
     description:
       'Rol. Kruis aan. Verover! Speel 7 opeenvolgende CrossQuest-levels met drie regelsystemen en optioneel willekeurig gegenereerde 15×7 scorebladen.',
     rules: [
@@ -253,7 +254,8 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     players: '3–4 players',
     duration: '30–60 min',
     difficultyLabel: 'Base + Expeditions',
-    image: '/src/assets/images/catan_board_card_1798451077273.jpg',
+    image: '/assets/aistudio/earlyexplorerslandscape_be1ed624.png',
+    imagePosition: 'object-[5%_50%]',
     description:
       'Settle hex islands, roll for resources, trade at harbors, build roads, ships, settlements, and cities across 10 rulebook maps from EarlyExplorers & Sea Expeditions — plus custom admin maps.',
     rules: [
@@ -289,7 +291,8 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     players: '2–4 players',
     duration: '20–45 min',
     difficultyLabel: '6 uitbreidingen',
-    image: '/src/assets/images/game_carcassonne_card_1798552147397.jpg',
+    image: '/assets/aistudio/medievalroadslandscape_a1b8f84a.png',
+    imagePosition: 'object-[8%_50%]',
     description:
       'Bouw middeleeuws Zuid-Frankrijk tegel voor tegel. Kies vooraf het basisspel met één willekeurige uitbreiding (verplicht) of speel de klassieke combinatie Kathedralen & Herbergen + Koopmannen & Bouwmeesters.',
     rules: [
@@ -383,7 +386,8 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     players: '1–6 players (vs AI)',
     duration: '15–35 min',
     difficultyLabel: '4 circuits',
-    image: '/src/assets/images/game_heat_card.jpg',
+    image: '/assets/aistudio/FCRland_7c5bc6fa.png',
+    imagePosition: 'object-center',
     description:
       'Race met klassieke 3D retro Formule-auto’s over USA, Frankrijk, Groot-Brittannië en Italië. Schakel slim, beheer je Heat-kaarten, benut Slipstream en Boost en blijf uit de bocht!',
     rules: [

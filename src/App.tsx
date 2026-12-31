@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, BookOpen, Bot, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, Bot, Power, Users } from 'lucide-react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { LanguageProvider, useI18n } from './i18n/LanguageContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -9,6 +9,7 @@ import { GameSetupModal } from './components/GameSetupModal';
 import { LiveRoomsSection } from './components/LiveRoomsSection';
 import { LeaderboardSection } from './components/LeaderboardSection';
 import { HistorySection } from './components/HistorySection';
+import { AdminGamesSection } from './components/AdminGamesSection';
 import { MultiPlayerWaitingRoom } from './components/MultiPlayerWaitingRoom';
 import { TicTacToeGame } from './games/tictactoe/TicTacToeGame';
 import { ChessGame } from './games/chess/ChessGame';
@@ -49,14 +50,17 @@ import {
   joinGameRoom,
   resignOrAbandonRoom,
   startYahtzeeRoom,
+  subscribeToGameAvailability,
   subscribeToPublicWaitingRooms,
   subscribeToRoom,
 } from './lib/firestoreService';
+import { isAppAdmin } from './lib/admin';
 import { isRoomExpired, TABLE_EXPIRED_REASON, useNow } from './lib/roomExpiry';
 import type {
   ActiveSession,
   ChessState,
   Difficulty,
+  GameAvailability,
   GameCatalogItem,
   GameRoom,
   GameType,
@@ -126,6 +130,34 @@ function ParlorApp() {
       (isRoomExpired(liveRoom, roomNowMs) ||
         (liveRoom.status === 'abandoned' && liveRoom.winReason === TABLE_EXPIRED_REASON)),
   );
+
+  // Admin-managed game availability (hidden / offline)
+  const [gameAvailability, setGameAvailability] = useState<
+    Partial<Record<GameType, GameAvailability>>
+  >({});
+  const isAdmin = isAppAdmin(user);
+
+  const isGameHidden = (id: GameType) => Boolean(gameAvailability[id]?.hidden);
+  const isGameDisabled = (id: GameType) => Boolean(gameAvailability[id]?.disabled);
+  const getGameDisabledReason = (id: GameType) => gameAvailability[id]?.reason?.trim() || '';
+
+  // Subscribe to game availability flags (public non-PII operational state)
+  useEffect(() => {
+    const unsub = subscribeToGameAvailability(
+      setGameAvailability,
+      () => {
+        // Leave default all-enabled catalog intact if rules/network momentarily fail
+      },
+    );
+    return unsub;
+  }, []);
+
+  // Redirect non-admins away from admin view (e.g. after sign-out)
+  useEffect(() => {
+    if (section === 'admin' && !isAdmin) {
+      setSection('games');
+    }
+  }, [isAdmin, section]);
 
   // Public waiting rooms live feed (guests can see open tables too)
   useEffect(() => {
@@ -297,6 +329,15 @@ function ParlorApp() {
       setJoinError(format(t.rooms.roomNotFound, { room: roomId }));
       return;
     }
+    if (isGameDisabled(room.gameType)) {
+      const reason = getGameDisabledReason(room.gameType);
+      setJoinError(
+        reason
+          ? `${getLocalizedGame(getGameById(room.gameType)).title} is temporarily offline: ${reason}`
+          : `${getLocalizedGame(getGameById(room.gameType)).title} is temporarily offline.`,
+      );
+      return;
+    }
     if (room.status === 'abandoned') {
       setJoinError(
         room.winReason === TABLE_EXPIRED_REASON
@@ -358,13 +399,22 @@ function ParlorApp() {
     setSession({ kind: 'room', roomId: room.id, gameType: room.gameType });
   }
 
-  const multiplayerGames = GAME_CATALOG.filter((g) => !g.soloOnly);
+  const multiplayerGames = GAME_CATALOG.filter(
+    (g) => !g.soloOnly && !isGameHidden(g.id) && !isGameDisabled(g.id),
+  );
+  const visibleCatalogGames = GAME_CATALOG.filter((g) => !isGameHidden(g.id));
+  const firstAvailableGame =
+    visibleCatalogGames.find((g) => !isGameDisabled(g.id)) ?? GAME_CATALOG[0];
+  const visiblePublicRooms = publicRooms.filter(
+    (r) => !isGameHidden(r.gameType) && !isGameDisabled(r.gameType),
+  );
 
   function handleOpenSetup(
     game: GameCatalogItem,
     initialMode: 'ai' | 'online',
     hostOnly = false,
   ) {
+    if (isGameDisabled(game.id)) return;
     const localized = getLocalizedGame(game);
     if (!user) {
       requireSignIn(
@@ -387,7 +437,7 @@ function ParlorApp() {
     mastermindRole: 'codebreaker' | 'codemaker';
     yahtzeePlayers: number;
   }) {
-    if (!setupGame || !user) return;
+    if (!setupGame || !user || isGameDisabled(setupGame.id)) return;
     setSession({
       kind: 'ai',
       gameType: setupGame.id,
@@ -403,7 +453,7 @@ function ParlorApp() {
     mastermindSecret?: PegColor[];
     yahtzeeMaxPlayers?: number;
   }) {
-    if (!setupGame || !user) return;
+    if (!setupGame || !user || isGameDisabled(setupGame.id)) return;
     setCreatingRoom(true);
     try {
       const room = await createGameRoom({
@@ -423,6 +473,7 @@ function ParlorApp() {
   }
 
   function handleOpenUnifiedLobby(game: GameCatalogItem) {
+    if (isGameDisabled(game.id)) return;
     const localized = getLocalizedGame(game);
     const open = () => {
       setSession({
@@ -442,7 +493,7 @@ function ParlorApp() {
     gameType: GameType,
     opts: { maxPlayers: number; visibility: RoomVisibility },
   ) {
-    if (!user) return;
+    if (!user || isGameDisabled(gameType)) return;
     setCreatingRoom(true);
     try {
       const room = await createGameRoom({
@@ -680,8 +731,9 @@ function ParlorApp() {
                 <div className="mt-7 flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => handleOpenSetup(GAME_CATALOG[0], 'ai')}
-                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-lg bg-[#0F4C35] text-white hover:bg-[#0B3A28] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    disabled={isGameDisabled(firstAvailableGame.id)}
+                    onClick={() => handleOpenSetup(firstAvailableGame, 'ai')}
+                    className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold rounded-lg bg-[#0F4C35] text-white hover:bg-[#0B3A28] disabled:opacity-50 disabled:cursor-not-allowed transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {t.hero.playCta}
                     <ArrowRight className="w-4 h-4" />
@@ -691,7 +743,7 @@ function ParlorApp() {
                     onClick={() => handleNavigate('rooms')}
                     className="px-5 py-3 text-sm font-medium rounded-lg bg-white border border-[#D4CEC1] text-[#17201C] hover:border-[#0F4C35] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    {t.hero.liveRoomsCta}{publicRooms.length > 0 ? ` (${publicRooms.length})` : ''}
+                    {t.hero.liveRoomsCta}{visiblePublicRooms.length > 0 ? ` (${visiblePublicRooms.length})` : ''}
                   </button>
                 </div>
               </div>
@@ -707,7 +759,7 @@ function ParlorApp() {
                 <div className="absolute bottom-5 left-6 right-6 flex flex-wrap items-center justify-between gap-2 text-xs text-white/90">
                   <span>{t.hero.meta}</span>
                   <span className="font-mono">
-                    {GAME_CATALOG.map((g) => getLocalizedGame(g).title).join(' · ')}
+                    {visibleCatalogGames.map((g) => getLocalizedGame(g).title).join(' · ')}
                   </span>
                 </div>
               </div>
@@ -740,7 +792,7 @@ function ParlorApp() {
               };
               const fl = filterLabels[lang] ?? filterLabels.en;
 
-              const filteredGames = GAME_CATALOG.filter((g) => {
+              const filteredGames = visibleCatalogGames.filter((g) => {
                 if (playerModeFilter === 'single' && !g.soloOnly) return false;
                 if (playerModeFilter === 'multi' && g.soloOnly) return false;
                 if (categoryFilter !== 'all' && g.category !== categoryFilter) return false;
@@ -840,18 +892,28 @@ function ParlorApp() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       {filteredGames.map((rawGame) => {
                   const game = getLocalizedGame(rawGame);
+                  const disabled = isGameDisabled(rawGame.id);
+                  const disabledReason = getGameDisabledReason(rawGame.id);
                   return (
                     <article
                       key={game.id}
-                      className="bg-white border border-[#D4CEC1] rounded-2xl overflow-hidden flex flex-col transition-colors hover:border-[#A8B6AE]"
+                      className={`bg-white border border-[#D4CEC1] rounded-2xl overflow-hidden flex flex-col transition-colors ${disabled ? 'opacity-80' : 'hover:border-[#A8B6AE]'}`}
                     >
                       <div className="relative aspect-[4/3] bg-[#0F4C35] overflow-hidden">
                         <img
                           src={game.image}
                           alt={game.title}
                           referrerPolicy="no-referrer"
-                          className="w-full h-full object-cover transition-transform duration-300 hover:scale-[1.03]"
+                          className={`w-full h-full object-cover transition-transform duration-300 ${rawGame.imagePosition ?? 'object-center'} ${disabled ? 'grayscale-[45%]' : 'hover:scale-[1.03]'}`}
                         />
+                        {disabled && (
+                          <div className="absolute inset-0 bg-[#17201C]/45 flex items-center justify-center p-4">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#9A3412] text-white text-xs font-semibold shadow-md">
+                              <Power className="w-3.5 h-3.5" />
+                              Temporarily Offline
+                            </span>
+                          </div>
+                        )}
                       </div>
 
                       <div className="p-6 flex-1 flex flex-col">
@@ -878,7 +940,23 @@ function ParlorApp() {
                         </p>
 
                         <div className="mt-6 pt-4 border-t border-[#F0ECE2] flex flex-wrap items-center gap-2.5">
-                          {game.soloOnly ? (
+                          {disabled ? (
+                            <div className="w-full space-y-1.5">
+                              <button
+                                type="button"
+                                disabled
+                                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#EAE6DC] border border-[#D4CEC1] text-[#64706A] text-sm font-medium cursor-not-allowed whitespace-nowrap"
+                              >
+                                <Power className="w-4 h-4" />
+                                Offline
+                              </button>
+                              {disabledReason && (
+                                <p className="text-xs text-[#9A3412] text-center">
+                                  {disabledReason}
+                                </p>
+                              )}
+                            </div>
+                          ) : game.soloOnly ? (
                             <button
                               type="button"
                               onClick={() => {
@@ -910,7 +988,7 @@ function ParlorApp() {
                               {t.catalog.playSolo}
                             </button>
                           ) : isUnifiedLobbyGame(rawGame.id) ? (() => {
-                            const openCount = publicRooms.filter((r) => r.gameType === rawGame.id).length;
+                            const openCount = visiblePublicRooms.filter((r) => r.gameType === rawGame.id).length;
                             return (
                               <button
                                 type="button"
@@ -959,22 +1037,26 @@ function ParlorApp() {
           </div>
         ) : section === 'rooms' ? (
           <LiveRoomsSection
-            publicRooms={publicRooms}
+            publicRooms={visiblePublicRooms}
             myRooms={myRooms}
             currentUid={user?.uid ?? null}
             joinError={joinError}
             onJoinRoom={(room) => void openAndJoinRoom(room.id)}
             onJoinByCode={(code) => void openAndJoinRoom(code)}
-            onCreateTable={() =>
-              handleOpenSetup(multiplayerGames[0] ?? GAME_CATALOG[0], 'online', true)
-            }
+            onCreateTable={() => {
+              if (multiplayerGames.length === 0) return;
+              handleOpenSetup(multiplayerGames[0], 'online', true);
+            }}
           />
         ) : section === 'leaderboard' ? (
           <LeaderboardSection
             stats={leaderboard}
             loading={leaderboardLoading}
             currentUid={user?.uid ?? null}
+            availability={gameAvailability}
           />
+        ) : section === 'admin' && isAdmin && user ? (
+          <AdminGamesSection user={user} availability={gameAvailability} />
         ) : (
           <HistorySection
             signedIn={!!user}
@@ -993,7 +1075,7 @@ function ParlorApp() {
         <footer className="border-t border-[#DED9CD] mt-16">
           <div className="max-w-6xl mx-auto px-6 py-5 flex flex-wrap items-center justify-between gap-4 text-xs text-[#64706A]">
             <span className="font-display text-sm font-semibold text-[#17201C]">Classicers</span>
-            <span>{GAME_CATALOG.map((g) => getLocalizedGame(g).title).join(' · ')}</span>
+            <span>{visibleCatalogGames.map((g) => getLocalizedGame(g).title).join(' · ')}</span>
           </div>
         </footer>
       )}
@@ -1049,8 +1131,10 @@ function ParlorApp() {
               <div className="flex items-center gap-2.5">
                 <button
                   type="button"
+                  disabled={isGameDisabled(rulesGame.id)}
                   onClick={() => {
                     const g = rulesGame;
+                    if (isGameDisabled(g.id)) return;
                     const lg = localizedRulesGame;
                     setRulesGame(null);
                     if (g.soloOnly) {
@@ -1079,9 +1163,9 @@ function ParlorApp() {
                       handleOpenSetup(g, 'ai');
                     }
                   }}
-                  className="flex-1 py-2.5 px-4 rounded-lg bg-[#0F4C35] text-white text-sm font-semibold hover:bg-[#0B3A28] cursor-pointer"
+                  className="flex-1 py-2.5 px-4 rounded-lg bg-[#0F4C35] text-white text-sm font-semibold hover:bg-[#0B3A28] disabled:bg-[#EAE6DC] disabled:text-[#64706A] disabled:cursor-not-allowed cursor-pointer"
                 >
-                  {t.catalog.playNow}
+                  {isGameDisabled(rulesGame.id) ? 'Offline' : t.catalog.playNow}
                 </button>
                 <button
                   type="button"
