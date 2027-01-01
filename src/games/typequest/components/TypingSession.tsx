@@ -7,13 +7,15 @@ import type {
   KeyboardVisibility,
   Language,
   LessonConfig,
+  RouteMode,
 } from '../types';
 import { VirtualKeyboard } from './VirtualKeyboard';
 
 interface TypingSessionProps {
-  mode: 'lesson' | 'adaptive';
+  mode: 'lesson' | 'adaptive' | 'dailyBoss';
   lesson?: LessonConfig;
   adaptiveData?: { text: string; targetKeys: string[] };
+  routeMode?: RouteMode;
   lang: Language;
   keyboardVisibility: KeyboardVisibility;
   onChangeKeyboardVisibility: (v: KeyboardVisibility) => void;
@@ -28,6 +30,7 @@ export function TypingSession({
   mode,
   lesson,
   adaptiveData,
+  routeMode = 'precision',
   lang,
   keyboardVisibility,
   onChangeKeyboardVisibility,
@@ -38,7 +41,7 @@ export function TypingSession({
   hasNextLesson,
 }: TypingSessionProps) {
   const exerciseList = useMemo(() => {
-    if (mode === 'adaptive' && adaptiveData) {
+    if ((mode === 'adaptive' || mode === 'dailyBoss') && adaptiveData) {
       return [adaptiveData.text];
     }
     return lesson ? lesson.exercises[lang] : ['fff jjj'];
@@ -95,8 +98,15 @@ export function TypingSession({
   const wpm = elapsedSeconds > 0 ? Math.round((totalHits / 5) / (elapsedSeconds / 60)) : 0;
   const rawWpm = elapsedSeconds > 0 ? Math.round((totalAttempts / 5) / (elapsedSeconds / 60)) : 0;
 
-  const targetAccuracy = lesson?.targetAccuracy ?? 95;
-  const targetWpm = lesson?.targetWpm ?? 20;
+  const baseTargetAccuracy = mode === 'dailyBoss' ? 92 : lesson?.targetAccuracy ?? 95;
+  const targetAccuracy = baseTargetAccuracy;
+  const rawTargetWpm = lesson?.targetWpm ?? 20;
+  const targetWpm =
+    mode === 'lesson'
+      ? routeMode === 'precision'
+        ? Math.max(12, Math.round(rawTargetWpm * 0.85))
+        : Math.round(rawTargetWpm * 1.25)
+      : rawTargetWpm;
 
   const restart = useCallback(() => {
     setCursor(0);
@@ -169,7 +179,12 @@ export function TypingSession({
           const finalAcc = Math.round((nextHits / Math.max(1, finalAttempts)) * 1000) / 10;
           const finalWpm = Math.round((nextHits / 5) / (finalElapsed / 60));
           const finalRawWpm = Math.round((finalAttempts / 5) / (finalElapsed / 60));
-          const passed = mode === 'adaptive' ? finalAcc >= 90 : finalAcc >= targetAccuracy;
+          const passed =
+            mode === 'adaptive'
+              ? finalAcc >= 90
+              : mode === 'dailyBoss'
+                ? finalAcc >= 92
+                : finalAcc >= targetAccuracy;
           const starsEarned = !passed
             ? 0
             : finalAcc >= 98 && finalWpm >= targetWpm
@@ -177,8 +192,18 @@ export function TypingSession({
               : finalAcc >= 95 && finalWpm >= Math.round(targetWpm * 0.75)
                 ? 2
                 : 1;
+          const routeBonus =
+            mode === 'lesson'
+              ? routeMode === 'precision'
+                ? 20
+                : finalWpm >= targetWpm
+                  ? 30
+                  : 10
+              : mode === 'dailyBoss'
+                ? 60
+                : 0;
           const xpEarned = passed
-            ? 60 + starsEarned * 25 + Math.min(50, Math.floor(nextMaxCombo / 2))
+            ? 60 + starsEarned * 25 + Math.min(50, Math.floor(nextMaxCombo / 2)) + routeBonus
             : 15;
 
           if (passed) tqAudio.passFanfare();
@@ -222,6 +247,7 @@ export function TypingSession({
     startedAt,
     result,
     mode,
+    routeMode,
     targetAccuracy,
     targetWpm,
     hasNextLesson,
@@ -252,14 +278,30 @@ export function TypingSession({
                 ? lang === 'nl'
                   ? 'AI-Typecoach · Adaptieve training'
                   : 'AI Typing Coach · Adaptive drill'
-                : `${lang === 'nl' ? 'Les' : 'Lesson'} ${lesson?.id} · ${lang === 'nl' ? lesson?.unit : lesson?.unitEn}`}
+                : mode === 'dailyBoss'
+                  ? lang === 'nl'
+                    ? 'Dagelijkse uitdaging · Zwakke toetsen'
+                    : 'Daily challenge · Weak keys'
+                  : `${lang === 'nl' ? 'Les' : 'Lesson'} ${lesson?.id} · ${lang === 'nl' ? lesson?.unit : lesson?.unitEn} · ${
+                      routeMode === 'precision'
+                        ? lang === 'nl'
+                          ? 'Precisieroute'
+                          : 'Precision route'
+                        : lang === 'nl'
+                          ? 'Temporoute'
+                          : 'Tempo route'
+                    }`}
             </div>
             <h2 className="text-lg sm:text-xl font-semibold text-white leading-tight">
               {mode === 'adaptive'
                 ? lang === 'nl'
                   ? `Focusletters: ${(adaptiveData?.targetKeys ?? []).map((k) => k.toUpperCase()).join(', ')}`
                   : `Focus keys: ${(adaptiveData?.targetKeys ?? []).map((k) => k.toUpperCase()).join(', ')}`
-                : lesson?.title[lang]}
+                : mode === 'dailyBoss'
+                  ? lang === 'nl'
+                    ? `Dagelijkse boss · Focus: ${(adaptiveData?.targetKeys ?? []).map((k) => k.toUpperCase()).join(', ')}`
+                    : `Daily boss · Focus: ${(adaptiveData?.targetKeys ?? []).map((k) => k.toUpperCase()).join(', ')}`
+                  : lesson?.title[lang]}
             </h2>
           </div>
         </div>

@@ -18,8 +18,14 @@ import type { User } from 'firebase/auth';
 import { db, handleFirestoreError, OperationType } from './firebase';
 import { isRoomExpired, TABLE_EXPIRED_REASON } from './roomExpiry';
 import { buildInitialPoolRoomState } from '../games/pool/core/GameEngine';
+import { CAMEL_ORDER } from '../games/camelderby/game/constants';
+import type {
+  GameMode as CamelGameMode,
+  MatchFormat as CamelMatchFormat,
+} from '../games/camelderby/game/types';
 import type {
   AnyRoomState,
+  CamelDerbyRoomState,
   GameAvailability,
   GameRoom,
   GameType,
@@ -27,6 +33,8 @@ import type {
   MatchResult,
   PegColor,
   PlayerStats,
+  RoomChatMessage,
+  RoomInvite,
   RoomVisibility,
 } from '../types/game';
 
@@ -68,6 +76,16 @@ export function getInitialStateForGame(gameType: GameType): AnyRoomState {
       };
     case 'pool':
       return buildInitialPoolRoomState();
+    case 'camelderby':
+      return {
+        seats: [],
+        participantIds: [],
+        maxPlayers: 4,
+        mode: 'standaard',
+        format: 'championship',
+        camelState: null,
+        stateVersion: 0,
+      };
     case 'yahtzee':
     case 'encore':
     case 'catan':
@@ -179,14 +197,42 @@ export async function createGameRoom(params: {
   visibility: RoomVisibility;
   mastermindSecret?: PegColor[];
   yahtzeeMaxPlayers?: number;
+  camelMode?: CamelGameMode;
+  camelFormat?: CamelMatchFormat;
 }): Promise<GameRoom> {
-  const { user, gameType, visibility, mastermindSecret, yahtzeeMaxPlayers } = params;
+  const {
+    user,
+    gameType,
+    visibility,
+    mastermindSecret,
+    yahtzeeMaxPlayers,
+    camelMode,
+    camelFormat,
+  } = params;
   const roomId = generateRoomCode(8);
   const hostName = clampString(user.displayName, 80, 'Player');
   const roomPath = `rooms/${roomId}`;
   let state = getInitialStateForGame(gameType);
 
-  if (gameType === 'yahtzee' || gameType === 'encore' || gameType === 'catan') {
+  if (gameType === 'camelderby') {
+    const cap = Math.min(6, Math.max(2, Math.round(yahtzeeMaxPlayers ?? 4)));
+    state = {
+      seats: [
+        {
+          uid: user.uid,
+          name: hostName,
+          color: CAMEL_ORDER[0],
+          isAi: false,
+        },
+      ],
+      participantIds: [user.uid],
+      maxPlayers: cap,
+      mode: camelMode ?? 'standaard',
+      format: camelFormat ?? 'championship',
+      camelState: null,
+      stateVersion: 0,
+    };
+  } else if (gameType === 'yahtzee' || gameType === 'encore' || gameType === 'catan') {
     const cap = Math.min(5, Math.max(2, Math.round(yahtzeeMaxPlayers ?? 5)));
     state = {
       dice: [1, 2, 3, 4, 5],
@@ -269,6 +315,47 @@ export async function joinGameRoom(room: GameRoom, user: User): Promise<void> {
   const path = `rooms/${room.id}`;
   const guestName = clampString(user.displayName, 80, 'Player');
 
+  if (room.gameType === 'camelderby') {
+    const cState = room.state as CamelDerbyRoomState;
+    const currentSeats = Array.isArray(cState.seats)
+      ? cState.seats
+      : [{ uid: room.hostId, name: room.hostName, color: CAMEL_ORDER[0], isAi: false }];
+    const maxPlayers = Math.min(6, Math.max(2, cState.maxPlayers ?? 4));
+
+    if (currentSeats.some((s) => s.uid === user.uid) || currentSeats.length >= maxPlayers) {
+      return;
+    }
+
+    const usedColors = new Set(currentSeats.map((s) => s.color));
+    const nextColor =
+      CAMEL_ORDER.find((c) => !usedColors.has(c)) ??
+      CAMEL_ORDER[currentSeats.length % CAMEL_ORDER.length];
+    const nextSeats = [
+      ...currentSeats,
+      { uid: user.uid, name: guestName, color: nextColor, isAi: false },
+    ];
+    const nextIds = nextSeats.map((s) => s.uid);
+    const shouldAutoStart = nextSeats.length >= maxPlayers;
+    try {
+      await updateDoc(doc(db, 'rooms', room.id), {
+        guestId: room.guestId || user.uid,
+        guestName: room.guestName || guestName,
+        state: {
+          ...cState,
+          seats: nextSeats,
+          participantIds: nextIds,
+          maxPlayers,
+        },
+        status: shouldAutoStart ? 'playing' : 'waiting',
+        turnUid: room.hostId,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, path);
+    }
+    return;
+  }
+
   if (room.gameType === 'yahtzee' || room.gameType === 'encore' || room.gameType === 'catan') {
     const yState = room.state as import('../types/game').YahtzeeState;
     const currentSeats = Array.isArray(yState.seats)
@@ -325,7 +412,16 @@ export async function joinGameRoom(room: GameRoom, user: User): Promise<void> {
 }
 
 export async function startYahtzeeRoom(room: GameRoom): Promise<void> {
-  if ((room.gameType !== 'yahtzee' && room.gameType !== 'encore' && room.gameType !== 'catan') || room.status !== 'waiting' || isRoomExpired(room)) return;
+  if (
+    (room.gameType !== 'yahtzee' &&
+      room.gameType !== 'encore' &&
+      room.gameType !== 'catan' &&
+      room.gameType !== 'camelderby') ||
+    room.status !== 'waiting' ||
+    isRoomExpired(room)
+  ) {
+    return;
+  }
   const path = `rooms/${room.id}`;
   try {
     await updateDoc(doc(db, 'rooms', room.id), {
@@ -727,4 +823,150 @@ export async function setGameAvailability(params: {
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }
+}
+
+// ---------- Room Email Invites & Instant In-App Notifications ----------
+
+export async function createRoomInvites(params: {
+  room: GameRoom;
+  emails: string[];
+  hostUser: User;
+}): Promise<number> {
+  const { room, emails, hostUser } = params;
+  const hostName = clampString(hostUser.displayName, 80, 'Player');
+  const hostEmail = (hostUser.email ?? '').trim().toLowerCase();
+  const unique = Array.from(
+    new Set(
+      emails
+        .map((e) => e.trim().toLowerCase())
+        .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && e !== hostEmail),
+    ),
+  ).slice(0, 10);
+
+  let sent = 0;
+  for (const invitedEmail of unique) {
+    try {
+      await addDoc(collection(db, 'roomInvites'), {
+        roomId: room.id,
+        gameType: room.gameType,
+        hostId: hostUser.uid,
+        hostName,
+        invitedEmail,
+        status: 'pending',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      sent += 1;
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, 'roomInvites');
+    }
+  }
+  return sent;
+}
+
+export function subscribeToIncomingInvites(
+  email: string,
+  onData: (invites: RoomInvite[]) => void,
+): Unsubscribe {
+  const cleanEmail = email.trim().toLowerCase();
+  const q = query(
+    collection(db, 'roomInvites'),
+    where('invitedEmail', '==', cleanEmail),
+    where('status', '==', 'pending'),
+    limit(10),
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => ({ id: d.id, ...(d.data() as Omit<RoomInvite, 'id'>) }))
+        .sort((a, b) => (b.createdAt?.toMillis() ?? 0) - (a.createdAt?.toMillis() ?? 0));
+      onData(list);
+    },
+    () => {
+      onData([]);
+    },
+  );
+}
+
+export async function updateRoomInviteStatus(
+  inviteId: string,
+  status: 'accepted' | 'dismissed',
+): Promise<void> {
+  const path = `roomInvites/${inviteId}`;
+  try {
+    await updateDoc(doc(db, 'roomInvites', inviteId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+// ---------- Open Table / Room Chat (with Emoticons) ----------
+
+export function subscribeToRoomChat(
+  roomId: string,
+  onData: (messages: RoomChatMessage[]) => void,
+): Unsubscribe {
+  const q = query(
+    collection(db, 'rooms', roomId, 'messages'),
+    orderBy('createdAt', 'asc'),
+    limit(60),
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs.map((d) => ({
+        id: d.id,
+        ...(d.data() as Omit<RoomChatMessage, 'id'>),
+      }));
+      onData(items);
+    },
+    () => {
+      onData([]);
+    },
+  );
+}
+
+export async function sendRoomChatMessage(params: {
+  roomId: string;
+  user: User;
+  text: string;
+}): Promise<void> {
+  const cleanText = clampString(params.text, 400, '');
+  if (!cleanText) return;
+  const senderName = clampString(params.user.displayName, 80, 'Player');
+  const path = `rooms/${params.roomId}/messages`;
+  try {
+    await addDoc(collection(db, 'rooms', params.roomId, 'messages'), {
+      senderId: params.user.uid,
+      senderName,
+      text: cleanText,
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+// ---------- Admin Analytics ----------
+
+export interface AdminAnalyticsData {
+  matches: MatchRecord[];
+  rooms: GameRoom[];
+}
+
+export async function fetchAdminAnalytics(): Promise<AdminAnalyticsData> {
+  const [matchesSnap, roomsSnap] = await Promise.all([
+    getDocs(query(collection(db, 'matches'), orderBy('createdAt', 'desc'), limit(500))),
+    getDocs(query(collection(db, 'rooms'), orderBy('createdAt', 'desc'), limit(500))),
+  ]);
+  const matches = matchesSnap.docs.map((d) => ({
+    id: d.id,
+    ...(d.data() as Omit<MatchRecord, 'id'>),
+  }));
+  const rooms = roomsSnap.docs.map((d) => d.data() as GameRoom);
+  return { matches, rooms };
 }

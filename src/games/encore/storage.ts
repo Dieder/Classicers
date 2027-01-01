@@ -18,6 +18,8 @@ export function createDefaultProgress(): EncoreProgressMap {
     5: { unlocked: false, completed: false, bestScore: null, bestXTokensRemoved: null, bestTurns: null, plays: 0 },
     6: { unlocked: false, completed: false, bestScore: null, bestXTokensRemoved: null, bestTurns: null, plays: 0 },
     7: { unlocked: false, completed: false, bestScore: null, bestXTokensRemoved: null, bestTurns: null, plays: 0 },
+    8: { unlocked: false, completed: false, bestScore: null, bestXTokensRemoved: null, bestTurns: null, plays: 0 },
+    9: { unlocked: false, completed: false, bestScore: null, bestXTokensRemoved: null, bestTurns: null, plays: 0 },
   };
 }
 
@@ -28,7 +30,7 @@ export function loadEncoreProgress(): EncoreProgressMap {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return def;
     const parsed = JSON.parse(raw) as Partial<EncoreProgressMap>;
-    for (const id of [1, 2, 3, 4, 5, 6, 7] as EncoreLevelId[]) {
+    for (const id of [1, 2, 3, 4, 5, 6, 7, 8, 9] as EncoreLevelId[]) {
       if (parsed[id]) {
         def[id] = {
           ...def[id],
@@ -91,7 +93,7 @@ export function recordLevelCompletion(params: {
   };
 
   let unlockedLevel: EncoreLevelId | null = null;
-  if (won && levelId < 7) {
+  if (won && levelId < 9) {
     const nextId = (levelId + 1) as EncoreLevelId;
     if (!next[nextId].unlocked) {
       next[nextId] = { ...next[nextId], unlocked: true };

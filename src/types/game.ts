@@ -1,5 +1,11 @@
 import type { Timestamp } from 'firebase/firestore';
 import type { PoolRoomState } from '../games/pool/core/types';
+import type {
+  CamelColor,
+  GameMode as CamelGameMode,
+  GameState as CamelGameState,
+  MatchFormat as CamelMatchFormat,
+} from '../games/camelderby/game/types';
 
 export type GameType =
   | 'tictactoe'
@@ -24,7 +30,8 @@ export type GameType =
   | 'guandan'
   | 'heat'
   | 'chickenpanic'
-  | 'typequest';
+  | 'typequest'
+  | 'camelderby';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type RoomVisibility = 'public' | 'invite';
 export type RoomStatus = 'waiting' | 'playing' | 'finished' | 'abandoned';
@@ -159,7 +166,30 @@ export interface YahtzeeState {
   maxPlayers?: number;
 }
 
-export type AnyRoomState = TicTacToeState | ChessState | MastermindState | YahtzeeState | PoolRoomState;
+export interface CamelDerbySeat {
+  uid: string;
+  name: string;
+  color: CamelColor;
+  isAi?: boolean;
+}
+
+export interface CamelDerbyRoomState {
+  seats: CamelDerbySeat[];
+  participantIds: string[];
+  maxPlayers: number;
+  mode: CamelGameMode;
+  format: CamelMatchFormat;
+  camelState: CamelGameState | null;
+  stateVersion: number;
+}
+
+export type AnyRoomState =
+  | TicTacToeState
+  | ChessState
+  | MastermindState
+  | YahtzeeState
+  | PoolRoomState
+  | CamelDerbyRoomState;
 
 export interface GameRoom<TState = AnyRoomState> {
   id: string;
@@ -178,6 +208,26 @@ export interface GameRoom<TState = AnyRoomState> {
   rematchRoomId: string;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
+}
+
+export interface RoomInvite {
+  id: string;
+  roomId: string;
+  gameType: GameType;
+  hostId: string;
+  hostName: string;
+  invitedEmail: string;
+  status: 'pending' | 'accepted' | 'dismissed';
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export interface RoomChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  text: string;
+  createdAt?: Timestamp | null;
 }
 
 export type ActiveSession =

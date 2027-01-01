@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { ArrowRight, Bot, Globe, Lock, Users } from 'lucide-react';
+import { ArrowRight, Bot, Globe, Lock, Mail, Plus, Users, X } from 'lucide-react';
 import type { GameRoom, RoomVisibility, YahtzeeState } from '../types/game';
 import { isRoomExpired, useNow } from '../lib/roomExpiry';
 import { TableExpiryBadge } from './TableExpiryBanner';
@@ -7,12 +7,17 @@ import { TableExpiryBadge } from './TableExpiryBanner';
 interface UnifiedStartLobbyProps {
   theme?: 'emerald' | 'catan';
   openRooms: GameRoom[];
+  currentUid?: string | null;
   onJoinRoom: (roomId: string) => void;
   soloMinPlayers: number;
   friendPlayerOptions: number[];
   creatingRoom?: boolean;
   onStartSolo: () => void;
-  onCreateFriendRoom: (opts: { maxPlayers: number; visibility: RoomVisibility }) => void;
+  onCreateFriendRoom: (opts: {
+    maxPlayers: number;
+    visibility: RoomVisibility;
+    inviteEmails?: string[];
+  }) => void;
   /** Step 1 content: variant picker or EarlyExplorers category + board selector */
   children: ReactNode;
 }
@@ -20,6 +25,7 @@ interface UnifiedStartLobbyProps {
 export function UnifiedStartLobby({
   theme = 'emerald',
   openRooms,
+  currentUid = null,
   onJoinRoom,
   soloMinPlayers,
   friendPlayerOptions,
@@ -31,9 +37,22 @@ export function UnifiedStartLobby({
   const [playMode, setPlayMode] = useState<'solo' | 'friends'>('solo');
   const [maxPlayers, setMaxPlayers] = useState<number>(friendPlayerOptions[0] ?? soloMinPlayers);
   const [visibility, setVisibility] = useState<RoomVisibility>('invite');
+  const [emailInput, setEmailInput] = useState('');
+  const [inviteEmails, setInviteEmails] = useState<string[]>([]);
   const [codeInput, setCodeInput] = useState('');
   const nowMs = useNow(openRooms.length > 0, 1000);
   const visibleRooms = openRooms.filter((r) => !isRoomExpired(r, nowMs));
+
+  function addInviteEmail() {
+    const clean = emailInput.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return;
+    if (inviteEmails.includes(clean)) {
+      setEmailInput('');
+      return;
+    }
+    setInviteEmails((prev) => [...prev, clean].slice(0, 8));
+    setEmailInput('');
+  }
 
   const isCatan = theme === 'catan';
   const botCount = Math.max(1, soloMinPlayers - 1);
@@ -107,14 +126,20 @@ export function UnifiedStartLobby({
                       <TableExpiryBadge room={room} nowMs={nowMs} />
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onJoinRoom(room.id)}
-                    className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${secondaryBtnClass}`}
-                  >
-                    Join
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </button>
+                  {currentUid && room.hostId === currentUid ? (
+                    <span className="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-black/5 text-[#5C6963] border border-black/10 whitespace-nowrap shrink-0">
+                      Jouw tafel
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onJoinRoom(room.id)}
+                      className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${secondaryBtnClass}`}
+                    >
+                      Join
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -265,16 +290,83 @@ export function UnifiedStartLobby({
                 </div>
               </div>
 
+              {visibility === 'invite' && (
+                <div className="space-y-2 rounded-lg border border-black/10 bg-white/70 p-3">
+                  <div className={`text-xs font-semibold flex items-center gap-1.5 ${subtleTextClass}`}>
+                    <Mail className="w-3.5 h-3.5" />
+                    Spelers uitnodigen via e-mail (krijgen direct notificatie)
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="email"
+                      value={emailInput}
+                      onChange={(e) => setEmailInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          addInviteEmail();
+                        }
+                      }}
+                      placeholder="naam@voorbeeld.nl"
+                      className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg bg-white border border-[#CFC3AA] text-[#1E2420] focus:outline-none focus:border-[#0F4C35]"
+                    />
+                    <button
+                      type="button"
+                      onClick={addInviteEmail}
+                      className={`inline-flex items-center gap-1 px-3 py-2 rounded-lg text-xs font-semibold border cursor-pointer shrink-0 ${inactiveOptionClass}`}
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Toevoegen
+                    </button>
+                  </div>
+                  {inviteEmails.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {inviteEmails.map((em) => (
+                        <span
+                          key={em}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0F4C35]/10 border border-[#0F4C35]/20 text-[11px] font-medium text-[#0F4C35]"
+                        >
+                          {em}
+                          <button
+                            type="button"
+                            aria-label={`Verwijder ${em}`}
+                            onClick={() => setInviteEmails((prev) => prev.filter((x) => x !== em))}
+                            className="hover:text-[#8F2A24] cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               <button
                 type="button"
                 disabled={creatingRoom}
-                onClick={() => onCreateFriendRoom({ maxPlayers, visibility })}
+                onClick={() => {
+                  const pendingClean = emailInput.trim().toLowerCase();
+                  const extra =
+                    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pendingClean) &&
+                    !inviteEmails.includes(pendingClean)
+                      ? [pendingClean]
+                      : [];
+                  const finalEmails = visibility === 'invite' ? [...inviteEmails, ...extra] : [];
+                  onCreateFriendRoom({
+                    maxPlayers,
+                    visibility,
+                    inviteEmails: finalEmails.length > 0 ? finalEmails : undefined,
+                  });
+                }}
                 className={`w-full inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-sm shadow-sm cursor-pointer transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${secondaryBtnClass}`}
               >
                 <Users className="w-4 h-4" />
                 {creatingRoom
                   ? 'Creating table...'
-                  : `Create Table & Invite (${maxPlayers} players)`}
+                  : visibility === 'invite' && inviteEmails.length > 0
+                    ? `Create Private Table & Notify (${inviteEmails.length})`
+                    : `Create Table & Invite (${maxPlayers} players)`}
               </button>
             </div>
           )}

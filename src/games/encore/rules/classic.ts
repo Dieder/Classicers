@@ -93,6 +93,108 @@ export function validateSelectionOnBoard(
     if (sheet.checked[r][c]) return { valid: false, reason: 'Al afgestreept.' };
   }
 
+  if (mode.kind === 'anyFreeCross') {
+    if (cells.length !== 1) return { valid: false, reason: 'Kies precies 1 vrij vakje.' };
+    return { valid: true };
+  }
+
+  if (mode.kind === 'explosionBonus') {
+    if (cells.length === 0 || cells.length > mode.maxCells) {
+      return { valid: false, reason: `Explosie: kies 1 tot ${mode.maxCells} vakjes in aangrenzende kolommen.` };
+    }
+    if (!cells.every(([, c]) => mode.allowedCols.includes(c))) {
+      return { valid: false, reason: 'Explosie geldt alleen in de kolommen naast de voltooide kolom.' };
+    }
+    return { valid: true };
+  }
+
+  if (mode.kind === 'power') {
+    const colors = cells.map(([r, c]) => boardCells[r][c].color);
+    const uniqueColors = new Set(colors);
+
+    if (mode.face === 'bomb') {
+      if (cells.length !== 4) return { valid: false, reason: 'Bomb: kies precies 4 vakjes (2×2 vierkant).' };
+      const rs = cells.map((x) => x[0]);
+      const cs = cells.map((x) => x[1]);
+      if (Math.max(...rs) - Math.min(...rs) !== 1 || Math.max(...cs) - Math.min(...cs) !== 1) {
+        return { valid: false, reason: 'Bomb: moet een echt 2×2 vierkant zijn.' };
+      }
+      if (uniqueColors.size !== 1) {
+        return { valid: false, reason: 'Bomb: alle 4 vakjes moeten dezelfde kleur hebben.' };
+      }
+      return { valid: true };
+    }
+
+    if (mode.face === 'lightning') {
+      if (cells.length !== 3) return { valid: false, reason: 'Lightning: kies precies 3 vakjes.' };
+      const sameRow = cells.every(([r]) => r === cells[0][0]);
+      const sameCol = cells.every(([, c]) => c === cells[0][1]);
+      if (!sameRow && !sameCol) {
+        return { valid: false, reason: 'Lightning: alle 3 vakjes moeten op één horizontale of verticale lijn liggen.' };
+      }
+      if (sameRow) {
+        const sortedCols = cells.map(([, c]) => c).sort((a, b) => a - b);
+        if (sortedCols[2] - sortedCols[0] !== 2) {
+          return { valid: false, reason: 'Lightning: de 3 vakjes moeten direct naast elkaar liggen.' };
+        }
+      } else {
+        const sortedRows = cells.map(([r]) => r).sort((a, b) => a - b);
+        if (sortedRows[2] - sortedRows[0] !== 2) {
+          return { valid: false, reason: 'Lightning: de 3 vakjes moeten direct boven elkaar liggen.' };
+        }
+      }
+      if (uniqueColors.size !== 1) {
+        return { valid: false, reason: 'Lightning: alle 3 vakjes moeten dezelfde kleur hebben.' };
+      }
+      return { valid: true };
+    }
+
+    if (mode.face === 'rainbow') {
+      if (cells.length !== 4) return { valid: false, reason: 'Rainbow: kies precies 4 aangrenzende vakjes.' };
+      if (!areCellsConnected(cells)) {
+        return { valid: false, reason: 'Rainbow: vakjes moeten aangrenzend (orthogonaal verbonden) zijn.' };
+      }
+      if (uniqueColors.size !== 4) {
+        return { valid: false, reason: 'Rainbow: elk vakje moet een andere kleur hebben (4 kleuren).' };
+      }
+      return { valid: true };
+    }
+
+    if (mode.face === 'freeze') {
+      if (cells.length !== 1) return { valid: false, reason: 'Freeze: kies precies 1 willekeurig vakje.' };
+      return { valid: true };
+    }
+
+    if (mode.face === 'swap') {
+      if (cells.length !== 3) return { valid: false, reason: 'Swap: kies precies 3 vakjes (2 van 1 kleur + 1 andere kleur).' };
+      if (!areCellsConnected(cells)) {
+        return { valid: false, reason: 'Swap: de 3 vakjes moeten aangrenzend zijn.' };
+      }
+      if (uniqueColors.size !== 2) {
+        return { valid: false, reason: 'Swap: gebruik precies 2 kleuren (2 van één kleur + 1 van een andere).' };
+      }
+      const counts = new Map<EncoreColor, number>();
+      colors.forEach((col) => counts.set(col, (counts.get(col) ?? 0) + 1));
+      const vals = [...counts.values()].sort((a, b) => a - b);
+      if (vals[0] !== 1 || vals[1] !== 2) {
+        return { valid: false, reason: 'Swap: je hebt 2 vakjes van één kleur en 1 vakje van een andere kleur nodig.' };
+      }
+      return { valid: true };
+    }
+
+    // wild: up to 5 arbitrary adjacent cells, using at least 3 colors
+    if (cells.length < 3 || cells.length > 5) {
+      return { valid: false, reason: 'Wild: kies 3 tot 5 aangrenzende vakjes (minimaal 3 kleuren).' };
+    }
+    if (!areCellsConnected(cells)) {
+      return { valid: false, reason: 'Wild: alle gekozen vakjes moeten aangrenzend zijn.' };
+    }
+    if (uniqueColors.size < 3) {
+      return { valid: false, reason: 'Wild: gebruik minimaal 3 verschillende kleuren.' };
+    }
+    return { valid: true };
+  }
+
   if (mode.kind === 'freeCross') {
     if (cells.length !== 1) return { valid: false, reason: 'Kies precies 1 vrij vakje.' };
     if (!isAdjacentToCheckedOrStart(sheet, cells[0][0], cells[0][1])) {
@@ -180,10 +282,15 @@ export function computeScoresOnBoard(
 ) {
   const isV2 = rulesetOrVariant === 'keeropkeer2' || rulesetOrVariant === 'encore2';
   const isV3 = rulesetOrVariant === 'keeropkeer3';
+  const isTreasure = rulesetOrVariant === 'treasure';
 
   const colors = ENCORE_COLORS.reduce((s, col) => s + (sheet.completedColors[col] ?? 0), 0);
   const cols = sheet.completedCols.reduce<number>((s, v) => s + (v ?? 0), 0);
-  const rows = isV2 ? sheet.completedRows.filter(Boolean).length * 5 : 0;
+  const rows = isV2
+    ? sheet.completedRows.filter(Boolean).length * 5
+    : isTreasure
+      ? (sheet.rowPoints ?? []).reduce<number>((s, v) => s + (v ?? 0), 0)
+      : 0;
   const hearts = isV2 ? sheet.colHeartBonus.reduce<number>((s, v) => s + (v ?? 0), 0) : 0;
   const jokers = isV3 ? 0 : sheet.jokersRemaining;
   const unusedSpecial = isV2 ? Math.max(0, sheet.specialUnlocked - sheet.specialUsed) * 2 : 0;
@@ -196,6 +303,12 @@ export function computeScoresOnBoard(
   }
   const starPenalty = isV3 ? 0 : uncheckedStars * -2;
   const earlyBonus = isV2 && endedByColors ? unusedTurns * 2 : 0;
+
+  const treasurePoints = isTreasure ? sheet.treasurePoints ?? 0 : 0;
+  const treasureSetBonus = isTreasure ? sheet.treasureSetBonus ?? 0 : 0;
+  const chainBonusPoints = isTreasure ? sheet.chainBonusPoints ?? 0 : 0;
+  const comboBonusPoints = isTreasure ? sheet.comboBonusPoints ?? 0 : 0;
+  const mysteryBonusPoints = isTreasure ? sheet.mysteryBonusPoints ?? 0 : 0;
 
   const xTokensRemoved = sheet.xTokens.filter((t) => t.removed).length;
   const xTokensTotal = sheet.xTokens.length;
@@ -210,11 +323,28 @@ export function computeScoresOnBoard(
     uncheckedStars,
     starPenalty,
     earlyBonus,
+    treasurePoints,
+    treasureSetBonus,
+    chainBonusPoints,
+    comboBonusPoints,
+    mysteryBonusPoints,
     xTokensRemoved,
     xTokensTotal,
     total: isV3
       ? xTokensRemoved
-      : colors + cols + rows + hearts + jokers + unusedSpecial + starPenalty + earlyBonus,
+      : colors +
+        cols +
+        rows +
+        hearts +
+        jokers +
+        unusedSpecial +
+        starPenalty +
+        earlyBonus +
+        treasurePoints +
+        treasureSetBonus +
+        chainBonusPoints +
+        comboBonusPoints +
+        mysteryBonusPoints,
   };
 }
 
@@ -245,6 +375,16 @@ export function getSoloRank(
     if (score >= 4) return { stars: 2, label: 'Goed op weg!' };
     if (score >= 2) return { stars: 1, label: 'Blijf combineren!' };
     return { stars: 0, label: 'Probeer het nog eens!' };
+  }
+
+  if (rulesetOrVariant === 'treasure') {
+    if (score >= 180) return { stars: 5, label: 'Legendarische schattenjager!' };
+    if (score >= 130) return { stars: 5, label: 'Meester van de Chain Reactions!' };
+    if (score >= 95) return { stars: 4, label: 'Fenomenaal gespeeld!' };
+    if (score >= 65) return { stars: 3, label: 'Rijke buit!' };
+    if (score >= 40) return { stars: 2, label: 'Goede expeditie!' };
+    if (score >= 15) return { stars: 1, label: 'Eerste schatten gevonden!' };
+    return { stars: 0, label: 'Op naar de volgende schattenjacht!' };
   }
 
   // CrossQuest 2

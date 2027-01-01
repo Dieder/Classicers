@@ -251,15 +251,15 @@ export const EN: LocaleBundle = {
     },
     encore: {
       title: 'CrossQuest',
-      subtitle: '7 levels · randomizable scorecards',
+      subtitle: '9 levels · Power Dice · Treasure Hunt',
       players: '1–4 players',
       duration: '15–30 min',
-      difficultyLabel: '7 levels',
-      description: 'Roll. Cross. Conquer! Play 7 progressive CrossQuest levels spanning three rulesets with optional randomized 15×7 scorecards.',
+      difficultyLabel: '9 levels',
+      description: 'Roll. Cross. Conquer! Play 9 progressive CrossQuest levels with the Power Die from Level 1, four rulesets, and optional randomized 15×7 scorecards.',
       rules: [
-        'Levels 1–2 (CrossQuest 1): 6 dice, 8 jokers, columns A–O, color bonuses (5/3), and unchecked stars (−2).',
-        'Levels 3–4 (CrossQuest 2): 7th special die (bomb, heart, 2 stars, 3 in a row, color block), row bonuses, and golden dice.',
-        'Levels 5–7 (CrossQuest 3): remove all 10 X-tokens via the pass track, diamonds, unlockable jokers, and intersections I/II/III.',
+        'Power Die (from Level 1): 2 color dice, 2 number dice, and 1 Power Die as a 3rd choice with 6 actions (Bomb, Lightning, Rainbow, Freeze, Swap, and Wild).',
+        'Levels 1–7: Base game (1–2), special die & row bonuses (3–4), and X-tokens with pass track, diamonds & intersections (5–7).',
+        'Levels 8–9 (Treasure Hunt & Combo): 7 treasure chests (+100 set bonus), explosions, bonus jokers, chain reactions (+10/+25/+50), combo multiplier, and 4 mystery tiles.',
       ],
       aiNote: 'Play solo or against AI bots with adaptive hints, undo, and randomized scorecards.',
     },
@@ -479,6 +479,21 @@ export const EN: LocaleBundle = {
         'Exceeding a corner speed limit costs Heat; not enough Heat causes a Spin-out (+1/+2 Stress, reset to G1).',
       ],
       aiNote: 'Includes 4 3D circuits, selectable car liveries (#1–#6), 3 camera modes, and a visual game guide.',
+    },
+    camelderby: {
+      title: 'Camel Derby',
+      subtitle: '3D desert race · 2–6 players · online tables',
+      players: '2–6 players',
+      duration: '10–30 min',
+      difficultyLabel: '3D Board Game',
+      description:
+        'Race 2–6 colorful camels across randomized 3D hexagonal desert circuits around an oasis lagoon! Stack onto rivals to hitch rides, trigger sandstorms and obstacles, use tactical power-ups, and open online tables with friends.',
+      rules: [
+        'Choose Short Race (30 tiles) or Standard Race (50 tiles) in Single Race or 3-Race Championship format.',
+        'Each turn roll the Movement Die and Action Die (Steady Trot, Obstacle, Power-Up, Pass Player, No Passing, Kick Player).',
+        'Land on the exact tile of another camel to stack on its back and ride along when it moves; cross checkpoints to lock progress!',
+      ],
+      aiNote: 'Play solo vs bots, local hotseat, or open a public/private online table for 2–6 players.',
     },
   },
 };

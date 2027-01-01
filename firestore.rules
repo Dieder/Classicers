@@ -41,18 +41,18 @@ service cloud.firestore {
     }
 
     function isValidGameType(gt) {
-      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee', 'encore', 'catan', 'carcassonne', 'breakout', 'pacman', 'suko', 'spaceinvaders', 'galaga', 'petch', 'bookworm', 'blockdrop', 'pool', 'hearts', 'oldmaid', 'paodekuai', 'guandan', 'heat', 'chickenpanic', 'typequest'];
+      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee', 'encore', 'catan', 'carcassonne', 'breakout', 'pacman', 'suko', 'spaceinvaders', 'galaga', 'petch', 'bookworm', 'blockdrop', 'pool', 'hearts', 'oldmaid', 'paodekuai', 'guandan', 'heat', 'chickenpanic', 'typequest', 'camelderby'];
     }
 
     function isValidRoomGameType(gt) {
-      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee', 'encore', 'catan', 'pool'];
+      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee', 'encore', 'catan', 'pool', 'camelderby'];
     }
 
     function isRoomParticipant(room) {
       return isSignedIn() && (
         room.hostId == request.auth.uid
         || room.guestId == request.auth.uid
-        || (room.gameType in ['yahtzee', 'encore', 'catan'] && 'participantIds' in room.state && request.auth.uid in room.state.participantIds)
+        || (room.gameType in ['yahtzee', 'encore', 'catan', 'camelderby'] && 'participantIds' in room.state && request.auth.uid in room.state.participantIds)
       );
     }
 
@@ -246,10 +246,10 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ---------- /matches (Owner-Only History) ----------
+    // ---------- /matches (Owner-Only History + Admin Analytics) ----------
     match /matches/{matchId} {
-      allow get: if isValidId(matchId) && isSignedIn() && existing().ownerId == request.auth.uid;
-      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow get: if isValidId(matchId) && isSignedIn() && (existing().ownerId == request.auth.uid || isCatanAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isCatanAdmin());
       allow create: if isValidId(matchId)
         && isVerified()
         && isValidMatchRecord(incoming())
@@ -261,11 +261,13 @@ service cloud.firestore {
     match /rooms/{roomId} {
       allow get: if isValidId(roomId) && (
         existing().status == 'waiting' ||
-        isRoomParticipant(existing())
+        isRoomParticipant(existing()) ||
+        isCatanAdmin()
       );
 
       allow list: if (resource.data.visibility == 'public' && resource.data.status == 'waiting')
-        || isRoomParticipant(resource.data);
+        || isRoomParticipant(resource.data)
+        || isCatanAdmin();
 
       allow create: if isValidId(roomId)
         && isVerified()
@@ -303,9 +305,9 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['guestId', 'guestName', 'status', 'turnUid', 'updatedAt'])
           )
           ||
-          // Action 1b: Join 2-5 player Yahtzee/Encore/Catan waiting room
+          // Action 1b: Join 2-6 player Yahtzee/Encore/Catan/CamelDerby waiting room
           (
-            existing().gameType in ['yahtzee', 'encore', 'catan']
+            existing().gameType in ['yahtzee', 'encore', 'catan', 'camelderby']
             && existing().status == 'waiting'
             && request.time < existing().createdAt + duration.value(1, 'h')
             && request.auth.uid != existing().hostId
@@ -313,9 +315,9 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['guestId', 'guestName', 'state', 'status', 'turnUid', 'updatedAt'])
           )
           ||
-          // Action 1c: Host starts a Yahtzee/Encore/Catan waiting room once 2+ players are seated
+          // Action 1c: Host starts a Yahtzee/Encore/Catan/CamelDerby waiting room once 2+ players are seated
           (
-            existing().gameType in ['yahtzee', 'encore', 'catan']
+            existing().gameType in ['yahtzee', 'encore', 'catan', 'camelderby']
             && existing().status == 'waiting'
             && request.time < existing().createdAt + duration.value(1, 'h')
             && request.auth.uid == existing().hostId
@@ -392,6 +394,84 @@ service cloud.firestore {
 
         allow update, delete: if false;
       }
+
+      // ---------- /rooms/{roomId}/messages (Table Chat with Emoticons) ----------
+      match /messages/{messageId} {
+        allow get, list: if isValidId(roomId)
+          && isSignedIn()
+          && exists(/databases/$(database)/documents/rooms/$(roomId))
+          && (
+            (get(/databases/$(database)/documents/rooms/$(roomId)).data.visibility == 'public'
+              && get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'waiting')
+            || isRoomParticipant(get(/databases/$(database)/documents/rooms/$(roomId)).data)
+            || isCatanAdmin()
+          );
+
+        allow create: if isValidId(roomId)
+          && isValidId(messageId)
+          && isVerified()
+          && incoming().keys().hasAll(['senderId', 'senderName', 'text', 'createdAt'])
+          && incoming().keys().hasOnly(['senderId', 'senderName', 'text', 'createdAt'])
+          && isValidId(incoming().senderId)
+          && incoming().senderId == request.auth.uid
+          && isBoundedString(incoming().senderName, 1, 80)
+          && isBoundedString(incoming().text, 1, 400)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/rooms/$(roomId))
+          && (
+            (get(/databases/$(database)/documents/rooms/$(roomId)).data.visibility == 'public'
+              && get(/databases/$(database)/documents/rooms/$(roomId)).data.status == 'waiting')
+            || isRoomParticipant(get(/databases/$(database)/documents/rooms/$(roomId)).data)
+          );
+
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------- /roomInvites (Private Room Email Invitations) ----------
+    function isValidRoomInvite(data) {
+      return data.keys().hasAll(['roomId', 'gameType', 'hostId', 'hostName', 'invitedEmail', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['roomId', 'gameType', 'hostId', 'hostName', 'invitedEmail', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.roomId)
+        && data.roomId.size() >= 4 && data.roomId.size() <= 40
+        && isValidRoomGameType(data.gameType)
+        && isValidId(data.hostId)
+        && isBoundedString(data.hostName, 1, 80)
+        && isBoundedString(data.invitedEmail, 5, 254)
+        && data.status in ['pending', 'accepted', 'dismissed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /roomInvites/{inviteId} {
+      allow get: if isValidId(inviteId) && isVerified() && (
+        existing().invitedEmail == request.auth.token.email.lower()
+        || existing().hostId == request.auth.uid
+      );
+      allow list: if isVerified() && (
+        resource.data.invitedEmail == request.auth.token.email.lower()
+        || resource.data.hostId == request.auth.uid
+      );
+      allow create: if isValidId(inviteId)
+        && isVerified()
+        && isValidRoomInvite(incoming())
+        && incoming().hostId == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().invitedEmail == incoming().invitedEmail.lower()
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/rooms/$(incoming().roomId))
+        && get(/databases/$(database)/documents/rooms/$(incoming().roomId)).data.hostId == request.auth.uid
+        && get(/databases/$(database)/documents/rooms/$(incoming().roomId)).data.status == 'waiting';
+      allow update: if isValidId(inviteId)
+        && isVerified()
+        && existing().invitedEmail == request.auth.token.email.lower()
+        && existing().status == 'pending'
+        && isValidRoomInvite(incoming())
+        && incoming().status in ['accepted', 'dismissed']
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
     }
 
     // ---------- /catanMaps (Public Read, Admin-Only Write) ----------

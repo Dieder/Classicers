@@ -142,7 +142,7 @@
         },
         "gameType": {
           "type": "string",
-          "enum": ["tictactoe", "chess", "mastermind", "yahtzee", "breakout", "pacman", "suko", "spaceinvaders", "galaga", "petch", "bookworm", "blockdrop", "chickenpanic", "typequest"]
+          "enum": ["tictactoe", "chess", "mastermind", "yahtzee", "encore", "catan", "carcassonne", "breakout", "pacman", "suko", "spaceinvaders", "galaga", "petch", "bookworm", "blockdrop", "pool", "hearts", "oldmaid", "paodekuai", "guandan", "heat", "chickenpanic", "typequest", "camelderby"]
         },
         "mode": {
           "type": "string",
@@ -199,7 +199,7 @@
         },
         "gameType": {
           "type": "string",
-          "enum": ["tictactoe", "chess", "mastermind", "yahtzee"]
+          "enum": ["tictactoe", "chess", "mastermind", "yahtzee", "encore", "catan", "pool", "camelderby"]
         },
         "visibility": {
           "type": "string",
@@ -306,7 +306,7 @@
       "properties": {
         "gameId": {
           "type": "string",
-          "enum": ["tictactoe", "chess", "mastermind", "yahtzee", "encore", "catan", "carcassonne", "breakout", "pacman", "suko", "spaceinvaders", "galaga", "petch", "bookworm", "blockdrop", "pool", "hearts", "oldmaid", "paodekuai", "guandan", "heat", "chickenpanic", "typequest"]
+          "enum": ["tictactoe", "chess", "mastermind", "yahtzee", "encore", "catan", "carcassonne", "breakout", "pacman", "suko", "spaceinvaders", "galaga", "petch", "bookworm", "blockdrop", "pool", "hearts", "oldmaid", "paodekuai", "guandan", "heat", "chickenpanic", "typequest", "camelderby"]
         },
         "hidden": {
           "type": "boolean"
@@ -328,6 +328,34 @@
         }
       },
       "required": ["gameId", "hidden", "disabled", "reason", "updatedBy", "updatedAt"]
+    },
+    "RoomChatMessage": {
+      "title": "RoomChatMessage",
+      "description": "Chat message posted in a public waiting table or active multiplayer room (supports emoticons).",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "text", "createdAt"]
+    },
+    "RoomInvite": {
+      "title": "RoomInvite",
+      "description": "Private room invitation sent by a host to a player email address.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "gameType": { "type": "string", "enum": ["tictactoe", "chess", "mastermind", "yahtzee", "encore", "catan", "pool", "camelderby"] },
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "invitedEmail": { "type": "string", "format": "email", "minLength": 5, "maxLength": 254 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "gameType", "hostId", "hostName", "invitedEmail", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -341,15 +369,23 @@
     },
     "/matches/{matchId}": {
       "schema": { "$ref": "MatchRecord" },
-      "description": "Individual player match history records; owner-only access."
+      "description": "Individual player match history records; owner-only plus verified admin analytics read access."
     },
     "/rooms/{roomId}": {
       "schema": { "$ref": "GameRoom" },
-      "description": "Real-time multiplayer board game rooms."
+      "description": "Real-time multiplayer board game rooms; public waiting or participants plus verified admin analytics read access."
     },
     "/rooms/{roomId}/secrets/{secretId}": {
       "schema": { "$ref": "RoomSecret" },
       "description": "Hidden Mastermind secret codes accessible only to the codemaker until the room finishes."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "RoomChatMessage" },
+      "description": "Table chat messages supporting emoticons for public waiting rooms and room participants."
+    },
+    "/roomInvites/{inviteId}": {
+      "schema": { "$ref": "RoomInvite" },
+      "description": "Email-targeted private table invitations delivering instant in-app notifications."
     },
     "/gameAvailability/{gameId}": {
       "schema": { "$ref": "GameAvailability" },

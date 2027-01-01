@@ -31,19 +31,20 @@ export type BonusIconKind =
 export function FoxSvg({ className = 'w-4 h-4' }: { className?: string }) {
   return (
     <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+      {/* Owl (Uil) silhouette */}
       <path
-        d="M5 4 L12 10 L20 10 L27 4 L29 18 L16 29 L3 18 Z"
-        fill="#EF4444"
+        d="M9 6 L12 9 L20 9 L23 6 L24 14 C25 22 21 28 16 28 C11 28 7 22 8 14 Z"
+        fill="#B45309"
         stroke="#FFFFFF"
-        strokeWidth="2"
+        strokeWidth="1.8"
         strokeLinejoin="round"
       />
-      <path d="M5 4 L12 10 L7 14 Z" fill="#FCA5A5" />
-      <path d="M27 4 L20 10 L25 14 Z" fill="#FCA5A5" />
-      <path d="M16 29 L9 19 L16 22 L23 19 Z" fill="#FEF2F2" />
-      <circle cx="11.5" cy="15.5" r="2" fill="#18181B" />
-      <circle cx="20.5" cy="15.5" r="2" fill="#18181B" />
-      <circle cx="16" cy="23.5" r="2" fill="#18181B" />
+      <path d="M10 19 C10 24 13 26.5 16 26.5 C19 26.5 22 24 22 19 C20 20.5 18 21 16 21 C14 21 12 20.5 10 19 Z" fill="#FDE68A" />
+      <circle cx="12.5" cy="14" r="3.4" fill="#FEF3C7" stroke="#78350F" strokeWidth="1" />
+      <circle cx="19.5" cy="14" r="3.4" fill="#FEF3C7" stroke="#78350F" strokeWidth="1" />
+      <circle cx="12.5" cy="14" r="1.5" fill="#18181B" />
+      <circle cx="19.5" cy="14" r="1.5" fill="#18181B" />
+      <path d="M14.5 16.5 L17.5 16.5 L16 19.5 Z" fill="#F59E0B" />
     </svg>
   );
 }
@@ -79,7 +80,7 @@ const BONUS_TITLES: Record<BonusIconKind, string> = {
   extraDie: 'Extra dobbelsteen (+1)',
   anyNumber: 'Vrije waarde (Set)',
   polishSilver: 'Zilver polijsten (±1)',
-  fox: 'Vos (eindbonus)',
+  fox: 'Uil (eindbonus)',
   bomb: 'Bom (2×2)',
   heart: 'Hart (kolombonus)',
   star: 'Ster (2 sterren)',
@@ -131,7 +132,7 @@ export function BonusIcon({ kind, size = 'sm', valueLabel, className = '', title
         <span
           title={label}
           aria-label={label}
-          className={`inline-flex items-center justify-center shrink-0 bg-red-950/90 border-red-400 shadow-sm ${s.box} ${className}`}
+          className={`inline-flex items-center justify-center shrink-0 bg-amber-950/90 border-amber-400 shadow-sm ${s.box} ${className}`}
         >
           <FoxSvg className={size === 'lg' ? 'w-8 h-8' : size === 'md' ? 'w-6 h-6' : size === 'sm' ? 'w-4.5 h-4.5' : 'w-4 h-4'} />
         </span>

@@ -1,10 +1,12 @@
-import { ENCORE_COLORS } from '../config/levels';
+import { ENCORE_COLORS, POWER_DIE_FACES } from '../config/levels';
 import type {
   EncoreColorDie,
   EncoreColorDieFace,
   EncoreNumberDie,
   EncorePassCombo,
   EncoreSpecialFace,
+  MysteryRewardType,
+  PowerDieFace,
 } from '../types';
 
 export function nextRand(rng: number): [number, number] {
@@ -17,6 +19,7 @@ export function nextRand(rng: number): [number, number] {
 export const COLOR_FACES: EncoreColorDieFace[] = ['green', 'yellow', 'blue', 'pink', 'orange', 'joker'];
 export const NUMBER_FACES: number[] = [1, 2, 3, 4, 5, 0];
 export const SPECIAL_FACES: EncoreSpecialFace[] = ['bomb', 'heart', 'stars', 'threeInRow', 'colorBlock'];
+export const MYSTERY_REWARDS: MysteryRewardType[] = ['joker', 'points5', 'points10', 'extraCross'];
 
 export function rollColorAndNumberDice(params: {
   rngState: number;
@@ -27,6 +30,7 @@ export function rollColorAndNumberDice(params: {
   colorDice: EncoreColorDie[];
   numberDice: EncoreNumberDie[];
   specialDie: EncoreSpecialFace;
+  powerDie: PowerDieFace;
 } {
   let rng = params.rngState;
   const colorDice: EncoreColorDie[] = [];
@@ -55,7 +59,19 @@ export function rollColorAndNumberDice(params: {
     rng = nr;
     specialDie = SPECIAL_FACES[Math.floor(sr * SPECIAL_FACES.length)];
   }
-  return { rngState: rng, colorDice, numberDice, specialDie };
+  const [pr, nrPower] = nextRand(rng);
+  rng = nrPower;
+  const powerDie: PowerDieFace = POWER_DIE_FACES[Math.floor(pr * POWER_DIE_FACES.length)];
+
+  return { rngState: rng, colorDice, numberDice, specialDie, powerDie };
+}
+
+export function rollMysteryReward(rngState: number): { rngState: number; reward: MysteryRewardType } {
+  const [r, nr] = nextRand(rngState);
+  return {
+    rngState: nr,
+    reward: MYSTERY_REWARDS[Math.floor(r * MYSTERY_REWARDS.length)],
+  };
 }
 
 /** Pre-game pass track combo for Keer op Keer 3 (non-joker colour + non-joker number). */

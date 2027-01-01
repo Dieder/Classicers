@@ -21,6 +21,55 @@ export type WorldId =
   | 'racewereld'
   | 'drakenkasteel';
 
+export type OptionalModeId =
+  | 'glitchlab'
+  | 'ritmerun'
+  | 'schaduwmissie'
+  | 'comboforge'
+  | 'duodefense'
+  | 'typedetective';
+
+export type RouteMode = 'precision' | 'tempo';
+
+export type GearQuality = 'ruig' | 'versterkt' | 'meesterwerk' | 'legendarisch';
+
+export interface ForgedGear {
+  id: string;
+  name: LocalizedText;
+  quality: GearQuality;
+  accuracy: number;
+  effectHex: string;
+  createdAt: number;
+}
+
+export interface DailyBossState {
+  dateKey: string;
+  completed: boolean;
+  bestAccuracy: number;
+}
+
+export interface WeeklyChallengeItem {
+  id: string;
+  target: string; // world or optional mode id
+  label: LocalizedText;
+  done: boolean;
+}
+
+export interface WeeklyExpeditionState {
+  weekKey: string;
+  items: WeeklyChallengeItem[];
+  rewardClaimed: boolean;
+}
+
+export interface SecretRoomState {
+  id: string;
+  title: LocalizedText;
+  cosmeticTitle: LocalizedText;
+  cosmeticHex: string;
+  unlocked: boolean;
+  completed: boolean;
+}
+
 export type TypeQuestTab = 'path' | 'practice' | 'worlds' | 'coach';
 
 export interface LocalizedText {
@@ -56,6 +105,17 @@ export interface WorldConfig {
   accentHex: string;
 }
 
+export interface OptionalModeConfig {
+  id: OptionalModeId;
+  afterLessonId: number;
+  parentWorld?: WorldId;
+  title: LocalizedText;
+  subtitle: LocalizedText;
+  goal: LocalizedText;
+  description: LocalizedText;
+  accentHex: string;
+}
+
 export interface KeyStats {
   hits: number;
   errors: number;
@@ -79,6 +139,13 @@ export interface WorldProgress {
   completed: boolean;
 }
 
+export interface OptionalModeProgress {
+  played: number;
+  bestScore: number;
+  bestAccuracy: number;
+  completed: boolean;
+}
+
 export interface AchievementDef {
   id: string;
   title: LocalizedText;
@@ -97,7 +164,7 @@ export interface DailyGoalState {
 
 export interface SessionRecord {
   timestamp: number;
-  kind: 'lesson' | 'adaptive' | 'world';
+  kind: 'lesson' | 'adaptive' | 'world' | 'bonus';
   label: string;
   accuracy: number;
   wpm: number;
@@ -109,6 +176,7 @@ export interface TypeQuestSave {
   version: number;
   language: Language;
   keyboardVisibility: KeyboardVisibility;
+  routeMode: RouteMode;
   muted: boolean;
   xp: number;
   streakDays: number;
@@ -119,9 +187,19 @@ export interface TypeQuestSave {
   maxCombo: number;
   lessons: Record<number, LessonProgress>;
   worlds: Record<WorldId, WorldProgress>;
+  optionalModes: Record<OptionalModeId, OptionalModeProgress>;
   keyStats: Record<string, KeyStats>;
   achievements: string[];
   dailyGoal: DailyGoalState;
+  dailyBoss: DailyBossState;
+  weeklyExpedition: WeeklyExpeditionState;
+  ghostRaces: Record<number, { wpm: number; accuracy: number; elapsedSec: number }>;
+  forgedGear: ForgedGear[];
+  precisionGatesCleared: string[];
+  secretRooms: SecretRoomState[];
+  activeCosmeticHex: string;
+  activeTitle: LocalizedText | null;
+  ghostTypistEarned: boolean;
   recentSessions: SessionRecord[];
   unlockedAllWorldsPreview: boolean;
 }
@@ -134,7 +212,9 @@ export interface CoachAdvice {
   action:
     | { type: 'lesson'; lessonId: number }
     | { type: 'adaptive' }
-    | { type: 'world'; worldId: WorldId };
+    | { type: 'world'; worldId: WorldId }
+    | { type: 'optional'; modeId: OptionalModeId }
+    | { type: 'dailyBoss' };
 }
 
 export interface DrillResult {

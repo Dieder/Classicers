@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Heart, RotateCcw } from 'lucide-react';
 import { tqAudio } from '../audio';
 import { MEDIUM_WORDS, SIMPLE_WORDS } from '../data/wordBanks';
+import { pickGoldenWord } from '../learning/adaptiveEngine';
 import type { Language, TypeQuestSave } from '../types';
 import type { WorldFinishPayload } from './LetterRainGame';
 
@@ -24,7 +25,7 @@ interface WordLeaf {
   maxTime: number;
 }
 
-export function WordForestGame({ lang, onKeyAttempt, onFinish, onBack }: WordForestProps) {
+export function WordForestGame({ save, lang, onKeyAttempt, onFinish, onBack }: WordForestProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'done'>('ready');
   const [hud, setHud] = useState({ score: 0, lives: 4, cleared: 0, target: 16, combo: 0 });
@@ -95,9 +96,11 @@ export function WordForestGame({ lang, onKeyAttempt, onFinish, onBack }: WordFor
 
     const spawnLeaf = (w: number, h: number) => {
       const s = sRef.current;
+      const isGolden = Math.random() < 0.28;
       const pool = Math.random() < 0.55 ? SIMPLE_WORDS[lang] : MEDIUM_WORDS[lang];
-      const word = pool[Math.floor(Math.random() * pool.length)];
-      const isGolden = Math.random() < 0.26;
+      const word = isGolden
+        ? pickGoldenWord(save, lang)
+        : pool[Math.floor(Math.random() * pool.length)];
       const maxTime = isGolden ? 7.5 : 13;
       s.leaves.push({
         id: s.nextId++,

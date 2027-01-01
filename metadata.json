@@ -1,6 +1,6 @@
 {
   "name": "Classicers",
-  "description": "A classic board game parlor featuring Tic-Tac-Toe, Chess, Mastermind, and Think Double. Browse every game freely, then sign in with Google to play against AI or invite a friend online.",
-  "requestFramePermissions": ["camera"],
+  "description": "Classicers — play classic board games, card games, arcade games, and TypeQuest online against AI or with friends.",
+  "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

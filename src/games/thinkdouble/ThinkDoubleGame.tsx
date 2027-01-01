@@ -34,12 +34,16 @@ import {
   cancelReturnDie,
   canPassCurrentPhase,
   canRollNext,
+  canUseExtraDieNow,
   commitDieMove,
   computeAreaScores,
+  continueAfterActive,
+  continueAfterPassive,
   createInitialGame,
   getActiveDice,
   getFreeBonusTargets,
   getPassiveOfferPool,
+  getRemainingExtraDice,
   getSilverExtraTargets,
   getTrayDice,
   getValidTargetsForDie,
@@ -47,6 +51,7 @@ import {
   pickBestMoveForAi,
   returnDieFromTray,
   rollDice,
+  shouldAiReroll,
   skipFreeBonus,
   skipPassive,
   skipSilverExtra,
@@ -79,7 +84,7 @@ interface YahtzeeGameProps {
   onOpenRoom: (roomId: string) => void;
   openRooms?: GameRoom[];
   onJoinRoom?: (roomId: string) => void;
-  onCreateRoom?: (opts: { maxPlayers: number; visibility: RoomVisibility }) => void;
+  onCreateRoom?: (opts: { maxPlayers: number; visibility: RoomVisibility; inviteEmails?: string[] }) => void;
   creatingRoom?: boolean;
 }
 
@@ -105,7 +110,7 @@ const VARIANT_META: { id: GameVariant; title: string; subtitle: string; dots: st
 
 function inferEventIcon(label: string, detail: string): BonusIconKind {
   const txt = `${label} ${detail}`.toLowerCase();
-  if (txt.includes('vos') || txt.includes('fox')) return 'fox';
+  if (txt.includes('uil') || txt.includes('owl') || txt.includes('vos') || txt.includes('fox')) return 'fox';
   if (txt.includes('opnieuw') || txt.includes('reroll')) return 'reroll';
   if (txt.includes('terug')) return 'returnDie';
   if (txt.includes('extra')) return 'extraDie';
@@ -218,7 +223,7 @@ export function YahtzeeGame({
   }, [state, user]);
 
   const viewingIdx =
-    state.phase === 'passiveOffer' && state.passivePlayerIndex !== null
+    (state.phase === 'passiveOffer' || state.phase === 'postPassive') && state.passivePlayerIndex !== null
       ? state.passivePlayerIndex
       : state.activePlayerIndex;
   const viewingPlayer = state.players[viewingIdx];
@@ -227,7 +232,7 @@ export function YahtzeeGame({
   const isInspectingOpponent = inspectPlayerIdx !== null && inspectPlayerIdx !== viewingIdx;
   const isHumanTurn = hasStarted && !viewingPlayer.isAi && state.phase !== 'gameOver';
 
-  // AI automation (handles silverExtras, freeBonus, passiveOffer, active rolls)
+  // AI automation (handles silverExtras, freeBonus, passiveOffer, postActive, postPassive, active rolls + reroll)
   useEffect(() => {
     if (!hasStarted || variant !== 'dobbel' || state.phase === 'gameOver' || isRollAnimating || !viewingPlayer.isAi) return;
     if (aiTimerRef.current) window.clearTimeout(aiTimerRef.current);
@@ -235,7 +240,7 @@ export function YahtzeeGame({
       setState((prev) => {
         if (prev.phase === 'gameOver') return prev;
         const pIdx =
-          prev.phase === 'passiveOffer' && prev.passivePlayerIndex !== null
+          (prev.phase === 'passiveOffer' || prev.phase === 'postPassive') && prev.passivePlayerIndex !== null
             ? prev.passivePlayerIndex
             : prev.activePlayerIndex;
         if (!prev.players[pIdx].isAi) return prev;
@@ -250,7 +255,30 @@ export function YahtzeeGame({
           if (fts.length === 0) return skipFreeBonus(prev);
           return applyFreeBonusMove(prev, [...fts].sort((a, b) => b.scoreGain - a.scoreGain)[0]);
         }
+        if (prev.phase === 'postActive') {
+          if (canUseExtraDieNow(prev)) {
+            const extraState = startExtraDiePhase(prev);
+            const mv = pickBestMoveForAi(extraState);
+            if (mv && mv.target.scoreGain > 0) {
+              return commitDieMove(extraState, mv.dieId, mv.target);
+            }
+          }
+          return continueAfterActive(prev);
+        }
+        if (prev.phase === 'postPassive') {
+          if (canUseExtraDieNow(prev)) {
+            const extraState = startExtraDiePhase(prev);
+            const mv = pickBestMoveForAi(extraState);
+            if (mv && mv.target.scoreGain > 0) {
+              return commitDieMove(extraState, mv.dieId, mv.target);
+            }
+          }
+          return continueAfterPassive(prev);
+        }
         if (prev.phase === 'selectDie' || prev.phase === 'passiveOffer' || prev.phase === 'extraDie') {
+          if (prev.phase === 'selectDie' && shouldAiReroll(prev)) {
+            return rollDice(prev, true);
+          }
           const mv = pickBestMoveForAi(prev);
           if (mv) return commitDieMove(prev, mv.dieId, mv.target);
           if (prev.phase === 'passiveOffer') return skipPassive(prev);
@@ -266,20 +294,24 @@ export function YahtzeeGame({
   }, [hasStarted, variant, state, isRollAnimating, viewingPlayer.isAi]);
 
   const activeDice = useMemo(() => getActiveDice(state), [state]);
+  const chosenDiceThisTurn = useMemo(
+    () => state.dice.filter((d) => state.usedDiceIdsThisTurn.includes(d.id)),
+    [state.dice, state.usedDiceIdsThisTurn],
+  );
   const trayDice = useMemo(() => getTrayDice(state), [state]);
   const passivePool = useMemo(() => getPassiveOfferPool(state), [state]);
   const opponentThrownDice = useMemo(
-    () => (state.phase === 'passiveOffer' ? passivePool.opponentDice : []),
+    () => (state.phase === 'passiveOffer' || state.phase === 'postPassive' ? passivePool.opponentDice : []),
     [state.phase, passivePool.opponentDice],
   );
   const selectableDice = useMemo(() => {
     if (state.phase === 'returnDie') return trayDice;
     if (state.phase === 'passiveOffer') return passivePool.dice;
     if (state.phase === 'extraDie') {
-      return state.dice.filter((d) => !state.extraUsedDiceIdsThisRound.includes(d.id));
+      return getRemainingExtraDice(state);
     }
     return activeDice;
-  }, [state.phase, state.dice, state.extraUsedDiceIdsThisRound, activeDice, trayDice, passivePool.dice]);
+  }, [state, activeDice, trayDice, passivePool.dice]);
 
   const selectedDie = useMemo(
     () => selectableDice.find((d) => d.id === selectedDieId) ?? null,
@@ -291,6 +323,7 @@ export function YahtzeeGame({
   );
   const canPassNow = useMemo(() => canPassCurrentPhase(state), [state]);
   const canRollNow = isHumanTurn && !isRollAnimating && canRollNext(state);
+  const canExtraNow = isHumanTurn && !isRollAnimating && canUseExtraDieNow(state);
   const passiveHasValidMove = useMemo(() => hasAnyValidPassiveMove(state), [state]);
 
   const targetKey = (t: CleverTarget) =>
@@ -401,9 +434,9 @@ export function YahtzeeGame({
       return;
     }
     if (
-      state.phase === 'passiveOffer' &&
+      (state.phase === 'passiveOffer' || state.phase === 'postPassive') &&
       !selectableDice.some((d) => d.id === dieId) &&
-      extraAvail > 0 &&
+      canUseExtraDieNow(state) &&
       !state.extraUsedDiceIdsThisRound.includes(dieId)
     ) {
       rcAudio.bonusUnlock();
@@ -478,14 +511,21 @@ export function YahtzeeGame({
           </button>
 
           <div>
-            <h1 className="font-display text-xl sm:text-2xl font-semibold leading-none tracking-tight">
-              {VARIANT_META.find((v) => v.id === variant)?.title}
-            </h1>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="font-display text-xl sm:text-2xl font-semibold leading-none tracking-tight">
+                {VARIANT_META.find((v) => v.id === variant)?.title}
+              </h1>
+              {hasStarted && variant === 'dobbel' && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-400/20 border border-amber-400/60 text-amber-200 font-mono text-xs font-bold tabular-nums">
+                  Ronde {state.round}/{state.maxRounds}
+                </span>
+              )}
+            </div>
             <p className="text-[11px] text-slate-300 mt-0.5">
               {!hasStarted
                 ? 'Kies een variant en het aantal spelers voordat je start'
                 : variant === 'dobbel'
-                  ? `Ronde ${state.round}/${state.maxRounds}${state.round <= 4 ? ' · Rondebonus' : ''} · Beste: ${localBest} pt`
+                  ? `Worp ${Math.min(3, state.rollsUsedThisTurn)}/3${state.round <= 4 ? ' · Rondebonus' : ''} · Beste: ${localBest} pt`
                   : variantStatus || VARIANT_META.find((v) => v.id === variant)?.subtitle}
             </p>
           </div>
@@ -561,6 +601,7 @@ export function YahtzeeGame({
         <UnifiedStartLobby
           theme="emerald"
           openRooms={openRooms}
+          currentUid={user.uid}
           onJoinRoom={(id) => onJoinRoom?.(id)}
           soloMinPlayers={2}
           friendPlayerOptions={[2, 3, 4, 5]}
@@ -743,6 +784,57 @@ export function YahtzeeGame({
               )}
             </div>
 
+            {/* Post-active / Post-passive decision bar (use extra die OR advance to next round / final score) */}
+            {(state.phase === 'postActive' || state.phase === 'postPassive') && isHumanTurn && (
+              <div className="rounded-xl border border-amber-400 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">
+                  {state.phase === 'postActive'
+                    ? `3× gegooid! Extra steen inzetten (${extraAvail} over) of beurt afronden?`
+                    : state.round >= state.maxRounds
+                      ? extraAvail > 0
+                        ? `Laatste ronde: nog ${extraAvail} extra steen over! Zet in of bekijk de eindscore.`
+                        : 'Laatste ronde voltooid! Klaar voor de eindscore.'
+                      : `Steen gekozen! Extra steen inzetten (${extraAvail} over) of door naar de volgende ronde?`}
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {canExtraNow && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        rcAudio.bonusUnlock();
+                        setState((prev) => startExtraDiePhase(prev));
+                      }}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-pink-700 hover:bg-pink-800 text-white font-semibold cursor-pointer"
+                    >
+                      <PlusCircle className="w-3.5 h-3.5" />
+                      Extra steen inzetten ({extraAvail})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      rcAudio.dieSelect();
+                      setState((prev) =>
+                        prev.phase === 'postActive' ? continueAfterActive(prev) : continueAfterPassive(prev),
+                      );
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#0F4C35] hover:bg-[#0B3A28] text-white font-semibold cursor-pointer"
+                  >
+                    {state.phase === 'postActive'
+                      ? 'Doorgaan → dienblad'
+                      : state.round >= state.maxRounds &&
+                          (state.mode === 'solo' ||
+                            ((state.passivePlayerIndex ?? 0) + 1) % state.players.length ===
+                              state.activePlayerIndex)
+                        ? state.activePlayerIndex === state.players.length - 1
+                          ? 'Eindscore bekijken'
+                          : 'Volgende speler'
+                        : 'Volgende ronde'}
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Extra die pickup confirmation bar */}
             {state.phase === 'extraDie' && isHumanTurn && (
               <div className="rounded-xl border border-pink-400 bg-pink-50 px-3 py-2 text-xs text-pink-950 flex flex-wrap items-center justify-between gap-2">
@@ -787,12 +879,15 @@ export function YahtzeeGame({
             )}
 
             {/* Active / Extra dice strip */}
-            {state.phase !== 'passiveOffer' && state.phase !== 'returnDie' && selectableDice.length > 0 && (
+            {state.phase !== 'passiveOffer' &&
+              state.phase !== 'postPassive' &&
+              state.phase !== 'returnDie' &&
+              selectableDice.length > 0 && (
               <div className="space-y-1">
                 <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6A6354]">
                   {state.phase === 'extraDie'
-                    ? 'Extra steen: kies een van de 6 dobbelstenen'
-                    : 'Actieve dobbelstenen (klik op een steen om te filteren)'}
+                    ? 'Extra steen: kies een beschikbare dobbelsteen'
+                    : 'Actieve dobbelstenen (te gooien / kiezen)'}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {selectableDice.map((d) => (
@@ -814,6 +909,29 @@ export function YahtzeeGame({
                     >
                       {d.value}
                     </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Gekozen dobbelstenen (deze beurt) */}
+            {chosenDiceThisTurn.length > 0 && (
+              <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 p-2.5">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-900 mb-1.5 flex items-center justify-between">
+                  <span>Gekozen dobbelstenen (deze beurt)</span>
+                  <span className="font-mono text-emerald-700">{chosenDiceThisTurn.length}/3</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {chosenDiceThisTurn.map((d) => (
+                    <div
+                      key={d.id}
+                      className={`w-10 h-10 rounded-xl border-2 font-mono text-base font-extrabold flex items-center justify-center shadow-xs ring-2 ring-emerald-500/50 ${
+                        CHIP_STYLE[d.color]
+                      }`}
+                      title={`Gekozen: ${CLEVER_COLOR_LABELS[d.color]} ${d.value}`}
+                    >
+                      {d.value}
+                    </div>
                   ))}
                 </div>
               </div>
@@ -972,15 +1090,10 @@ export function YahtzeeGame({
             />
             <ActionBarGraphic
               icon="extraDie"
-              label="Extra steen (+1)"
+              label="Extra steen (+1, na 3 worpen)"
               track={viewingPlayer.sheet.actions.extraDie}
               endBonus="freePink"
-              canActivate={
-                isHumanTurn &&
-                !isRollAnimating &&
-                extraAvail > 0 &&
-                (state.phase === 'selectDie' || state.phase === 'readyToRoll' || state.phase === 'passiveOffer')
-              }
+              canActivate={canExtraNow}
               onActivate={() => {
                 rcAudio.bonusUnlock();
                 setState((prev) => startExtraDiePhase(prev));
@@ -1057,7 +1170,7 @@ export function YahtzeeGame({
               {hint ? hint.title : state.lastRoundBonusLabel || 'Kies een vakje op het scoreblad'}
             </div>
             <div className="text-[11px] text-slate-300 truncate">
-              {hint ? hint.detail : 'Actiebalk 7/7: Reroll = 🦊 · Terughalen/Extra = Roze?'}
+              {hint ? hint.detail : 'Actiebalk 7/7: Reroll = 🦉 · Terughalen/Extra = Roze?'}
             </div>
           </div>
         </div>
@@ -1107,21 +1220,18 @@ export function YahtzeeGame({
 
           <button
             type="button"
-            disabled={
-              !isHumanTurn ||
-              isRollAnimating ||
-              extraAvail <= 0 ||
-              (state.phase !== 'selectDie' && state.phase !== 'readyToRoll' && state.phase !== 'passiveOffer')
+            disabled={!canExtraNow}
+            title={
+              !canExtraNow && extraAvail > 0
+                ? 'Pas beschikbaar nadat een speler 3× heeft gegooid'
+                : 'Extra steen inzetten'
             }
             onClick={() => {
               rcAudio.bonusUnlock();
               setState((prev) => startExtraDiePhase(prev));
             }}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-              isHumanTurn &&
-              !isRollAnimating &&
-              extraAvail > 0 &&
-              (state.phase === 'selectDie' || state.phase === 'readyToRoll' || state.phase === 'passiveOffer')
+              canExtraNow
                 ? 'bg-pink-900 hover:bg-pink-800 border-pink-400 text-white cursor-pointer'
                 : 'bg-white/5 border-white/10 text-white/40 cursor-default'
             }`}
@@ -1142,10 +1252,10 @@ export function YahtzeeGame({
       </>
       )}
 
-      {/* Game Over Modal with Official Solo Rank Table (PDF p.8) */}
+      {/* Game Over Modal with Full Per-Color Scorecard for All Players */}
       {hasStarted && variant === 'dobbel' && state.phase === 'gameOver' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-md bg-[#FAF6EC] border border-[#CFC3AA] rounded-2xl p-6 shadow-2xl text-[#1E2420] space-y-5">
+          <div className="w-full max-w-2xl bg-[#FAF6EC] border border-[#CFC3AA] rounded-2xl p-6 shadow-2xl text-[#1E2420] space-y-5">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl bg-amber-100 border border-amber-300 flex items-center justify-center text-amber-700">
                 <Trophy className="w-6 h-6" />
@@ -1153,34 +1263,56 @@ export function YahtzeeGame({
               <div>
                 <h2 className="font-display text-2xl font-bold">Think Double voltooid!</h2>
                 <p className="text-xs text-[#5E5849]">
-                  Eindscore: {myScoreNow} pt
+                  {state.maxRounds} ronden gespeeld · Eindscore: {myScoreNow} pt
                   {state.mode === 'solo' ? ` · ${soloRank.label} (${'★'.repeat(soloRank.stars)})` : ''}
                 </p>
               </div>
             </div>
 
-            <div className="space-y-2">
-              {[...state.players]
-                .sort((a, b) => computeAreaScores(b.sheet).total - computeAreaScores(a.sheet).total)
-                .map((p, idx) => {
-                  const sc = computeAreaScores(p.sheet);
-                  return (
-                    <div
-                      key={p.id}
-                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl border ${
-                        idx === 0 ? 'bg-amber-50 border-amber-300 font-semibold' : 'bg-white border-[#E4DAC7]'
-                      }`}
-                    >
-                      <span className="text-sm">
-                        #{idx + 1} {p.name}
-                        <span className="text-[11px] text-[#6E6759] ml-2">
-                          (🦊 {p.sheet.foxes}×{sc.lowestPositiveArea})
-                        </span>
-                      </span>
-                      <span className="font-mono text-sm font-bold">{sc.total} pt</span>
-                    </div>
-                  );
-                })}
+            <div className="overflow-x-auto rounded-xl border border-[#DDD2BC] bg-white">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#EFE9DC] text-[#4C473C] border-b border-[#DDD2BC]">
+                    <th className="py-2.5 px-3 font-bold">Speler</th>
+                    <th className="py-2.5 px-2 text-center font-bold text-slate-700">Zilver</th>
+                    <th className="py-2.5 px-2 text-center font-bold text-amber-700">Geel</th>
+                    <th className="py-2.5 px-2 text-center font-bold text-blue-700">Blauw</th>
+                    <th className="py-2.5 px-2 text-center font-bold text-emerald-700">Groen</th>
+                    <th className="py-2.5 px-2 text-center font-bold text-pink-700">Roze</th>
+                    <th className="py-2.5 px-2 text-center font-bold text-amber-800">🦉 Uil</th>
+                    <th className="py-2.5 px-3 text-right font-bold text-[#1E2420]">Totaal</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#ECE3D3]">
+                  {[...state.players]
+                    .sort((a, b) => computeAreaScores(b.sheet).total - computeAreaScores(a.sheet).total)
+                    .map((p, idx) => {
+                      const sc = computeAreaScores(p.sheet);
+                      return (
+                        <tr key={p.id} className={idx === 0 ? 'bg-amber-50/70 font-semibold' : ''}>
+                          <td className="py-2.5 px-3 whitespace-nowrap">
+                            <span className="font-mono text-[#6E6759] mr-1.5">#{idx + 1}</span>
+                            {p.name}
+                          </td>
+                          <td className="py-2.5 px-2 text-center font-mono tabular-nums">{sc.silver}</td>
+                          <td className="py-2.5 px-2 text-center font-mono tabular-nums">{sc.yellow}</td>
+                          <td className="py-2.5 px-2 text-center font-mono tabular-nums">{sc.blue}</td>
+                          <td className="py-2.5 px-2 text-center font-mono tabular-nums">{sc.green}</td>
+                          <td className="py-2.5 px-2 text-center font-mono tabular-nums">{sc.pink}</td>
+                          <td className="py-2.5 px-2 text-center font-mono tabular-nums text-amber-800">
+                            +{sc.foxBonus}
+                            <span className="block text-[10px] text-[#7D7465]">
+                              ({p.sheet.foxes}×{sc.lowestPositiveArea})
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-sm font-extrabold tabular-nums">
+                            {sc.total} pt
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
             </div>
 
             <div className="flex flex-wrap gap-2 justify-end">

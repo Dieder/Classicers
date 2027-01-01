@@ -336,6 +336,14 @@ export interface CatanStealEvent {
   card: CatanStealableCard;
 }
 
+export interface CatanDevCardEvent {
+  id: number;
+  playerIndex: number;
+  playerName: string;
+  cardName: string;
+  detail: string;
+}
+
 export type CatanPhase =
   | 'setup1_settlement'
   | 'setup1_road'
@@ -404,7 +412,7 @@ export interface CatanGameState {
   stealCandidates: number[];
   /** 'robber' steals only resources/commodities; 'spy' steals only dev/progress cards */
   stealMode?: 'robber' | 'spy';
-  /** True when rolling a 7 or playing Bishop allows stealing 1 card from EACH affected opponent */
+  /** True only when Bishop card allows stealing 1 card from EACH affected opponent (rolling 7 steals from 1 opponent) */
   stealAllAffected?: boolean;
   discardPending: number[]; // player indices still needing to discard
   goldPending: { playerIndex: number; count: number }[];
@@ -431,4 +439,7 @@ export interface CatanGameState {
   /** Most recent steal event so UI can animate the stolen card flip */
   lastStealEvent?: CatanStealEvent | null;
   nextStealEventId?: number;
+  /** Most recent development/progress card played so opponents see a clear banner */
+  lastDevCardEvent?: CatanDevCardEvent | null;
+  nextDevCardEventId?: number;
 }

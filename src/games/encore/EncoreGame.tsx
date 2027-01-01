@@ -23,6 +23,12 @@ import { UnifiedStartLobby } from '../../components/UnifiedStartLobby';
 import { BonusIcon, BonusToast } from '../thinkdouble/rollchain/BonusIcon';
 import { rcAudio } from '../thinkdouble/rollchain/audio';
 import { MiniBoardPreview } from './components/MiniBoardPreview';
+import {
+  ChainBanner,
+  JokerCardBadge,
+  MysteryTileIcon,
+  PowerDieIcon,
+} from './components/EncoreIcons';
 import { EncoreRulesModal } from './components/RulesModal';
 import { EncoreSheetView } from './EncoreSheet';
 import {
@@ -30,6 +36,7 @@ import {
   ENCORE_COLORS,
   ENCORE_LEVELS,
   ENCORE_SPECIAL_LABELS,
+  POWER_DIE_META,
   applyEncoreMove,
   computeEncoreScores,
   createEncoreGame,
@@ -37,6 +44,7 @@ import {
   getContiguousColorBlock,
   getEncoreHint,
   getEncoreSoloRank,
+  getJokerProgressionStats,
   getLevelConfig,
   getPresetBoardForLevel,
   getRemainingXTokens,
@@ -94,7 +102,7 @@ interface EncoreGameProps {
   initialPlayers?: number;
   openRooms?: GameRoom[];
   onJoinRoom?: (roomId: string) => void;
-  onCreateRoom?: (opts: { maxPlayers: number; visibility: RoomVisibility }) => void;
+  onCreateRoom?: (opts: { maxPlayers: number; visibility: RoomVisibility; inviteEmails?: string[] }) => void;
   creatingRoom?: boolean;
   onBack: () => void;
 }
@@ -133,11 +141,14 @@ export function EncoreGame({
   const [jokerColorPick, setJokerColorPick] = useState<EncoreColor>('green');
   const [jokerNumPick, setJokerNumPick] = useState<number>(3);
   const [usingSpecial, setUsingSpecial] = useState(false);
+  const [usingPower, setUsingPower] = useState(false);
   const [selectedCells, setSelectedCells] = useState<[number, number][]>([]);
   const [hintSuggestion, setHintSuggestion] = useState<EncoreHintSuggestion | null>(null);
   const [inspectPlayerIdx, setInspectPlayerIdx] = useState<number | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [showToast, setShowToast] = useState(false);
+  const [showChainBanner, setShowChainBanner] = useState(false);
+  const [showMysteryBanner, setShowMysteryBanner] = useState(false);
   const recordedRef = useRef<number | null>(null);
 
   // Persist user prefs
@@ -157,10 +168,31 @@ export function EncoreGame({
     return () => window.clearTimeout(timer);
   }, [hasStarted, state.latestEvent?.id]);
 
+  useEffect(() => {
+    if (!hasStarted || !state.chainEvent) return;
+    setShowChainBanner(true);
+    const timer = window.setTimeout(() => setShowChainBanner(false), 4200);
+    return () => window.clearTimeout(timer);
+  }, [hasStarted, state.chainEvent?.count, state.chainEvent?.bonus, state.turn]);
+
+  useEffect(() => {
+    if (!hasStarted || !state.mysteryReveal) return;
+    setShowMysteryBanner(true);
+    const timer = window.setTimeout(() => setShowMysteryBanner(false), 3800);
+    return () => window.clearTimeout(timer);
+  }, [hasStarted, state.mysteryReveal?.row, state.mysteryReveal?.col, state.mysteryReveal?.reward]);
+
   // Clear stale hint when turn changes
   useEffect(() => {
     setHintSuggestion(null);
-  }, [state.turn, state.currentPlayerIndex, state.pendingBombBonus, state.pendingFreeCrosses]);
+  }, [
+    state.turn,
+    state.currentPlayerIndex,
+    state.pendingBombBonus,
+    state.pendingFreeCrosses,
+    state.pendingAnyFreeCrosses,
+    state.pendingExplosionCount,
+  ]);
 
   // AI turn automation
   const currentPlayer = state.players[state.currentPlayerIndex];
@@ -177,6 +209,7 @@ export function EncoreGame({
             colorDieIdx: mv.colorDieIdx,
             numDieIdx: mv.numDieIdx,
             jokersUsed: mv.jokersUsed,
+            usePowerDie: mv.usePowerDie,
           });
         }
         return passEncoreTurn(prev);
@@ -252,10 +285,13 @@ export function EncoreGame({
     setSelColorDieIdx(null);
     setSelNumDieIdx(null);
     setUsingSpecial(false);
+    setUsingPower(false);
     setSelectedCells([]);
     setHintSuggestion(null);
     setInspectPlayerIdx(null);
     setValidationError(null);
+    setShowChainBanner(false);
+    setShowMysteryBanner(false);
     setPlayerCount(nextCount);
     setSelectedLevelId(nextLevelId);
     setHasStarted(true);
@@ -273,6 +309,7 @@ export function EncoreGame({
   const levelConfig = getLevelConfig(hasStarted ? state.levelId : selectedLevelId);
   const isV2 = levelConfig.ruleset === 'keeropkeer2';
   const isV3 = levelConfig.ruleset === 'keeropkeer3';
+  const isTreasure = levelConfig.ruleset === 'treasure';
 
   const displayedIdx =
     inspectPlayerIdx !== null && inspectPlayerIdx < state.players.length
@@ -284,11 +321,15 @@ export function EncoreGame({
   const isFirstActive = state.turnOffset === 0;
   const sharedTurn = isAllDiceSharedTurn(state);
   const mySheet = state.players[0].sheet;
+  const myJokerStats = getJokerProgressionStats(mySheet, levelConfig.totalJokers);
   const colorDie = selColorDieIdx !== null ? state.colorDice[selColorDieIdx] : null;
   const numDie = selNumDieIdx !== null ? state.numberDice[selNumDieIdx] : null;
   const specialStats = getSpecialDieAvailability(mySheet);
   const specialBlockedByActive =
     state.mode === 'multi' && !isFirstActive && !sharedTurn && state.specialUsedByActive;
+  const powerBlockedByActive =
+    state.mode === 'multi' && !isFirstActive && !sharedTurn && state.powerDieUsedByActive;
+  const powerMeta = POWER_DIE_META[state.powerDie];
 
   const activeColor: EncoreColor | null = colorDie
     ? colorDie.face === 'joker'
@@ -302,33 +343,45 @@ export function EncoreGame({
     : null;
   const jokersNeeded = (colorDie?.face === 'joker' ? 1 : 0) + (numDie?.value === 0 ? 1 : 0);
 
-  const activeMode: EncoreSelectionMode | null = state.pendingFreeCrosses > 0
-    ? { kind: 'freeCross' }
-    : state.pendingBombBonus
-      ? { kind: 'bomb' }
-      : usingSpecial && levelConfig.hasSpecialDie
-        ? state.specialDie === 'bomb'
-          ? { kind: 'bomb' }
-          : state.specialDie === 'stars'
-            ? { kind: 'stars' }
-            : state.specialDie === 'threeInRow'
-              ? { kind: 'threeInRow' }
-              : state.specialDie === 'colorBlock'
-                ? { kind: 'colorBlock' }
-                : null
-        : activeColor && activeCount
-          ? { kind: 'normal', color: activeColor, count: activeCount }
-          : null;
+  const hasPendingBonus =
+    state.pendingBombBonus ||
+    state.pendingFreeCrosses > 0 ||
+    state.pendingAnyFreeCrosses > 0 ||
+    (state.pendingExplosionCount > 0 && state.pendingExplosionCols.length > 0);
+
+  const activeMode: EncoreSelectionMode | null =
+    state.pendingExplosionCount > 0 && state.pendingExplosionCols.length > 0
+      ? {
+          kind: 'explosionBonus',
+          allowedCols: state.pendingExplosionCols,
+          maxCells: Math.min(3, state.pendingExplosionCount),
+        }
+      : state.pendingAnyFreeCrosses > 0
+        ? { kind: 'anyFreeCross' }
+        : state.pendingFreeCrosses > 0
+          ? { kind: 'freeCross' }
+          : state.pendingBombBonus
+            ? { kind: 'bomb' }
+            : usingPower
+              ? { kind: 'power', face: state.powerDie }
+              : usingSpecial && levelConfig.hasSpecialDie
+                ? state.specialDie === 'bomb'
+                  ? { kind: 'bomb' }
+                  : state.specialDie === 'stars'
+                    ? { kind: 'stars' }
+                    : state.specialDie === 'threeInRow'
+                      ? { kind: 'threeInRow' }
+                      : state.specialDie === 'colorBlock'
+                        ? { kind: 'colorBlock' }
+                        : null
+                : activeColor && activeCount
+                  ? { kind: 'normal', color: activeColor, count: activeCount }
+                  : null;
 
   const commitMove = (cells: [number, number][]) => {
     if (!activeMode || !isHumanTurn || isInspectingOpponent) return;
-    if (
-      !state.pendingBombBonus &&
-      !state.pendingFreeCrosses &&
-      !usingSpecial &&
-      jokersNeeded > mySheet.jokersRemaining
-    ) {
-      setValidationError('Niet genoeg jokers (!) beschikbaar.');
+    if (!hasPendingBonus && !usingSpecial && !usingPower && jokersNeeded > mySheet.jokersRemaining) {
+      setValidationError('Niet genoeg jokers beschikbaar.');
       rcAudio.error();
       return;
     }
@@ -343,17 +396,20 @@ export function EncoreGame({
       applyEncoreMove(prev, cells, {
         colorDieIdx: selColorDieIdx,
         numDieIdx: selNumDieIdx,
-        jokersUsed:
-          !prev.pendingBombBonus && !prev.pendingFreeCrosses && !usingSpecial ? jokersNeeded : 0,
-        useSpecialDie: !prev.pendingBombBonus && !prev.pendingFreeCrosses && usingSpecial,
+        jokersUsed: !hasPendingBonus && !usingSpecial && !usingPower ? jokersNeeded : 0,
+        useSpecialDie: !hasPendingBonus && usingSpecial,
+        usePowerDie: !hasPendingBonus && usingPower,
         isRowBombBonus: prev.pendingBombBonus,
         isFreeCrossBonus: prev.pendingFreeCrosses > 0,
+        isAnyFreeCrossBonus: prev.pendingAnyFreeCrosses > 0 && !(prev.pendingExplosionCount > 0 && prev.pendingExplosionCols.length > 0),
+        isExplosionBonus: prev.pendingExplosionCount > 0 && prev.pendingExplosionCols.length > 0,
       }),
     );
     setSelectedCells([]);
     setSelColorDieIdx(null);
     setSelNumDieIdx(null);
     setUsingSpecial(false);
+    setUsingPower(false);
     setHintSuggestion(null);
     setValidationError(null);
   };
@@ -361,16 +417,17 @@ export function EncoreGame({
   const handleCellClick = (r: number, c: number) => {
     if (!isHumanTurn || isInspectingOpponent) return;
     if (!activeMode) {
-      setValidationError(
-        levelConfig.hasSpecialDie
-          ? 'Kies eerst 1 kleur + 1 getal (of de speciale steen!).'
-          : 'Kies eerst 1 kleur + 1 getal.',
-      );
+      setValidationError(`Kies eerst 1 kleur + 1 getal, of de Power Die (${powerMeta.name})!`);
       return;
     }
     setValidationError(null);
 
-    if (activeMode.kind === 'freeCross') {
+    if (activeMode.kind === 'freeCross' || activeMode.kind === 'anyFreeCross') {
+      commitMove([[r, c]]);
+      return;
+    }
+
+    if (activeMode.kind === 'power' && activeMode.face === 'freeze') {
       commitMove([[r, c]]);
       return;
     }
@@ -379,6 +436,11 @@ export function EncoreGame({
       const block = getContiguousColorBlock(mySheet, r, c, state.board.cells);
       setSelectedCells(block);
       commitMove(block);
+      return;
+    }
+
+    if (activeMode.kind === 'explosionBonus' && !activeMode.allowedCols.includes(c)) {
+      setValidationError('Kies een vakje in een van de oranje gemarkeerde buurkolommen.');
       return;
     }
 
@@ -392,6 +454,26 @@ export function EncoreGame({
       const check = validateEncoreSelection(mySheet, next, activeMode, state.board.cells);
       if (check.valid) commitMove(next);
       else setValidationError(check.reason ?? 'Ongeldige selectie.');
+    }
+    if (activeMode.kind === 'power' && activeMode.face === 'bomb' && next.length === 4) {
+      const check = validateEncoreSelection(mySheet, next, activeMode, state.board.cells);
+      if (check.valid) commitMove(next);
+      else setValidationError(check.reason ?? 'Ongeldige 2×2 selectie.');
+    }
+    if (activeMode.kind === 'power' && activeMode.face === 'lightning' && next.length === 3) {
+      const check = validateEncoreSelection(mySheet, next, activeMode, state.board.cells);
+      if (check.valid) commitMove(next);
+      else setValidationError(check.reason ?? 'Ongeldige Lightning selectie.');
+    }
+    if (activeMode.kind === 'power' && activeMode.face === 'rainbow' && next.length === 4) {
+      const check = validateEncoreSelection(mySheet, next, activeMode, state.board.cells);
+      if (check.valid) commitMove(next);
+      else setValidationError(check.reason ?? 'Ongeldige Rainbow selectie.');
+    }
+    if (activeMode.kind === 'power' && activeMode.face === 'swap' && next.length === 3) {
+      const check = validateEncoreSelection(mySheet, next, activeMode, state.board.cells);
+      if (check.valid) commitMove(next);
+      else setValidationError(check.reason ?? 'Ongeldige Swap selectie.');
     }
   };
 
@@ -418,6 +500,7 @@ export function EncoreGame({
     if (hint.jokerColorPick) setJokerColorPick(hint.jokerColorPick);
     if (hint.jokerNumPick) setJokerNumPick(hint.jokerNumPick);
     setUsingSpecial(false);
+    setUsingPower(Boolean(hint.usePowerDie));
     setSelectedCells([]);
     rcAudio.dieSelect();
   };
@@ -467,7 +550,7 @@ export function EncoreGame({
             </div>
             <p className="text-[11px] text-slate-300 mt-0.5">
               {!hasStarted
-                ? 'Kies een level (1–7), eventueel een willekeurig scoreblad, en start!'
+                ? 'Kies een level (1–9), eventueel een willekeurig scoreblad, en start!'
                 : isV3
                   ? `Ronde ${state.turn + 1} · ${getRemainingXTokens(mySheet)} X-fiches over · ${levelConfig.nameNl}`
                   : state.mode === 'solo'
@@ -565,6 +648,7 @@ export function EncoreGame({
         <UnifiedStartLobby
           theme="emerald"
           openRooms={openRooms}
+          currentUid={user.uid}
           onJoinRoom={(id) => onJoinRoom?.(id)}
           soloMinPlayers={1}
           friendPlayerOptions={[2, 3, 4]}
@@ -576,7 +660,7 @@ export function EncoreGame({
             {/* Header + Randomize Scorecard Controls */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold uppercase tracking-wider text-[#6A6354]">
-                Kies Level (1–7)
+                Kies Level (1–9)
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
@@ -724,29 +808,67 @@ export function EncoreGame({
       {/* Active Game */}
       {hasStarted && (
         <div className="space-y-3">
+          {/* Chain Reaction Banner */}
+          {showChainBanner && state.chainEvent && (
+            <ChainBanner
+              count={state.chainEvent.count}
+              bonus={state.chainEvent.bonus}
+              summary={state.chainEvent.summary}
+            />
+          )}
+
+          {/* Mystery Reveal Banner (Level 9) */}
+          {showMysteryBanner && state.mysteryReveal && (
+            <div className="rounded-2xl border-2 border-fuchsia-300 bg-gradient-to-r from-purple-900 via-fuchsia-800 to-indigo-900 px-4 py-2.5 text-white shadow-lg flex items-center gap-3">
+              <MysteryTileIcon size="md" />
+              <div>
+                <div className="font-display text-sm font-black tracking-wide">{state.mysteryReveal.label}</div>
+                <div className="text-xs text-fuchsia-100 font-semibold">{state.mysteryReveal.reward}</div>
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-            {/* LEFT: Dice Panel (+ 7th Special Die for L3–4, Pass Combo for L5–7) */}
+            {/* LEFT: Dice Panel (2 color + 2 number + Power Die 3rd choice + Joker Card Badge) */}
             <div className="lg:col-span-4 space-y-2.5">
+              {/* Prominent Joker Card Display */}
+              <div className="flex items-center justify-between gap-2 bg-[#1A1C1E] border border-[#3C4146] rounded-2xl p-2.5 text-white">
+                <JokerCardBadge
+                  remaining={isV3 ? myJokerStats.available : mySheet.jokersRemaining}
+                  total={isV3 ? levelConfig.totalJokers : mySheet.jokersUnlocked}
+                  used={mySheet.jokersUsed}
+                  locked={isV3 ? myJokerStats.locked : 0}
+                />
+                <div className="text-right text-[11px] leading-snug pr-1">
+                  <div className="text-amber-300 font-bold">
+                    {isV3 ? 'Joker-progressie' : 'Jokers over'}
+                  </div>
+                  <div className="text-slate-300">
+                    {isV3
+                      ? 'Speel vrij via sporen'
+                      : 'Gebruik bij X / ? steen (+1 pt/stuk)'}
+                  </div>
+                </div>
+              </div>
+
               <div className="bg-[#FAF6EC] border border-[#CFC3AA] rounded-2xl p-3.5 space-y-3 text-[#1E2420]">
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h3 className="font-display text-base font-bold leading-none">
-                      {levelConfig.hasSpecialDie
-                        ? state.mode === 'solo'
-                          ? '5 Dobbelstenen'
-                          : '7 Dobbelstenen'
-                        : state.mode === 'solo'
-                          ? '4 Dobbelstenen'
-                          : '6 Dobbelstenen'}
+                      Dobbelstenen (2 + 2 + Power)
                     </h3>
                     <p className="text-[11px] text-[#5E5849] mt-0.5">
-                      {state.pendingFreeCrosses > 0
-                        ? 'GRATIS KRUISJE actief!'
-                        : state.pendingBombBonus
-                          ? 'GRATIS BOM actief!'
-                          : isHumanTurn
-                            ? 'Jouw beurt'
-                            : `${currentPlayer.name} denkt...`}
+                      {state.pendingExplosionCount > 0 && state.pendingExplosionCols.length > 0
+                        ? `EXPLOSIE actief! (tot ${Math.min(3, state.pendingExplosionCount)} vakjes)`
+                        : state.pendingAnyFreeCrosses > 0
+                          ? 'VRIJ KRUISJE (overal)!'
+                          : state.pendingFreeCrosses > 0
+                            ? 'GRATIS KRUISJE actief!'
+                            : state.pendingBombBonus
+                              ? 'GRATIS BOM actief!'
+                              : isHumanTurn
+                                ? 'Jouw beurt'
+                                : `${currentPlayer.name} denkt...`}
                     </p>
                   </div>
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#1A1C1E] text-amber-300">
@@ -764,17 +886,16 @@ export function EncoreGame({
                   )}
                 </p>
 
-                {/* Color Dice */}
+                {/* Color Dice (2) */}
                 <div className="space-y-1">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#6A6354]">
-                    Kleur (kies 1)
+                    1. Kleur (2 stenen — kies 1)
                   </div>
                   <div className="flex gap-2">
                     {state.colorDice.map((d, i) => {
                       const disabled =
                         !isHumanTurn ||
-                        state.pendingBombBonus ||
-                        state.pendingFreeCrosses > 0 ||
+                        hasPendingBonus ||
                         (!isFirstActive && !sharedTurn && d.usedByActive);
                       return (
                         <button
@@ -784,6 +905,7 @@ export function EncoreGame({
                           onClick={() => {
                             rcAudio.dieSelect();
                             setUsingSpecial(false);
+                            setUsingPower(false);
                             setSelectedCells([]);
                             setSelColorDieIdx((p) => (p === i ? null : i));
                           }}
@@ -792,17 +914,17 @@ export function EncoreGame({
                           } ${
                             disabled
                               ? 'opacity-30 line-through cursor-default'
-                              : selColorDieIdx === i && !usingSpecial
+                              : selColorDieIdx === i && !usingSpecial && !usingPower
                                 ? 'ring-3 ring-amber-400 scale-105 cursor-pointer'
                                 : 'opacity-95 hover:opacity-100 cursor-pointer'
                           }`}
                         >
-                          {d.face === 'joker' ? 'X (!)' : ENCORE_COLOR_LABELS[d.face]}
+                          {d.face === 'joker' ? 'Joker (X)' : ENCORE_COLOR_LABELS[d.face]}
                         </button>
                       );
                     })}
                   </div>
-                  {colorDie?.face === 'joker' && !usingSpecial && isHumanTurn && (
+                  {colorDie?.face === 'joker' && !usingSpecial && !usingPower && isHumanTurn && (
                     <div className="flex flex-wrap gap-1 pt-1">
                       {ENCORE_COLORS.map((col) => (
                         <button
@@ -823,17 +945,16 @@ export function EncoreGame({
                   )}
                 </div>
 
-                {/* Number Dice */}
+                {/* Number Dice (2) */}
                 <div className="space-y-1">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-[#6A6354]">
-                    Aantal (kies 1)
+                    2. Aantal (2 stenen — kies 1)
                   </div>
                   <div className="flex gap-2">
                     {state.numberDice.map((d, i) => {
                       const disabled =
                         !isHumanTurn ||
-                        state.pendingBombBonus ||
-                        state.pendingFreeCrosses > 0 ||
+                        hasPendingBonus ||
                         (!isFirstActive && !sharedTurn && d.usedByActive);
                       return (
                         <button
@@ -843,13 +964,14 @@ export function EncoreGame({
                           onClick={() => {
                             rcAudio.dieSelect();
                             setUsingSpecial(false);
+                            setUsingPower(false);
                             setSelectedCells([]);
                             setSelNumDieIdx((p) => (p === i ? null : i));
                           }}
                           className={`flex-1 h-12 rounded-xl border-2 font-mono text-lg font-black flex items-center justify-center shadow-sm transition-all ${
                             disabled
                               ? 'bg-zinc-400 border-zinc-400 text-zinc-700 opacity-35 line-through cursor-default'
-                              : selNumDieIdx === i && !usingSpecial
+                              : selNumDieIdx === i && !usingSpecial && !usingPower
                                 ? 'bg-[#0F4C35] border-amber-400 text-white ring-3 ring-amber-400 scale-105 cursor-pointer'
                                 : 'bg-zinc-900 border-zinc-600 text-white hover:bg-zinc-800 cursor-pointer'
                           }`}
@@ -859,7 +981,7 @@ export function EncoreGame({
                       );
                     })}
                   </div>
-                  {numDie?.value === 0 && !usingSpecial && isHumanTurn && (
+                  {numDie?.value === 0 && !usingSpecial && !usingPower && isHumanTurn && (
                     <div className="flex gap-1 pt-1">
                       {[1, 2, 3, 4, 5].map((n) => (
                         <button
@@ -882,11 +1004,69 @@ export function EncoreGame({
                   )}
                 </div>
 
-                {/* 7th Special Die (Levels 3–4 ONLY) */}
+                {/* Power Die — NEW 3RD CHOICE OPTION (ALL LEVELS from Level 1!) */}
+                <div className="pt-2 border-t border-[#DED4C1] space-y-1.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-violet-900 flex items-center justify-between">
+                    <span>3. Power Die (vrije kleurkeuze!)</span>
+                    <span className="text-violet-700">{powerMeta.targetCountLabel}</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={!isHumanTurn || hasPendingBonus || powerBlockedByActive}
+                    onClick={() => {
+                      rcAudio.dieSelect();
+                      setUsingSpecial(false);
+                      setSelColorDieIdx(null);
+                      setSelNumDieIdx(null);
+                      setSelectedCells([]);
+                      setValidationError(null);
+                      setUsingPower((p) => !p);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl border-2 text-left transition-all ${
+                      usingPower
+                        ? 'bg-violet-900 border-amber-400 text-white ring-3 ring-amber-400/70 scale-[1.01] cursor-pointer shadow-lg'
+                        : powerBlockedByActive
+                          ? 'bg-zinc-200 border-zinc-300 text-zinc-500 opacity-50 cursor-default'
+                          : isHumanTurn && !hasPendingBonus
+                            ? 'bg-gradient-to-r from-violet-100 via-fuchsia-50 to-amber-50 border-violet-400 text-violet-950 cursor-pointer hover:brightness-95'
+                            : 'bg-zinc-200 border-zinc-300 text-zinc-500 cursor-default'
+                    }`}
+                  >
+                    <PowerDieIcon face={state.powerDie} size="md" />
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-display font-black leading-tight flex items-center justify-between gap-2">
+                        <span>{powerMeta.name}</span>
+                        {usingPower && (
+                          <span className="text-[10px] font-mono bg-amber-400 text-slate-950 px-1.5 py-0.5 rounded font-black">
+                            ACTIEF
+                          </span>
+                        )}
+                      </div>
+                      <div className={`text-[11px] leading-snug mt-0.5 ${usingPower ? 'text-violet-100' : 'text-violet-800'}`}>
+                        {powerBlockedByActive ? 'Al gebruikt door actieve speler' : powerMeta.shortRule}
+                      </div>
+                    </div>
+                  </button>
+
+                  {usingPower && isHumanTurn && (
+                    <div className="rounded-xl bg-violet-950 text-violet-100 border border-violet-400/50 p-2.5 text-[11px] space-y-1">
+                      <div className="font-bold text-amber-300">Actie — {powerMeta.name}:</div>
+                      <p className="leading-snug">{powerMeta.detailRule}</p>
+                      <div className="flex items-center justify-between pt-1 text-[10.5px] font-mono text-violet-200 border-t border-white/10">
+                        <span>Gekozen: {selectedCells.length}</span>
+                        <span>
+                          Kleuren: {new Set(selectedCells.map(([r, c]) => state.board.cells[r][c].color)).size}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Extra Special Die (Levels 3–4 ONLY) */}
                 {levelConfig.hasSpecialDie && (
                   <div className="pt-2 border-t border-[#DED4C1]">
                     <div className="text-[10px] font-bold uppercase tracking-wider text-[#6A6354] mb-1.5 flex justify-between">
-                      <span>Speciale steen (7e)</span>
+                      <span>Extra speciale steen</span>
                       <span className="text-amber-700">
                         {specialStats.available} klaar · {specialStats.used} gebr · {specialStats.earned}/{levelConfig.maxSpecialDice}
                       </span>
@@ -984,6 +1164,7 @@ export function EncoreGame({
                 claimedColsFirst={state.claimedColsFirst}
                 claimedColorsFirst={state.claimedColorsFirst}
                 claimedRowsFirst={state.claimedRowsFirst}
+                highlightCols={isInspectingOpponent ? [] : state.pendingExplosionCols}
                 passCombo={state.passCombo}
                 lastAnimation={state.lastAnimation}
                 reducedMotion={reducedMotion}
@@ -1031,6 +1212,7 @@ export function EncoreGame({
                   setSelColorDieIdx(null);
                   setSelNumDieIdx(null);
                   setUsingSpecial(false);
+                  setUsingPower(false);
                   setHintSuggestion(null);
                   setState((p) => passEncoreTurn(p));
                 }}
@@ -1144,10 +1326,25 @@ export function EncoreGame({
               <div className="grid grid-cols-2 gap-2 text-xs font-mono bg-white rounded-xl p-3 border border-[#E4DAC7]">
                 <span>Kleuren: {myScores.colors}</span>
                 <span>
-                  {isV2 ? 'Kolommen+Rijen' : 'Kolommen'}: {myScores.cols + myScores.rows}
+                  {isV2 || isTreasure ? 'Kolommen+Rijen' : 'Kolommen'}: {myScores.cols + myScores.rows}
                 </span>
                 {isV2 && <span>Harten: +{myScores.hearts}</span>}
-                <span>Jokers (!): +{myScores.jokers}</span>
+                {isTreasure && (
+                  <>
+                    <span className="text-amber-700">Schatten: +{myScores.treasurePoints}</span>
+                    {myScores.treasureSetBonus > 0 && (
+                      <span className="text-amber-700 font-bold">Schattenset: +{myScores.treasureSetBonus}</span>
+                    )}
+                    <span className="text-orange-700">Chain Bonus: +{myScores.chainBonusPoints}</span>
+                    {levelConfig.hasComboMultiplier && (
+                      <span className="text-rose-700">Combo Bonus: +{myScores.comboBonusPoints}</span>
+                    )}
+                    {levelConfig.hasMysteryTiles && (
+                      <span className="text-purple-700">Mysterie: +{myScores.mysteryBonusPoints}</span>
+                    )}
+                  </>
+                )}
+                <span>Jokers: +{myScores.jokers}</span>
                 {isV2 && <span>Speciale stenen: +{myScores.unusedSpecial}</span>}
                 {isV2 && myScores.earlyBonus > 0 && (
                   <span className="text-emerald-700">Snelle finish: +{myScores.earlyBonus}</span>
@@ -1175,7 +1372,7 @@ export function EncoreGame({
               >
                 Opnieuw
               </button>
-              {state.levelId < 7 && progress[(state.levelId + 1) as EncoreLevelId].unlocked && (
+              {state.levelId < 9 && progress[(state.levelId + 1) as EncoreLevelId].unlocked && (
                 <button
                   type="button"
                   onClick={() =>

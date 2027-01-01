@@ -92,6 +92,67 @@ export function computeEncoreHint(state: EncoreState, isAllShared: boolean): Enc
   const sheet = player.sheet;
   const boardCells = state.board.cells;
 
+  // Pending arbitrary free cross (L8–9 Bonus Joker / Mystery reward)
+  if (state.pendingAnyFreeCrosses > 0) {
+    let bestCell: [number, number] | null = null;
+    let bestVal = -999;
+    for (let r = 0; r < ENCORE_ROWS; r++) {
+      for (let c = 0; c < ENCORE_COLS; c++) {
+        if (sheet.checked[r][c]) continue;
+        let val =
+          (boardCells[r][c].hasStar ? 6 : 0) +
+          (boardCells[r][c].treasure && !state.claimedColsFirst[c] ? 18 : 0) +
+          (boardCells[r][c].hasBonusJoker ? 14 : 0) +
+          (boardCells[r][c].hasMystery && !state.claimedColsFirst[c] ? 10 : 0) +
+          (sheet.checked.filter((row) => row[c]).length / ENCORE_ROWS) * 5 +
+          ENCORE_COL_SCORES_FIRST[c];
+        if (val > bestVal) {
+          bestVal = val;
+          bestCell = [r, c];
+        }
+      }
+    }
+    if (bestCell) {
+      return {
+        cells: [bestCell],
+        colorDieIdx: null,
+        numDieIdx: null,
+        jokersUsed: 0,
+        reason: 'Zet je gratis kruisje in op een schat, joker of kansrijke kolom!',
+        score: bestVal,
+      };
+    }
+  }
+
+  // Pending Explosion Bonus crosses (L8–9 adjacent columns, up to 3 cells)
+  if (state.pendingExplosionCount > 0 && state.pendingExplosionCols.length > 0) {
+    const cands: { cell: [number, number]; val: number }[] = [];
+    for (const c of state.pendingExplosionCols) {
+      for (let r = 0; r < ENCORE_ROWS; r++) {
+        if (sheet.checked[r][c]) continue;
+        const val =
+          (boardCells[r][c].hasStar ? 6 : 0) +
+          (boardCells[r][c].treasure && !state.claimedColsFirst[c] ? 18 : 0) +
+          (boardCells[r][c].hasBonusJoker ? 14 : 0) +
+          (boardCells[r][c].hasMystery && !state.claimedColsFirst[c] ? 10 : 0) +
+          ENCORE_COL_SCORES_FIRST[c];
+        cands.push({ cell: [r, c], val });
+      }
+    }
+    cands.sort((a, b) => b.val - a.val);
+    const chosen = cands.slice(0, Math.min(3, state.pendingExplosionCount)).map((x) => x.cell);
+    if (chosen.length > 0) {
+      return {
+        cells: chosen,
+        colorDieIdx: null,
+        numDieIdx: null,
+        jokersUsed: 0,
+        reason: `Explosie actief! Kies tot ${Math.min(3, state.pendingExplosionCount)} vakjes in de gemarkeerde kolommen.`,
+        score: 20,
+      };
+    }
+  }
+
   // Pending free cross bonus (v3)
   if (state.pendingFreeCrosses > 0) {
     let bestCell: [number, number] | null = null;
@@ -177,7 +238,6 @@ export function computeEncoreHint(state: EncoreState, isAllShared: boolean): Enc
         for (const count of numOptions) {
           const shapes = findCandidateShapes(boardCells, sheet, color, count, 18);
           for (const cells of shapes) {
-            // Confirm strict legality
             if (!validateSelectionOnBoard(boardCells, sheet, cells, { kind: 'normal', color, count }).valid) {
               continue;
             }
@@ -192,7 +252,6 @@ export function computeEncoreHint(state: EncoreState, isAllShared: boolean): Enc
                   val += 7.5;
                   reasons.push('diamant');
                 }
-                // Check intersection progress
                 for (const inter of state.board.intersections) {
                   if (sheet.completedIntersections.includes(inter.id)) continue;
                   const inInter =
@@ -219,7 +278,6 @@ export function computeEncoreHint(state: EncoreState, isAllShared: boolean): Enc
                 val += (colorChecked / 21) * 4;
               }
             } else {
-              // L1–4: optimize expected score
               val = cells.length * 3.2 - jokersNeeded * 2.8;
               for (const [r, c] of cells) {
                 if (boardCells[r][c].hasStar) {
@@ -230,6 +288,20 @@ export function computeEncoreHint(state: EncoreState, isAllShared: boolean): Enc
                   val += 3.2;
                   reasons.push('gouden steen');
                 }
+                if (state.ruleset === 'treasure') {
+                  if (boardCells[r][c].treasure && !state.claimedColsFirst[c]) {
+                    val += 12;
+                    reasons.push('schatkist');
+                  }
+                  if (boardCells[r][c].hasBonusJoker) {
+                    val += 9;
+                    reasons.push('bonusjoker');
+                  }
+                  if (boardCells[r][c].hasMystery && !state.claimedColsFirst[c]) {
+                    val += 7;
+                    reasons.push('mysterie');
+                  }
+                }
                 const colFilled = sheet.checked.filter((row) => row[c]).length;
                 const addingInCol = cells.filter(([, cc]) => cc === c).length;
                 const colBonus = ENCORE_COL_SCORES_FIRST[c];
@@ -239,19 +311,19 @@ export function computeEncoreHint(state: EncoreState, isAllShared: boolean): Enc
                 } else {
                   val += (colFilled / ENCORE_ROWS) * 1.4;
                 }
-                if (state.ruleset === 'keeropkeer2') {
+                if (state.ruleset === 'keeropkeer2' || state.ruleset === 'treasure') {
                   const rowFilled = sheet.checked[r].filter(Boolean).length;
                   const addingInRow = cells.filter(([rr]) => rr === r).length;
                   if (rowFilled + addingInRow === ENCORE_COLS) {
                     val += 10;
-                    reasons.push('volledige rijbonus');
+                    reasons.push('volledige rij');
                   }
                 }
               }
               const colorChecked = getColorCountChecked(boardCells, sheet, color);
               val += (colorChecked / 21) * 3;
               if (colorChecked + cells.length >= 21) {
-                val += 15;
+                val += state.ruleset === 'treasure' ? 22 : 15;
                 reasons.push('volledige kleur');
               }
             }
@@ -269,6 +341,32 @@ export function computeEncoreHint(state: EncoreState, isAllShared: boolean): Enc
                   uniqueReasons.length > 0
                     ? `Aanbevolen zet: ${count}× ${color} (${uniqueReasons.join(' + ')}).`
                     : `Aanbevolen zet: ${count}× ${color} voor maximale aansluiting.`,
+                score: val,
+              };
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Also consider the Power Die if available!
+  const powerBlocked = state.mode === 'multi' && !isFirstActive && !isAllShared && state.powerDieUsedByActive;
+  if (!powerBlocked && !best) {
+    const face = state.powerDie;
+    if (face === 'freeze') {
+      for (let r = 0; r < ENCORE_ROWS; r++) {
+        for (let c = 0; c < ENCORE_COLS; c++) {
+          if (!sheet.checked[r][c]) {
+            const val = 5 + (boardCells[r][c].hasStar ? 4 : 0) + (boardCells[r][c].treasure ? 10 : 0);
+            if (!best || val > best.score) {
+              best = {
+                cells: [[r, c]],
+                colorDieIdx: null,
+                numDieIdx: null,
+                jokersUsed: 0,
+                usePowerDie: true,
+                reason: 'Power Die Freeze: pak dit waardevolle vakje!',
                 score: val,
               };
             }

@@ -1,15 +1,18 @@
-import { Award, CheckCircle2, Flame, Target, TrendingUp } from 'lucide-react';
+import { Award, CheckCircle2, Compass, Flame, Hammer, Lock, Sparkles, Swords, Target, TrendingUp } from 'lucide-react';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { getCoachAdvice, getWeakKeys } from '../learning/adaptiveEngine';
 import { computePlayerLevel } from '../learning/storage';
-import type { CoachAdvice, TypeQuestSave } from '../types';
+import type { CoachAdvice, LocalizedText, OptionalModeId, TypeQuestSave, WorldId } from '../types';
+
+const WORLD_IDS: WorldId[] = ['letterland', 'woordenbos', 'ruimtemissie', 'pirateneiland', 'racewereld', 'drakenkasteel'];
 
 interface CoachDashboardProps {
   save: TypeQuestSave;
   onAction: (action: CoachAdvice['action']) => void;
+  onEquipCosmetic: (hex: string, title: LocalizedText | null) => void;
 }
 
-export function CoachDashboard({ save, onAction }: CoachDashboardProps) {
+export function CoachDashboard({ save, onAction, onEquipCosmetic }: CoachDashboardProps) {
   const lang = save.language;
   const advice = getCoachAdvice(save);
   const weakKeys = getWeakKeys(save.keyStats, 8);
@@ -187,6 +190,200 @@ export function CoachDashboard({ save, onAction }: CoachDashboardProps) {
                   </span>
                 </div>
               ))}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* Daily Boss & Weekly Expedition */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <section className="bg-[#131B24] border border-[#233040] rounded-xl p-5 flex flex-col justify-between gap-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-white font-semibold">
+                <Swords className="w-4 h-4 text-rose-400" />
+                <h3>{lang === 'nl' ? 'Dagelijkse boss' : 'Daily boss'}</h3>
+              </div>
+              {save.dailyBoss.completed && (
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-400">
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {lang === 'nl' ? 'Verslagen' : 'Cleared'}
+                </span>
+              )}
+            </div>
+            <p className="text-sm text-slate-300">
+              {lang === 'nl'
+                ? 'Een korte, persoonlijke uitdaging met jouw zwakste toetsen. Doel: ≥ 92% nauwkeurigheid.'
+                : 'A short personal challenge focused on your weakest keys. Goal: ≥ 92% accuracy.'}
+            </p>
+            {save.dailyBoss.bestAccuracy > 0 && (
+              <div className="text-xs font-mono text-slate-400 tabular-nums">
+                {lang === 'nl' ? 'Beste vandaag' : 'Best today'}: {save.dailyBoss.bestAccuracy.toFixed(1)}%
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onAction({ type: 'dailyBoss' })}
+            className="w-full py-2.5 rounded-lg bg-rose-500/90 hover:bg-rose-400 text-slate-950 font-semibold text-sm cursor-pointer transition-colors"
+          >
+            {save.dailyBoss.completed
+              ? lang === 'nl' ? 'Opnieuw uitdagen' : 'Challenge again'
+              : lang === 'nl' ? 'Start dagelijkse boss' : 'Start daily boss'}
+          </button>
+        </section>
+
+        <section className="bg-[#131B24] border border-[#233040] rounded-xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-white font-semibold">
+              <Compass className="w-4 h-4 text-cyan-400" />
+              <h3>{lang === 'nl' ? 'Weekexpeditie' : 'Weekly expedition'}</h3>
+            </div>
+            <span className="text-xs font-mono text-slate-400 tabular-nums">
+              {save.weeklyExpedition.items.filter((i) => i.done).length} / {save.weeklyExpedition.items.length}
+            </span>
+          </div>
+          <p className="text-xs text-slate-400">
+            {lang === 'nl'
+              ? 'Vijf korte opdrachten verspreid over de werelden. Gemiste dagen blokkeren niets.'
+              : 'Five short challenges across the worlds. Missed days never lock you out.'}
+          </p>
+          <div className="divide-y divide-[#1E2A38]">
+            {save.weeklyExpedition.items.map((item) => {
+              const handleItemClick = () => {
+                if (WORLD_IDS.includes(item.target as WorldId)) {
+                  onAction({ type: 'world', worldId: item.target as WorldId });
+                } else {
+                  onAction({ type: 'optional', modeId: item.target as OptionalModeId });
+                }
+              };
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={handleItemClick}
+                  className="w-full py-2.5 flex items-center justify-between gap-3 text-left text-sm hover:text-white cursor-pointer group"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle2
+                      className={`w-4 h-4 shrink-0 ${item.done ? 'text-emerald-400' : 'text-slate-600 group-hover:text-cyan-400'}`}
+                    />
+                    <span className={item.done ? 'text-slate-400 line-through' : 'text-slate-200 group-hover:text-white'}>
+                      {item.label[lang]}
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-medium text-cyan-400">
+                    {item.done ? (lang === 'nl' ? 'Klaar' : 'Done') : (lang === 'nl' ? 'Spelen →' : 'Play →')}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      </div>
+
+      {/* Forged Gear & Secret Rooms */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <section className="bg-[#131B24] border border-[#233040] rounded-xl p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-white font-semibold">
+              <Hammer className="w-4 h-4 text-orange-400" />
+              <h3>{lang === 'nl' ? 'Gesmede uitrusting' : 'Forged gear'}</h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => onAction({ type: 'optional', modeId: 'comboforge' })}
+              className="text-xs font-medium text-orange-400 hover:text-orange-300 cursor-pointer whitespace-nowrap"
+            >
+              {lang === 'nl' ? 'Naar Combo Forge →' : 'Open Combo Forge →'}
+            </button>
+          </div>
+          {save.forgedGear.length === 0 ? (
+            <p className="text-sm text-slate-400 py-3">
+              {lang === 'nl'
+                ? 'Smeed cosmetische wapens in Combo Forge. Nauwkeurigheid bepaalt de kwaliteit.'
+                : 'Forge cosmetic gear in Combo Forge. Accuracy determines quality.'}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {save.forgedGear.slice(0, 6).map((gear) => {
+                const isEquipped = save.activeCosmeticHex === gear.effectHex && save.activeTitle?.nl === gear.name.nl;
+                return (
+                  <button
+                    key={gear.id}
+                    type="button"
+                    onClick={() => onEquipCosmetic(gear.effectHex, gear.name)}
+                    className={`text-left rounded-lg border p-3 cursor-pointer transition-colors ${
+                      isEquipped
+                        ? 'bg-[#0F1E1A] border-emerald-400'
+                        : 'bg-[#0F151D] border-[#1F2B39] hover:border-slate-500'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-white">{gear.name[lang]}</span>
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: gear.effectHex }} />
+                    </div>
+                    <div className="text-[11px] text-slate-400 mt-1 capitalize">
+                      {gear.quality} · {gear.accuracy.toFixed(0)}%
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        <section className="bg-[#131B24] border border-[#233040] rounded-xl p-5 space-y-3">
+          <div className="flex items-center gap-2 text-white font-semibold">
+            <Sparkles className="w-4 h-4 text-amber-300" />
+            <h3>{lang === 'nl' ? 'Geheime kamers & titels' : 'Secret rooms & titles'}</h3>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            {save.secretRooms.map((room) => {
+              const isEquipped =
+                room.unlocked &&
+                save.activeCosmeticHex === room.cosmeticHex &&
+                save.activeTitle?.nl === room.cosmeticTitle.nl;
+              return (
+                <button
+                  key={room.id}
+                  type="button"
+                  disabled={!room.unlocked}
+                  onClick={() => onEquipCosmetic(room.cosmeticHex, room.cosmeticTitle)}
+                  className={`text-left rounded-lg border p-3 transition-colors ${
+                    !room.unlocked
+                      ? 'bg-[#0D131A] border-[#1B2531] opacity-55 cursor-not-allowed'
+                      : isEquipped
+                        ? 'bg-[#0F1E1A] border-emerald-400 cursor-pointer'
+                        : 'bg-[#0F151D] border-[#263547] hover:border-slate-400 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span className="text-xs font-semibold text-white truncate">{room.title[lang]}</span>
+                    {room.unlocked ? (
+                      <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: room.cosmeticHex }} />
+                    ) : (
+                      <Lock className="w-3 h-3 text-slate-500 shrink-0" />
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-1">
+                    {room.unlocked
+                      ? isEquipped
+                        ? lang === 'nl' ? 'Actief' : 'Active'
+                        : room.cosmeticTitle[lang]
+                      : lang === 'nl' ? 'Vergrendeld' : 'Locked'}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {save.activeTitle && (
+            <div className="text-xs text-slate-400 pt-1">
+              {lang === 'nl' ? 'Actieve titel:' : 'Active title:'}{' '}
+              <span className="font-semibold" style={{ color: save.activeCosmeticHex }}>
+                {save.activeTitle[lang]}
+              </span>
             </div>
           )}
         </section>

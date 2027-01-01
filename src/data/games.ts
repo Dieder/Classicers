@@ -65,11 +65,11 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     players: '1–4 players',
     duration: '15–30 min',
     difficultyLabel: '4 varianten',
-    image: '/assets/aistudio/dobbelspel-clever-4ever-2_e99f91de.jpg',
+    image: '/src/assets/images/game_thinkdouble_card_1798795612608.jpg',
     description:
       'Kies uit 4 varianten van Think Double: Think First Dobble, Dobble ^2, Double Trouble en Double Dutch — met 3D-dobbelbeker, grafische bonussymbolen en 1-klik invullen.',
     rules: [
-      'Think First Dobble & Dobble ^2: Geel, Blauw, Groen, Oranje/Roze, Paars/Zilver met Zilveren dienblad, rondebonussen en vossen.',
+      'Think First Dobble & Dobble ^2: Geel, Blauw, Groen, Oranje/Roze, Paars/Zilver met Zilveren dienblad, rondebonussen en uilen.',
       'Double Trouble: Geel (worp I/II/III), Turquoise (gelijke stenen), Blauw (midden 7), Bruin en Roze + Vrije waarde.',
       'Double Dutch: 3-rijig Geel (±), 6×6 Blauw, Grijze blokken, Groen & Roze met Zilver polijsten (±1).',
     ],
@@ -79,18 +79,18 @@ export const GAME_CATALOG: GameCatalogItem[] = [
   {
     id: 'encore',
     title: 'CrossQuest',
-    subtitle: '7 levels · willekeurige scorebladen',
+    subtitle: '9 levels · Power Dice · Treasure Hunt',
     players: '1–4 players',
     duration: '15–30 min',
-    difficultyLabel: '7 levels',
+    difficultyLabel: '9 levels',
     image: '/assets/aistudio/CrossQuensts2_c6673953.png',
     imagePosition: 'object-[50%_6%]',
     description:
-      'Rol. Kruis aan. Verover! Speel 7 opeenvolgende CrossQuest-levels met drie regelsystemen en optioneel willekeurig gegenereerde 15×7 scorebladen.',
+      'Rol. Kruis aan. Verover! Speel 9 opeenvolgende CrossQuest-levels met de Power Die vanaf level 1, vier regelsystemen en optioneel willekeurig gegenereerde 15×7 scorebladen.',
     rules: [
-      'Levels 1–2 (CrossQuest 1): 6 dobbelstenen, 8 jokers, kolommen A–O, kleurenbeloningen (5/3) en sterren (−2).',
-      'Levels 3–4 (CrossQuest 2): 7e speciale steen (bom, hart, 2 sterren, 3 op een rij, kleurblok), rijbonussen en gouden stenen.',
-      'Levels 5–7 (CrossQuest 3): speel alle 10 X-fiches weg via passpoor, diamanten, vrijgespeelde jokers en kruispunten I/II/III.',
+      'Power Die (vanaf level 1): 2 kleurdobbelstenen, 2 getaldobbelstenen en 1 Power Die als 3e keuze met 6 krachtige acties (Bomb, Lightning, Rainbow, Freeze, Swap en Wild).',
+      'Levels 1–7: Basisspel (1–2), speciale steen & rijbonussen (3–4) en X-fiches met passpoor, diamanten & kruispunten (5–7).',
+      'Levels 8–9 (Treasure Hunt & Combo): 7 schatkisten (+100 setbonus), explosies, bonusjokers, kettingreacties (+10/+25/+50), combomultiplier en 4 mysterie-vakjes.',
     ],
     aiNote: 'Speel solo of tegen AI-bots, met hint-engine, ongedaan maken en willekeurige scorebladen.',
     category: 'boardgame',
@@ -438,6 +438,25 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     aiNote: 'Inclusief regelgebaseerde AI-Typecoach, dagdoelen, streaks, XP, medailles en volledige NL/EN-ondersteuning.',
     soloOnly: true,
     category: 'arcade',
+  },
+  {
+    id: 'camelderby',
+    title: 'Camel Derby',
+    subtitle: '3D desert race · 2–6 players · online tables',
+    players: '2–6 players',
+    duration: '10–30 min',
+    difficultyLabel: '3D Board Game',
+    image: '/src/assets/images/game_camelderby_card_1798800344805.jpg',
+    imagePosition: 'object-center',
+    description:
+      'Race 2–6 colorful camels across randomized 3D hexagonal desert circuits around an oasis lagoon! Stack onto rivals to hitch rides, trigger sandstorms and obstacles, use tactical power-ups, and open online tables with friends.',
+    rules: [
+      'Choose Short Race (30 tiles) or Standard Race (50 tiles) in Single Race or 3-Race Championship format.',
+      'Each turn roll the Movement Die and Action Die (Steady Trot, Obstacle, Power-Up, Pass Player, No Passing, Kick Player).',
+      'Land on the exact tile of another camel to stack on its back and ride along when it moves; cross checkpoints to lock progress!',
+    ],
+    aiNote: 'Play solo vs bots, local hotseat, or open a public/private online table for 2–6 players.',
+    category: 'boardgame',
   },
 ];
 

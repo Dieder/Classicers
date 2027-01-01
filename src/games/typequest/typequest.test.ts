@@ -1,16 +1,22 @@
 import assert from 'node:assert/strict';
-import { ACHIEVEMENTS, WORLDS } from './data/achievements';
+import { ACHIEVEMENTS, OPTIONAL_MODES, WORLDS } from './data/achievements';
 import { FINGER_META, resolveTargetKey } from './data/keyboard';
 import { LESSONS } from './data/lessons';
 import {
+  buildFullLearnedKeyPool,
   generateAdaptiveExercise,
+  generateDailyBossPrompt,
+  generateLearnedCode,
   getCoachAdvice,
   getWeakKeys,
+  pickGoldenWord,
 } from './learning/adaptiveEngine';
 import {
   createDefaultSave,
   evaluateAchievements,
+  markWeeklyProgress,
   recordKeyAttempt,
+  recordOptionalModeResult,
   syncWorldUnlocks,
 } from './learning/storage';
 
@@ -72,5 +78,48 @@ assert.ok(earned.includes('first_lesson'));
 assert.ok(earned.includes('gold_accuracy'));
 assert.ok(earned.includes('combo_master'));
 assert.ok(earned.includes('wpm_20'));
+
+// 6. Optional modes, learned-key codes, daily boss, golden words, weekly expedition & new achievements
+assert.equal(OPTIONAL_MODES.length, 6, 'TypeQuest must have 6 optional modes');
+const learnedPool = buildFullLearnedKeyPool(save);
+assert.ok(learnedPool.letters.length > 0, 'Learned key pool should never be empty');
+const code = generateLearnedCode(save, 5);
+assert.equal(code.length, 5, 'Generated learned code must match requested length');
+const allowedSet = new Set([...learnedPool.letters, ';']);
+for (const ch of code) {
+  assert.ok(
+    allowedSet.has(ch.toLowerCase()),
+    `Code character '${ch}' must be strictly from learned key pool`,
+  );
+}
+const bossPrompt = generateDailyBossPrompt(save);
+assert.ok(bossPrompt.text.length > 10 && bossPrompt.focusKeys.length > 0);
+const golden = pickGoldenWord(save, 'nl');
+assert.ok(golden.length >= 2, 'Golden word must be non-empty');
+
+save.ghostTypistEarned = true;
+save.forgedGear = [
+  {
+    id: 'test_gear',
+    name: { nl: 'Test Kling', en: 'Test Blade' },
+    quality: 'meesterwerk',
+    accuracy: 96,
+    effectHex: '#10B981',
+    createdAt: Date.now(),
+  },
+];
+recordOptionalModeResult(save, 'typedetective', 500, 96, 30, 18, true);
+markWeeklyProgress(save, 'letterland');
+markWeeklyProgress(save, 'ritmerun');
+markWeeklyProgress(save, 'schaduwmissie');
+markWeeklyProgress(save, 'duodefense');
+markWeeklyProgress(save, 'glitchlab');
+assert.ok(save.weeklyExpedition.rewardClaimed, 'Completing all 5 weekly items claims reward');
+
+const earnedBonus = evaluateAchievements(save).map((a) => a.id);
+assert.ok(earnedBonus.includes('ghost_typist'), 'Ghost Typist badge should unlock');
+assert.ok(earnedBonus.includes('master_smith'), 'Master Smith badge should unlock');
+assert.ok(earnedBonus.includes('case_closed'), 'Case Closed badge should unlock');
+assert.ok(earnedBonus.includes('weekly_expedition'), 'Weekly Expedition badge should unlock');
 
 console.log('All TypeQuest unit tests passed!');

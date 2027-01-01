@@ -875,7 +875,8 @@ export function rollDiceAndProduce(state: CatanGameState): CatanGameState {
       .filter((x) => x.total > x.limit)
       .map((x) => x.idx);
     next.robberMode = next.map.hasPirate ? 'either' : 'robber';
-    next.stealAllAffected = true;
+    // Rolling a 7 allows stealing from ONE opponent only (Bishop still sets stealAllAffected = true)
+    next.stealAllAffected = false;
     next.stealMode = 'robber';
     // In C&K, robber cannot be moved or steal until after the first barbarian attack (p.5)
     const canMoveRobber = !next.citiesAndKnights || next.barbariansHaveAttacked;
@@ -1067,6 +1068,11 @@ export function getStealableCards(
 export function clearLastStealEvent(state: CatanGameState): CatanGameState {
   if (!state.lastStealEvent) return state;
   return { ...state, lastStealEvent: null };
+}
+
+export function clearLastDevCardEvent(state: CatanGameState): CatanGameState {
+  if (!state.lastDevCardEvent) return state;
+  return { ...state, lastDevCardEvent: null };
 }
 
 export function moveRobberOrPirate(state: CatanGameState, targetHexKey: string): CatanGameState {
@@ -1378,6 +1384,18 @@ export function playDevCard(
   card.played = true;
   next.devCardPlayedThisTurn = true;
 
+  const emitDevEvent = (cardName: string, detail: string) => {
+    const id = next.nextDevCardEventId ?? 1;
+    next.nextDevCardEventId = id + 1;
+    next.lastDevCardEvent = {
+      id,
+      playerIndex: pIdx,
+      playerName: p.name,
+      cardName,
+      detail,
+    };
+  };
+
   if (card.kind === 'knight') {
     p.knightsPlayed += 1;
     addLog(next, `${p.name} played a Knight!`);
@@ -1386,6 +1404,7 @@ export function playDevCard(
       next.largestArmyOwner = pIdx;
       addLog(next, `${p.name} claims Largest Army (${p.knightsPlayed})!`);
     }
+    emitDevEvent('Ridder (Knight)', `${p.name} verplaatst de struikrover.`);
     next.postInterruptPhase = next.phase;
     next.robberMode = next.map.hasPirate ? 'either' : 'robber';
     next.stealAllAffected = false;
@@ -1394,12 +1413,14 @@ export function playDevCard(
     checkVictory(next);
   } else if (card.kind === 'roadBuilding') {
     addLog(next, `${p.name} played Road Building (2 free roads/ships)!`);
+    emitDevEvent('Stratenbouw (Road Building)', `${p.name} bouwt 2 gratis wegen of schepen.`);
     next.phase = 'road_building_1';
   } else if (card.kind === 'yearOfPlenty') {
     const [r1, r2] = options?.plentyResources ?? ['brick', 'lumber'];
     p.resources[r1] += 1;
     p.resources[r2] += 1;
     addLog(next, `${p.name} played Year of Plenty (+1 ${r1}, +1 ${r2}).`);
+    emitDevEvent('Uitvinding (Year of Plenty)', `${p.name} nam +1 ${r1} en +1 ${r2} uit de bank.`);
   } else if (card.kind === 'monopoly') {
     const target = options?.monopolyResource ?? 'ore';
     let gained = 0;
@@ -1410,6 +1431,7 @@ export function playDevCard(
     }
     p.resources[target] += gained;
     addLog(next, `${p.name} played Monopoly on ${target} (took ${gained})!`);
+    emitDevEvent('Monopolie (Monopoly)', `${p.name} stal alle ${target} (${gained} kaarten)!`);
   }
   return next;
 }

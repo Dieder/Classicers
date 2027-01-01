@@ -340,7 +340,7 @@ export function PrettySheet({ sheet, validTargets, helperBanner, onPickTarget }:
         <div className="flex items-center gap-2">
           <BonusIcon kind="fox" size="xs" />
           <span className="text-slate-300">
-            Vossen: <strong>{sheet.foxes}</strong> × {scores.lowest} = <strong className="text-rose-300">{scores.foxTotal}</strong>
+            Uilen: <strong>{sheet.foxes}</strong> × {scores.lowest} = <strong className="text-amber-300">{scores.foxTotal}</strong>
           </span>
         </div>
         <div className="font-mono text-base font-extrabold text-amber-300">

@@ -252,15 +252,15 @@ export const NL: LocaleBundle = {
     },
     encore: {
       title: 'CrossQuest',
-      subtitle: '7 levels · willekeurige scorebladen',
+      subtitle: '9 levels · Power Dice · Treasure Hunt',
       players: '1–4 spelers',
       duration: '15–30 min',
-      difficultyLabel: '7 levels',
-      description: 'Rol. Kruis aan. Verover! Speel 7 opeenvolgende CrossQuest-levels met drie regelsystemen en optioneel willekeurige 15×7 scorebladen.',
+      difficultyLabel: '9 levels',
+      description: 'Rol. Kruis aan. Verover! Speel 9 opeenvolgende CrossQuest-levels met de Power Die vanaf level 1, vier regelsystemen en optioneel willekeurige 15×7 scorebladen.',
       rules: [
-        'Levels 1–2 (CrossQuest 1): 6 dobbelstenen, 8 jokers, kolommen A–O, kleurenbeloningen (5/3) en sterren (−2).',
-        'Levels 3–4 (CrossQuest 2): 7e speciale steen (bom, hart, 2 sterren, 3 op een rij, kleurblok), rijbonussen en gouden stenen.',
-        'Levels 5–7 (CrossQuest 3): speel alle 10 X-fiches weg via passpoor, diamanten, vrijgespeelde jokers en kruispunten I/II/III.',
+        'Power Die (vanaf level 1): 2 kleurdobbelstenen, 2 getaldobbelstenen en 1 Power Die als 3e keuze met 6 acties (Bomb, Lightning, Rainbow, Freeze, Swap en Wild).',
+        'Levels 1–7: Basisspel (1–2), speciale steen & rijbonussen (3–4) en X-fiches met passpoor, diamanten & kruispunten (5–7).',
+        'Levels 8–9 (Treasure Hunt & Combo): 7 schatkisten (+100 setbonus), explosies, bonusjokers, kettingreacties (+10/+25/+50), combomultiplier en 4 mysterie-vakjes.',
       ],
       aiNote: 'Speel solo of tegen AI-bots met hint-engine, ongedaan maken en willekeurige scorebladen.',
     },
@@ -480,6 +480,21 @@ export const NL: LocaleBundle = {
         'Ga je sneller dan de bochtlimiet, dan betaal je Heat. Te weinig Heat? Dan vlieg je uit de bocht (+1/+2 Stress, terug naar V1)!',
       ],
       aiNote: 'Inclusief 4 3D-circuits, instelbare autokleur (#1–#6), 3 camera’s en visuele spelregels met voorbeelden.',
+    },
+    camelderby: {
+      title: 'Camel Derby',
+      subtitle: '3D woestijnrace · 2–6 spelers · online tafels',
+      players: '2–6 spelers',
+      duration: '10–30 min',
+      difficultyLabel: '3D Bordspel',
+      description:
+        'Race met 2–6 kleurrijke kamelen over willekeurige 3D zeshoekige woestijncircuits rondom een oase! Stapel op tegenstanders om mee te liften, doorsta zandstormen en obstakels, zet power-ups in en open online tafels met vrienden.',
+      rules: [
+        'Kies Kleine Race (30 vakjes) of Standaard Race (50 vakjes) als losse race of 3-races kampioenschap.',
+        'Gooi elke beurt de loop- en actiedobbelsteen (Steady Trot, Obstacle, Power-Up, Pass Player, No Passing, Kick Player).',
+        'Land precies op een andere kameel om op zijn rug te stapelen en mee te rijden; checkpoints zetten je voortgang vast!',
+      ],
+      aiNote: 'Speel solo tegen bots, lokaal samen of open een openbare/privé online tafel voor 2–6 spelers.',
     },
   },
 };

@@ -442,7 +442,7 @@ function grantBonus(
   sheet.triggeredBonusIds.push(bonusId);
   if (def.kind === 'fox') {
     sheet.foxes += 1;
-    events.push({ id: nextId(), icon: 'fox', label: 'Vos vrijgespeeld!', detail: `Nu ${sheet.foxes}× vos` });
+    events.push({ id: nextId(), icon: 'fox', label: 'Uil vrijgespeeld!', detail: `Nu ${sheet.foxes}× uil` });
     return;
   }
   if (def.kind === 'action') {

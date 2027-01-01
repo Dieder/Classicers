@@ -114,7 +114,7 @@ export const PC_PURPLE_BONUS: (PCBonusKind | null)[] = [
 export const PC_BONUS_LABELS: Record<PCBonusKind, string> = {
   reroll: 'Opnieuw gooien',
   extraDie: 'Extra steen (+1)',
-  fox: 'Vos (eindbonus)',
+  fox: 'Uil (eindbonus)',
   freeYellow: 'Gratis Geel (X)',
   freeBlue: 'Gratis Blauw (X)',
   freeGreen: 'Gratis Groen (X)',
@@ -555,7 +555,7 @@ function enqueueBonus(state: PCState, playerIdx: number, kind: PCBonusKind, retu
   }
   if (kind === 'fox') {
     sheet.foxes += 1;
-    pushEvent(state, 'Vos vrijgespeeld!', `Nu ${sheet.foxes}× vos`);
+    pushEvent(state, 'Uil vrijgespeeld!', `Nu ${sheet.foxes}× uil`);
     return;
   }
   const targets = getPCFreeBonusTargets(sheet, kind);

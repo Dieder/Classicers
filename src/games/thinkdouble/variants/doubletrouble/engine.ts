@@ -334,7 +334,7 @@ function grantBonus(
 
   if (def.kind === 'fox') {
     sheet.foxes += 1;
-    events.push({ id: nextEventId(), icon: 'fox', label: 'Vos vrijgespeeld!', detail: `Nu ${sheet.foxes}× vos` });
+    events.push({ id: nextEventId(), icon: 'fox', label: 'Uil vrijgespeeld!', detail: `Nu ${sheet.foxes}× uil` });
     return;
   }
   if (def.kind === 'action') {
@@ -350,7 +350,7 @@ function grantBonus(
       if (track.unlocked === 7) {
         if (def.action === 'reroll') {
           sheet.foxes += 1;
-          events.push({ id: nextEventId(), icon: 'fox', label: 'Eindbonus!', detail: 'Actiebalk vol → +1 Vos' });
+          events.push({ id: nextEventId(), icon: 'fox', label: 'Eindbonus!', detail: 'Actiebalk vol → +1 Uil' });
         } else if (def.action === 'anyNumber') {
           queue.push({ id: `${bonusId}-end`, effect: B.pnk as C3BonusEffect });
         } else {

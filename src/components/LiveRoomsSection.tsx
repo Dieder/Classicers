@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import { ArrowRight, Plus } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import { ArrowRight, MessageCircle, Plus } from 'lucide-react';
 import { getGameById } from '../data/games';
 import type { GameRoom } from '../types/game';
 import { useI18n } from '../i18n/LanguageContext';
 import { isRoomExpired, useNow } from '../lib/roomExpiry';
 import { TableExpiryBadge } from './TableExpiryBanner';
+import { RoomChatPanel } from './RoomChatPanel';
 
 interface LiveRoomsSectionProps {
   publicRooms: GameRoom[];
   myRooms: GameRoom[];
   currentUid: string | null;
+  user?: User | null;
   onJoinRoom: (room: GameRoom) => void;
   onJoinByCode: (code: string) => void;
   onCreateTable: () => void;
@@ -20,6 +23,7 @@ export function LiveRoomsSection({
   publicRooms,
   myRooms,
   currentUid,
+  user = null,
   onJoinRoom,
   onJoinByCode,
   onCreateTable,
@@ -27,6 +31,7 @@ export function LiveRoomsSection({
 }: LiveRoomsSectionProps) {
   const { t, format, getLocalizedGame } = useI18n();
   const [codeInput, setCodeInput] = useState('');
+  const [chatRoom, setChatRoom] = useState<GameRoom | null>(null);
 
   const hasActiveRooms =
     publicRooms.length > 0 ||
@@ -169,10 +174,15 @@ export function LiveRoomsSection({
                       <span>
                         {(() => {
                           const hosted = format(t.rooms.hostedBy, { host: room.hostName });
-                          if (room.gameType === 'yahtzee' || room.gameType === 'encore' || room.gameType === 'catan') {
+                          if (
+                            room.gameType === 'yahtzee' ||
+                            room.gameType === 'encore' ||
+                            room.gameType === 'catan' ||
+                            room.gameType === 'camelderby'
+                          ) {
                             const y = room.state as import('../types/game').YahtzeeState;
                             const seated = y.seats?.length ?? 1;
-                            const cap = y.maxPlayers ?? 5;
+                            const cap = y.maxPlayers ?? (room.gameType === 'camelderby' ? 4 : 5);
                             return `${hosted} · ${format(t.rooms.playersSeated, { seated, cap })} · ${game.duration}`;
                           }
                           return `${hosted} · ${game.duration} · ${t.rooms.waitingOpponent}`;
@@ -182,24 +192,50 @@ export function LiveRoomsSection({
                     </p>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onJoinRoom(room)}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-[#0F4C35] text-white hover:bg-[#0B3A28] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    {isMine
-                      ? t.rooms.openTable
-                      : currentUid
-                        ? t.rooms.joinTable
-                        : t.rooms.signInToJoin}
-                    <ArrowRight className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {user && (
+                      <button
+                        type="button"
+                        onClick={() => setChatRoom(room)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg bg-white border border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35] transition-colors whitespace-nowrap cursor-pointer"
+                      >
+                        <MessageCircle className="w-4 h-4" />
+                        Chat
+                      </button>
+                    )}
+
+                    {isMine ? (
+                      <span className="inline-flex items-center px-3.5 py-2 text-xs font-bold rounded-lg bg-[#EDE6D6] border border-[#D4CEC1] text-[#5C6963] whitespace-nowrap">
+                        Jouw tafel
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onJoinRoom(room)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-[#0F4C35] text-white hover:bg-[#0B3A28] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        {currentUid ? t.rooms.joinTable : t.rooms.signInToJoin}
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}
           </div>
         )}
       </div>
+
+      {user && chatRoom && (
+        <div className="fixed bottom-4 right-4 z-40 w-[340px] max-w-[calc(100vw-2rem)]">
+          <RoomChatPanel
+            roomId={chatRoom.id}
+            user={user}
+            title={`Chat · ${getLocalizedGame(getGameById(chatRoom.gameType)).title}`}
+            onClose={() => setChatRoom(null)}
+          />
+        </div>
+      )}
     </section>
   );
 }

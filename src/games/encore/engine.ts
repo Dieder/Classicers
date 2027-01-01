@@ -8,9 +8,17 @@ import {
   ENCORE_LEVELS,
   ENCORE_ROW_BONUSES,
   ENCORE_ROW_LABELS,
+  ENCORE_ROW_SCORES_FIRST,
+  ENCORE_ROW_SCORES_OTHER,
   ENCORE_ROWS,
   ENCORE_SPECIAL_LABELS,
   ENCORE_START_COL,
+  POWER_DIE_FACES,
+  POWER_DIE_META,
+  TREASURE_META,
+  TREASURE_SET_BONUS,
+  getChainBonusForStep,
+  getComboMultiplier,
   getLevelConfig,
 } from './config/levels';
 import { generateRandomBoard } from './boards/generator';
@@ -22,7 +30,7 @@ import {
   getSoloRank,
   validateSelectionOnBoard,
 } from './rules/classic';
-import { rollColorAndNumberDice, rollPassCombo } from './rules/dice';
+import { rollColorAndNumberDice, rollMysteryReward, rollPassCombo } from './rules/dice';
 import { computeEncoreHint } from './rules/hints';
 import { applyV2HeartSpecial, getSpecialDieAvailability, resolveV2RowCompletion } from './rules/v2';
 import {
@@ -37,6 +45,7 @@ import {
   removeOneXToken,
 } from './rules/v3';
 import type {
+  ChainReactionEvent,
   EncoreAnimationState,
   EncoreBoardCell,
   EncoreBoardData,
@@ -57,6 +66,9 @@ import type {
   EncoreSpecialFace,
   EncoreState,
   EncoreVariant,
+  MysteryRevealEvent,
+  PowerDieFace,
+  TreasureType,
 } from './types';
 
 export {
@@ -69,9 +81,17 @@ export {
   ENCORE_LEVELS,
   ENCORE_ROW_BONUSES,
   ENCORE_ROW_LABELS,
+  ENCORE_ROW_SCORES_FIRST,
+  ENCORE_ROW_SCORES_OTHER,
   ENCORE_ROWS,
   ENCORE_SPECIAL_LABELS,
   ENCORE_START_COL,
+  POWER_DIE_FACES,
+  POWER_DIE_META,
+  TREASURE_META,
+  TREASURE_SET_BONUS,
+  getChainBonusForStep,
+  getComboMultiplier,
   getLevelConfig,
   generateRandomBoard,
   getPresetBoardForLevel,
@@ -84,6 +104,7 @@ export {
 };
 
 export type {
+  ChainReactionEvent,
   EncoreAnimationState,
   EncoreBoardCell,
   EncoreBoardData,
@@ -103,12 +124,15 @@ export type {
   EncoreSpecialFace,
   EncoreState,
   EncoreVariant,
+  MysteryRevealEvent,
+  PowerDieFace,
+  TreasureType,
 };
 
 /** Legacy preset reference (Level 3 Keer op Keer 2 board, keeps existing tests passing). */
 export const ENCORE_BOARD: EncoreBoardCell[][] = getPresetBoardForLevel(3).cells;
 
-/** Legacy metadata kept for compatibility (UI now shows 7 levels directly). */
+/** Legacy metadata kept for compatibility (UI now shows 9 levels directly). */
 export const ENCORE_VARIANT_META = ENCORE_LEVELS.map((l) => ({
   id: l.ruleset === 'classic' ? ('classic' as const) : ('encore2' as const),
   levelId: l.id,
@@ -131,6 +155,12 @@ function cloneSheet(s: EncoreSheet): EncoreSheet {
     diamondMilestonesClaimed: [...s.diamondMilestonesClaimed],
     completedIntersections: [...s.completedIntersections],
     completedIntersectionCategories: { ...s.completedIntersectionCategories },
+    collectedTreasures: [...(s.collectedTreasures ?? [])],
+    claimedTreasureCells: [...(s.claimedTreasureCells ?? [])],
+    triggeredExplosions: [...(s.triggeredExplosions ?? [])],
+    triggeredBonusJokers: [...(s.triggeredBonusJokers ?? [])],
+    triggeredMystery: [...(s.triggeredMystery ?? [])],
+    rowPoints: [...(s.rowPoints ?? Array(ENCORE_ROWS).fill(null))],
   };
 }
 
@@ -149,6 +179,8 @@ function createSnapshot(st: EncoreState): EncoreHistorySnapshot {
     numberDice: st.numberDice.map((d) => ({ ...d })),
     specialDie: st.specialDie,
     specialUsedByActive: st.specialUsedByActive,
+    powerDie: st.powerDie,
+    powerDieUsedByActive: st.powerDieUsedByActive,
     claimedColsFirst: [...st.claimedColsFirst],
     claimedColorsFirst: { ...st.claimedColorsFirst },
     claimedRowsFirst: [...st.claimedRowsFirst],
@@ -157,6 +189,13 @@ function createSnapshot(st: EncoreState): EncoreHistorySnapshot {
     roundRowsClaimed: [...st.roundRowsClaimed],
     pendingBombBonus: st.pendingBombBonus,
     pendingFreeCrosses: st.pendingFreeCrosses,
+    pendingAnyFreeCrosses: st.pendingAnyFreeCrosses,
+    pendingExplosionCols: [...st.pendingExplosionCols],
+    pendingExplosionCount: st.pendingExplosionCount,
+    activeChainCount: st.activeChainCount,
+    activeChainBonus: st.activeChainBonus,
+    turnBonusPointsAccum: st.turnBonusPointsAccum,
+    turnHadCompletion: st.turnHadCompletion,
     lastMessage: st.lastMessage,
   };
 }
@@ -195,6 +234,18 @@ export function createEncoreSheet(
     completedIntersectionCategories: { I: false, II: false, III: false },
     freeCrossesPending: 0,
     opponentShieldHits: 0,
+    collectedTreasures: [],
+    claimedTreasureCells: [],
+    triggeredExplosions: [],
+    triggeredBonusJokers: [],
+    triggeredMystery: [],
+    rowPoints: Array(ENCORE_ROWS).fill(null),
+    treasurePoints: 0,
+    treasureSetBonus: 0,
+    chainBonusPoints: 0,
+    comboStreak: 0,
+    comboBonusPoints: 0,
+    mysteryBonusPoints: 0,
   };
 }
 
@@ -251,6 +302,8 @@ export function createEncoreGame(params: {
     numberDice: [],
     specialDie: 'bomb',
     specialUsedByActive: false,
+    powerDie: 'bomb',
+    powerDieUsedByActive: false,
     passCombo,
     claimedColsFirst: Array(ENCORE_COLS).fill(false),
     claimedColorsFirst: { green: false, yellow: false, blue: false, pink: false, orange: false },
@@ -260,6 +313,15 @@ export function createEncoreGame(params: {
     roundRowsClaimed: new Set<number>(),
     pendingBombBonus: false,
     pendingFreeCrosses: 0,
+    pendingAnyFreeCrosses: 0,
+    pendingExplosionCols: [],
+    pendingExplosionCount: 0,
+    activeChainCount: 0,
+    activeChainBonus: 0,
+    turnBonusPointsAccum: 0,
+    turnHadCompletion: false,
+    chainEvent: null,
+    mysteryReveal: null,
     gameOver: false,
     winnerIds: [],
     latestEvent: null,
@@ -278,20 +340,21 @@ export function isAllDiceSharedTurn(st: EncoreState): boolean {
 export function rollEncoreDice(st: EncoreState): EncoreState {
   if (st.gameOver) return st;
   const level = getLevelConfig(st.levelId);
-  const dieCount = st.mode === 'solo' ? 2 : 3;
+  // New core concept starting from Level 1: ALWAYS 2 color dice + 2 number dice + 1 Power Die!
   const rolled = rollColorAndNumberDice({
     rngState: st.rngState,
-    dieCount,
+    dieCount: 2,
     includeSpecialDie: level.hasSpecialDie,
   });
 
   const curName = st.players[st.currentPlayerIndex]?.name ?? 'Speler';
+  const powerLabel = POWER_DIE_META[rolled.powerDie].name;
   const msg =
     st.turn === 0
-      ? `${curName}: kies 1 kleur + 1 getal en start in kolom H${level.hasSpecialDie ? ' (of gebruik de speciale steen!)' : level.hasXTokens ? ' — speel alle 10 X-fiches weg!' : '.'}`
+      ? `${curName}: kies 1 kleur + 1 getal, of de Power Die (${powerLabel})! Start in kolom H.`
       : isAllDiceSharedTurn(st)
-        ? `Beurt ${st.turn + 1}: alle spelers mogen uit alle dobbelstenen kiezen!`
-        : `${curName}: kies 1 kleur + 1 getal${level.hasSpecialDie ? ', of zet de speciale steen in!' : '.'}`;
+        ? `Beurt ${st.turn + 1}: alle spelers mogen uit alle dobbelstenen of de Power Die (${powerLabel}) kiezen!`
+        : `${curName}: kies 1 kleur + 1 getal, of de Power Die (${powerLabel}).`;
 
   return {
     ...st,
@@ -300,9 +363,15 @@ export function rollEncoreDice(st: EncoreState): EncoreState {
     numberDice: rolled.numberDice,
     specialDie: rolled.specialDie,
     specialUsedByActive: false,
+    powerDie: rolled.powerDie,
+    powerDieUsedByActive: false,
     roundColsClaimed: new Set<number>(),
     roundColorsClaimed: new Set<EncoreColor>(),
     roundRowsClaimed: new Set<number>(),
+    activeChainCount: 0,
+    activeChainBonus: 0,
+    turnBonusPointsAccum: 0,
+    turnHadCompletion: false,
     lastAnimation: { kind: 'dice', timestamp: Date.now() },
     lastMessage: msg,
   };
@@ -354,9 +423,39 @@ function finalizeSheetChecks(params: {
   roundRows: Set<number>;
   animRef: { anim: EncoreAnimationState | null };
   opponentDelays: { count: number };
+  chainTracker: { count: number; bonus: number; triggers: string[] };
+  turnTracker: { bonusPoints: number; hadCompletion: boolean };
+  explosionQueue: { cols: number[]; count: number };
 }) {
-  const { st, level, sheet, playerName, events, nextId, triggerRowBomb, roundCols, roundColors, roundRows, animRef, opponentDelays } = params;
+  const {
+    st,
+    level,
+    sheet,
+    playerName,
+    events,
+    nextId,
+    triggerRowBomb,
+    roundCols,
+    roundColors,
+    roundRows,
+    animRef,
+    opponentDelays,
+    chainTracker,
+    turnTracker,
+    explosionQueue,
+  } = params;
   const cells = st.board.cells;
+
+  const registerChainStep = (label: string) => {
+    chainTracker.count += 1;
+    chainTracker.triggers.push(label);
+    if (level.hasChainReactions && chainTracker.count >= 2) {
+      const bonus = getChainBonusForStep(chainTracker.count);
+      chainTracker.bonus += bonus;
+      sheet.chainBonusPoints = (sheet.chainBonusPoints ?? 0) + bonus;
+      turnTracker.bonusPoints += bonus;
+    }
+  };
 
   // Check completed colors
   for (const color of ENCORE_COLORS) {
@@ -369,9 +468,12 @@ function finalizeSheetChecks(params: {
     }
     if (allDone) {
       const isFirst = !st.claimedColorsFirst[color];
-      const pts = isFirst ? 5 : 3;
+      const pts = level.ruleset === 'treasure' ? (isFirst ? 10 : 6) : isFirst ? 5 : 3;
       sheet.completedColors[color] = pts;
       roundColors.add(color);
+      turnTracker.hadCompletion = true;
+      turnTracker.bonusPoints += pts;
+      registerChainStep(`kleur ${ENCORE_COLOR_LABELS[color]}`);
       animRef.anim = { kind: 'color', timestamp: Date.now() };
       events.push({
         id: nextId(),
@@ -410,7 +512,33 @@ function finalizeSheetChecks(params: {
           maxSpecialDice: level.maxSpecialDice,
         });
         if (res.triggerBomb) triggerRowBomb.flag = true;
+        turnTracker.hadCompletion = true;
+        turnTracker.bonusPoints += 5;
         animRef.anim = { kind: 'row', timestamp: Date.now() };
+      }
+    }
+  }
+
+  // Level 8 & 9: Row completion points (first player earns more points)
+  if (level.hasRowScores && !level.hasRowBonuses) {
+    for (let r = 0; r < ENCORE_ROWS; r++) {
+      if (sheet.completedRows[r]) continue;
+      if (sheet.checked[r].every(Boolean)) {
+        const isFirst = !st.claimedRowsFirst[r];
+        const pts = isFirst ? ENCORE_ROW_SCORES_FIRST[r] : ENCORE_ROW_SCORES_OTHER[r];
+        sheet.completedRows[r] = true;
+        sheet.rowPoints[r] = pts;
+        roundRows.add(r);
+        turnTracker.hadCompletion = true;
+        turnTracker.bonusPoints += pts;
+        registerChainStep(`rij ${ENCORE_ROW_LABELS[r]}`);
+        animRef.anim = { kind: 'row', timestamp: Date.now() };
+        events.push({
+          id: nextId(),
+          icon: 'points',
+          label: `${playerName}: rij ${ENCORE_ROW_LABELS[r]} vol!`,
+          detail: isFirst ? `Eerste! +${pts} punten!` : `+${pts} punten!`,
+        });
       }
     }
   }
@@ -424,6 +552,9 @@ function finalizeSheetChecks(params: {
       sheet.completedCols[c] = pts;
       sheet.colHeartBonus[c] = level.hasHeartTrack ? sheet.hearts : 0;
       roundCols.add(c);
+      turnTracker.hadCompletion = true;
+      turnTracker.bonusPoints += pts;
+      registerChainStep(`kolom ${ENCORE_COL_LABELS[c]}`);
       animRef.anim = animRef.anim ?? { kind: 'column', timestamp: Date.now() };
       events.push({
         id: nextId(),
@@ -435,6 +566,37 @@ function finalizeSheetChecks(params: {
             : 'Kolom afgerond!'
           : `+${pts} pt${level.hasHeartTrack && sheet.hearts > 0 ? ` + ${sheet.hearts} hart-pt` : ''}`,
       });
+
+      // Level 8 & 9: Explosion triggers when a column containing a bomb tile is completed!
+      if (level.hasExplosions) {
+        for (let r = 0; r < ENCORE_ROWS; r++) {
+          const expKey = `${r},${c}`;
+          if (cells[r][c].hasExplosion && !sheet.triggeredExplosions.includes(expKey)) {
+            sheet.triggeredExplosions.push(expKey);
+            const adjCols = [c - 1, c + 1].filter(
+              (ac) =>
+                ac >= 0 &&
+                ac < ENCORE_COLS &&
+                sheet.checked.some((row) => !row[ac]),
+            );
+            if (adjCols.length > 0) {
+              adjCols.forEach((ac) => {
+                if (!explosionQueue.cols.includes(ac)) explosionQueue.cols.push(ac);
+              });
+              explosionQueue.count = Math.min(6, explosionQueue.count + 3);
+              registerChainStep(`explosie kolom ${ENCORE_COL_LABELS[c]}`);
+              animRef.anim = { kind: 'bomb', cells: [[r, c]], timestamp: Date.now() };
+              events.push({
+                id: nextId(),
+                icon: 'bomb',
+                label: `${playerName}: EXPLOSIE in kolom ${ENCORE_COL_LABELS[c]}!`,
+                detail: `Kruis tot 3 extra vakjes aan in aangrenzende kolom${adjCols.length > 1 ? 'men' : ''}!`,
+              });
+            }
+          }
+        }
+      }
+
       if (level.hasXTokens && (isFirst || getRemainingXTokens(sheet) > 0)) {
         const xr = removeOneXToken({
           sheet,
@@ -484,6 +646,10 @@ function advanceAfterPlayerAction(
       roundColsClaimed: roundCols,
       roundColorsClaimed: roundColors,
       roundRowsClaimed: roundRows,
+      activeChainCount: 0,
+      activeChainBonus: 0,
+      turnBonusPointsAccum: 0,
+      turnHadCompletion: false,
       lastMessage: `${next.players[nextPlayerIndex].name} is aan de beurt.`,
     };
   }
@@ -562,6 +728,13 @@ function advanceAfterPlayerAction(
       winnerIds,
       pendingBombBonus: false,
       pendingFreeCrosses: 0,
+      pendingAnyFreeCrosses: 0,
+      pendingExplosionCols: [],
+      pendingExplosionCount: 0,
+      activeChainCount: 0,
+      activeChainBonus: 0,
+      turnBonusPointsAccum: 0,
+      turnHadCompletion: false,
       lastMessage: msg,
     };
   }
@@ -581,7 +754,40 @@ function advanceAfterPlayerAction(
     turnOffset: 0,
     pendingBombBonus: false,
     pendingFreeCrosses: 0,
+    pendingAnyFreeCrosses: 0,
+    pendingExplosionCols: [],
+    pendingExplosionCount: 0,
   });
+}
+
+function finalizeComboStreakForTurn(
+  level: EncoreLevelConfig,
+  sheet: EncoreSheet,
+  turnBonusPoints: number,
+  turnHadCompletion: boolean,
+  playerName: string,
+  events: EncoreEvent[],
+  nextId: () => number,
+) {
+  if (!level.hasComboMultiplier) return;
+  if (turnHadCompletion) {
+    sheet.comboStreak = (sheet.comboStreak ?? 0) + 1;
+    const mult = getComboMultiplier(sheet.comboStreak);
+    if (mult > 1 && turnBonusPoints > 0) {
+      const extra = Math.round(turnBonusPoints * (mult - 1));
+      if (extra > 0) {
+        sheet.comboBonusPoints = (sheet.comboBonusPoints ?? 0) + extra;
+        events.push({
+          id: nextId(),
+          icon: 'star',
+          label: `${playerName}: COMBO ×${mult} (${sheet.comboStreak} op rij)!`,
+          detail: `+${extra} extra combo-bonuspunten!`,
+        });
+      }
+    }
+  } else {
+    sheet.comboStreak = 0;
+  }
 }
 
 export function applyEncoreMove(
@@ -592,9 +798,12 @@ export function applyEncoreMove(
     numDieIdx?: number | null;
     jokersUsed?: number;
     useSpecialDie?: boolean;
+    usePowerDie?: boolean;
     isHeartSpecial?: boolean;
     isRowBombBonus?: boolean;
     isFreeCrossBonus?: boolean;
+    isAnyFreeCrossBonus?: boolean;
+    isExplosionBonus?: boolean;
   },
 ): EncoreState {
   if (st.gameOver) return st;
@@ -606,6 +815,43 @@ export function applyEncoreMove(
   const events: EncoreEvent[] = [];
   const animRef: { anim: EncoreAnimationState | null } = { anim: null };
   const opponentDelays = { count: 0 };
+  let rngState = st.rngState;
+  let mysteryReveal: MysteryRevealEvent | null = null;
+
+  const isBonusOnly = Boolean(
+    options.isRowBombBonus ||
+      options.isFreeCrossBonus ||
+      options.isAnyFreeCrossBonus ||
+      options.isExplosionBonus,
+  );
+
+  const chainTracker = {
+    count: isBonusOnly ? st.activeChainCount : 0,
+    bonus: isBonusOnly ? st.activeChainBonus : 0,
+    triggers: [] as string[],
+  };
+  const turnTracker = {
+    bonusPoints: isBonusOnly ? st.turnBonusPointsAccum : 0,
+    hadCompletion: isBonusOnly ? st.turnHadCompletion : false,
+  };
+  const explosionQueue = {
+    cols: options.isExplosionBonus ? [] : [...st.pendingExplosionCols],
+    count: options.isExplosionBonus ? 0 : st.pendingExplosionCount,
+  };
+  let nextPendingAnyFreeCrosses = options.isAnyFreeCrossBonus
+    ? Math.max(0, st.pendingAnyFreeCrosses - 1)
+    : st.pendingAnyFreeCrosses;
+
+  const registerChainTrigger = (label: string) => {
+    chainTracker.count += 1;
+    chainTracker.triggers.push(label);
+    if (level.hasChainReactions && chainTracker.count >= 2) {
+      const bonus = getChainBonusForStep(chainTracker.count);
+      chainTracker.bonus += bonus;
+      sheet.chainBonusPoints = (sheet.chainBonusPoints ?? 0) + bonus;
+      turnTracker.bonusPoints += bonus;
+    }
+  };
 
   const history = [...st.history.slice(-15), createSnapshot(st)];
 
@@ -623,7 +869,11 @@ export function applyEncoreMove(
     }
   }
 
-  if (options.isRowBombBonus) {
+  if (options.usePowerDie) {
+    animRef.anim = { kind: 'power', cells, timestamp: Date.now() };
+  }
+
+  if (options.isRowBombBonus || options.isExplosionBonus) {
     animRef.anim = { kind: 'bomb', cells, timestamp: Date.now() };
   }
 
@@ -632,6 +882,137 @@ export function applyEncoreMove(
     sheet.freeCrossesPending -= 1;
   }
 
+  const processCellRewards = (r: number, c: number) => {
+    const bCell = st.board.cells[r][c];
+    const key = `${r},${c}`;
+
+    if (level.hasSpecialDie && bCell.hasGoldenDie && sheet.specialUnlocked < level.maxSpecialDice) {
+      sheet.specialUnlocked += 1;
+      events.push({
+        id: eid++,
+        icon: 'specialDie',
+        label: `${player.name}: gouden steen!`,
+        detail: `Speciale steen vrijgespeeld (${sheet.specialUnlocked - sheet.specialUsed} klaar)`,
+      });
+    }
+
+    if (level.hasDiamonds && bCell.hasDiamond) {
+      const dr = advanceDiamondProgress({
+        sheet,
+        level,
+        playerName: player.name,
+        events,
+        nextId: () => eid++,
+      });
+      if (dr.opponentDelayTriggered) opponentDelays.count += 1;
+      animRef.anim = { kind: 'diamond', cells: [[r, c]], timestamp: Date.now() };
+    }
+
+    // Level 8 & 9: Treasure chests (ONLY if column was NOT completed in a previous turn!)
+    if (
+      level.hasTreasures &&
+      bCell.treasure &&
+      !sheet.claimedTreasureCells.includes(key) &&
+      !st.claimedColsFirst[c]
+    ) {
+      const tType = bCell.treasure;
+      const meta = TREASURE_META[tType];
+      sheet.claimedTreasureCells.push(key);
+      if (!sheet.collectedTreasures.includes(tType)) {
+        sheet.collectedTreasures.push(tType);
+      }
+      turnTracker.hadCompletion = true;
+      animRef.anim = { kind: 'treasure', cells: [[r, c]], timestamp: Date.now() };
+
+      if (tType === 'magic') {
+        sheet.jokersRemaining += meta.jokers;
+        sheet.jokersUnlocked += meta.jokers;
+        registerChainTrigger('Magische schat (+2 jokers)');
+        events.push({
+          id: eid++,
+          icon: 'jokerExcl',
+          label: `${player.name}: Magische schat!`,
+          detail: `+${meta.jokers} gratis jokers verdiend!`,
+        });
+      } else {
+        sheet.treasurePoints = (sheet.treasurePoints ?? 0) + meta.points;
+        turnTracker.bonusPoints += meta.points;
+        registerChainTrigger(meta.name);
+        events.push({
+          id: eid++,
+          icon: 'points',
+          label: `${player.name}: ${meta.name}!`,
+          detail: `${meta.rewardLabel}!`,
+        });
+      }
+
+      // Check 3 distinct treasure types set bonus (+100 points!)
+      if (sheet.collectedTreasures.length >= 3 && (sheet.treasureSetBonus ?? 0) === 0) {
+        sheet.treasureSetBonus = TREASURE_SET_BONUS;
+        turnTracker.bonusPoints += TREASURE_SET_BONUS;
+        registerChainTrigger('3 verschillende schatten (+100)');
+        events.push({
+          id: eid++,
+          icon: 'star',
+          label: `${player.name}: SCHATTENSET COMPLEET!`,
+          detail: `3 verschillende schatten verzameld → +${TREASURE_SET_BONUS} punten!`,
+        });
+      }
+    }
+
+    // Level 8 & 9: Bonus Joker tile (+1 extra free cross anywhere!)
+    if (level.hasBonusJokers && bCell.hasBonusJoker && !sheet.triggeredBonusJokers.includes(key)) {
+      sheet.triggeredBonusJokers.push(key);
+      nextPendingAnyFreeCrosses += 1;
+      registerChainTrigger('Bonus Joker');
+      animRef.anim = { kind: 'chain', cells: [[r, c]], timestamp: Date.now() };
+      events.push({
+        id: eid++,
+        icon: 'jokerExcl',
+        label: `${player.name}: Bonus Joker vakje!`,
+        detail: 'Je mag direct nog 1 willekeurig vakje aankruisen!',
+      });
+    }
+
+    // Level 9: Mystery tile (? — ONLY if column was NOT completed in a previous turn!)
+    if (
+      level.hasMysteryTiles &&
+      bCell.hasMystery &&
+      !sheet.triggeredMystery.includes(key) &&
+      !st.claimedColsFirst[c]
+    ) {
+      sheet.triggeredMystery.push(key);
+      const rolledM = rollMysteryReward(rngState);
+      rngState = rolledM.rngState;
+      const rw = rolledM.reward;
+      registerChainTrigger('Mysterie-vakje');
+      animRef.anim = { kind: 'mystery', cells: [[r, c]], timestamp: Date.now() };
+
+      if (rw === 'joker') {
+        sheet.jokersRemaining += 1;
+        sheet.jokersUnlocked += 1;
+        mysteryReveal = { type: rw, label: 'Mysterie onthuld!', reward: 'Gratis Joker (+1)', row: r, col: c };
+      } else if (rw === 'points5') {
+        sheet.mysteryBonusPoints = (sheet.mysteryBonusPoints ?? 0) + 5;
+        turnTracker.bonusPoints += 5;
+        mysteryReveal = { type: rw, label: 'Mysterie onthuld!', reward: '+5 bonuspunten!', row: r, col: c };
+      } else if (rw === 'points10') {
+        sheet.mysteryBonusPoints = (sheet.mysteryBonusPoints ?? 0) + 10;
+        turnTracker.bonusPoints += 10;
+        mysteryReveal = { type: rw, label: 'Mysterie onthuld!', reward: '+10 bonuspunten!', row: r, col: c };
+      } else {
+        nextPendingAnyFreeCrosses += 1;
+        mysteryReveal = { type: rw, label: 'Mysterie onthuld!', reward: 'Extra vakje aankruisen!', row: r, col: c };
+      }
+      events.push({
+        id: eid++,
+        icon: 'star',
+        label: `${player.name}: Mysterie (?)`,
+        detail: mysteryReveal.reward,
+      });
+    }
+  };
+
   if (options.isHeartSpecial) {
     if (!level.hasHeartTrack) return st;
     applyV2HeartSpecial({ sheet, playerName: player.name, events, nextId: () => eid++ });
@@ -639,27 +1020,7 @@ export function applyEncoreMove(
   } else {
     for (const [r, c] of cells) {
       sheet.checked[r][c] = true;
-      const bCell = st.board.cells[r][c];
-      if (level.hasSpecialDie && bCell.hasGoldenDie && sheet.specialUnlocked < level.maxSpecialDice) {
-        sheet.specialUnlocked += 1;
-        events.push({
-          id: eid++,
-          icon: 'specialDie',
-          label: `${player.name}: gouden steen!`,
-          detail: `Speciale steen vrijgespeeld (${sheet.specialUnlocked - sheet.specialUsed} klaar)`,
-        });
-      }
-      if (level.hasDiamonds && bCell.hasDiamond) {
-        const dr = advanceDiamondProgress({
-          sheet,
-          level,
-          playerName: player.name,
-          events,
-          nextId: () => eid++,
-        });
-        if (dr.opponentDelayTriggered) opponentDelays.count += 1;
-        animRef.anim = { kind: 'diamond', cells: [[r, c]], timestamp: Date.now() };
-      }
+      processCellRewards(r, c);
     }
   }
 
@@ -682,47 +1043,120 @@ export function applyEncoreMove(
     roundRows,
     animRef,
     opponentDelays,
+    chainTracker,
+    turnTracker,
+    explosionQueue,
   });
+
+  // For AI players on L8-9, auto-resolve any triggered explosions and bonus crosses cleanly
+  if (player.isAi && (explosionQueue.count > 0 || nextPendingAnyFreeCrosses > 0)) {
+    let guard = 0;
+    while (explosionQueue.count > 0 && guard < 3) {
+      guard += 1;
+      const picked: [number, number][] = [];
+      for (const ec of explosionQueue.cols) {
+        for (let r = 0; r < ENCORE_ROWS; r++) {
+          if (!sheet.checked[r][ec] && picked.length < Math.min(3, explosionQueue.count)) {
+            picked.push([r, ec]);
+          }
+        }
+      }
+      explosionQueue.count = 0;
+      explosionQueue.cols = [];
+      for (const [er, ec] of picked) {
+        sheet.checked[er][ec] = true;
+        processCellRewards(er, ec);
+      }
+      if (picked.length > 0) {
+        finalizeSheetChecks({
+          st,
+          level,
+          sheet,
+          playerIdx: pIdx,
+          playerName: player.name,
+          events,
+          nextId: () => eid++,
+          triggerRowBomb: bombTrigger,
+          roundCols,
+          roundColors,
+          roundRows,
+          animRef,
+          opponentDelays,
+          chainTracker,
+          turnTracker,
+          explosionQueue,
+        });
+      }
+    }
+    if (nextPendingAnyFreeCrosses > 0) {
+      sheet.jokersRemaining += nextPendingAnyFreeCrosses;
+      sheet.jokersUnlocked += nextPendingAnyFreeCrosses;
+      nextPendingAnyFreeCrosses = 0;
+    }
+  }
+
+  let chainEvent: ChainReactionEvent | null = null;
+  if (level.hasChainReactions && chainTracker.count >= 2 && chainTracker.bonus > 0) {
+    chainEvent = {
+      count: chainTracker.count,
+      bonus: chainTracker.bonus,
+      summary: chainTracker.triggers.slice(0, 4).join(' → '),
+    };
+    animRef.anim = { kind: 'chain', timestamp: Date.now() };
+  }
 
   const completedColorCount = ENCORE_COLORS.filter((c) => sheet.completedColors[c] !== null).length;
   const xDone = level.hasXTokens && getRemainingXTokens(sheet) === 0;
-  const nextPlayers = st.players.map((p, idx) => {
-    if (idx === pIdx) {
-      return {
-        ...p,
-        sheet,
-        endedByColors: completedColorCount >= 2,
-        endedByXTokens: xDone,
-      };
-    }
-    if (opponentDelays.count > 0 && level.hasXTokens) {
-      const oppSheet = cloneSheet(p.sheet);
-      oppSheet.opponentShieldHits += opponentDelays.count;
-      return { ...p, sheet: oppSheet };
-    }
-    return p;
-  });
+  const nextPlayersBase = () =>
+    st.players.map((p, idx) => {
+      if (idx === pIdx) {
+        return {
+          ...p,
+          sheet,
+          endedByColors: completedColorCount >= 2,
+          endedByXTokens: xDone,
+        };
+      }
+      if (opponentDelays.count > 0 && level.hasXTokens) {
+        const oppSheet = cloneSheet(p.sheet);
+        oppSheet.opponentShieldHits += opponentDelays.count;
+        return { ...p, sheet: oppSheet };
+      }
+      return p;
+    });
 
   const isFirstActive = st.turnOffset === 0;
-  const isBonusOnly = Boolean(options.isRowBombBonus || options.isFreeCrossBonus);
   const shouldRemove = st.mode === 'multi' && isFirstActive && !isAllDiceSharedTurn(st) && !isBonusOnly;
   const colorDice = st.colorDice.map((d, i) =>
-    shouldRemove && !options.useSpecialDie && options.colorDieIdx === i ? { ...d, usedByActive: true } : d,
+    shouldRemove && !options.useSpecialDie && !options.usePowerDie && options.colorDieIdx === i
+      ? { ...d, usedByActive: true }
+      : d,
   );
   const numberDice = st.numberDice.map((d, i) =>
-    shouldRemove && !options.useSpecialDie && options.numDieIdx === i ? { ...d, usedByActive: true } : d,
+    shouldRemove && !options.useSpecialDie && !options.usePowerDie && options.numDieIdx === i
+      ? { ...d, usedByActive: true }
+      : d,
   );
   const specialUsedByActive = st.specialUsedByActive || (shouldRemove && Boolean(options.useSpecialDie));
+  const powerDieUsedByActive = st.powerDieUsedByActive || (shouldRemove && Boolean(options.usePowerDie));
 
-  const next: EncoreState = {
+  const baseNext: EncoreState = {
     ...st,
-    players: nextPlayers,
+    rngState,
+    players: nextPlayersBase(),
     colorDice,
     numberDice,
     specialUsedByActive,
+    powerDieUsedByActive,
     roundColsClaimed: roundCols,
     roundColorsClaimed: roundColors,
     roundRowsClaimed: roundRows,
+    activeChainCount: chainTracker.count,
+    activeChainBonus: chainTracker.bonus,
+    turnBonusPointsAccum: turnTracker.bonusPoints,
+    turnHadCompletion: turnTracker.hadCompletion,
+    chainEvent: chainEvent ?? (isBonusOnly ? st.chainEvent : null),
+    mysteryReveal,
     latestEvent: events.length > 0 ? events[events.length - 1] : st.latestEvent,
     lastAnimation: animRef.anim ?? st.lastAnimation,
     history,
@@ -730,23 +1164,68 @@ export function applyEncoreMove(
 
   if (bombTrigger.flag && !player.isAi) {
     return {
-      ...next,
+      ...baseNext,
       pendingBombBonus: true,
       lastMessage: `${player.name}: GRATIS BOM verdiend! Kies tot 4 vakjes in een 2×2 blok.`,
     };
   }
 
+  // Interactive Explosion bonus (L8–9): adjacent cols, up to 3 cells
+  if (explosionQueue.count > 0 && explosionQueue.cols.length > 0 && !player.isAi) {
+    return {
+      ...baseNext,
+      pendingExplosionCols: explosionQueue.cols,
+      pendingExplosionCount: explosionQueue.count,
+      pendingAnyFreeCrosses: nextPendingAnyFreeCrosses,
+      lastMessage: `${player.name}: EXPLOSIE! Kruis tot ${Math.min(3, explosionQueue.count)} vakjes aan in de gemarkeerde buurkolommen.`,
+    };
+  }
+
+  // Interactive Bonus Joker / Mystery free cross anywhere (L8–9)
+  if (nextPendingAnyFreeCrosses > 0 && !player.isAi) {
+    return {
+      ...baseNext,
+      pendingAnyFreeCrosses: nextPendingAnyFreeCrosses,
+      pendingExplosionCols: [],
+      pendingExplosionCount: 0,
+      lastMessage: `${player.name}: GRATIS KRUISJE! Kies 1 willekeurig leeg vakje op het bord.`,
+    };
+  }
+
   if (level.hasXTokens && sheet.freeCrossesPending > 0 && !player.isAi && !xDone) {
     return {
-      ...next,
+      ...baseNext,
       pendingFreeCrosses: sheet.freeCrossesPending,
       lastMessage: `${player.name}: GRATIS KRUISJE verdiend! Kies 1 aangrenzend vakje.`,
     };
   }
 
-  // AI consumes free crosses silently or saves cleanly (no infinite loop)
+  // End of this player's turn -> apply Level 9 Combo Multiplier strictly to this turn's bonus points!
+  finalizeComboStreakForTurn(
+    level,
+    sheet,
+    turnTracker.bonusPoints,
+    turnTracker.hadCompletion,
+    player.name,
+    events,
+    () => eid++,
+  );
+
+  const finalNext: EncoreState = {
+    ...baseNext,
+    players: nextPlayersBase(),
+    latestEvent: events.length > 0 ? events[events.length - 1] : baseNext.latestEvent,
+  };
+
   return advanceAfterPlayerAction(
-    { ...next, pendingBombBonus: false, pendingFreeCrosses: 0 },
+    {
+      ...finalNext,
+      pendingBombBonus: false,
+      pendingFreeCrosses: 0,
+      pendingAnyFreeCrosses: 0,
+      pendingExplosionCols: [],
+      pendingExplosionCount: 0,
+    },
     roundCols,
     roundColors,
     roundRows,
@@ -764,6 +1243,12 @@ export function passEncoreTurn(st: EncoreState): EncoreState {
   let nextPlayers = st.players;
   let lastMessage = `${player.name} past.`;
   let lastAnim: EncoreAnimationState | null = st.lastAnimation;
+
+  if (level.hasComboMultiplier && player.sheet.comboStreak > 0) {
+    const sheetCopy = cloneSheet(player.sheet);
+    sheetCopy.comboStreak = 0;
+    nextPlayers = st.players.map((p, i) => (i === pIdx ? { ...p, sheet: sheetCopy } : p));
+  }
 
   if (level.hasPassTrack && st.passCombo) {
     const sheet = cloneSheet(player.sheet);
@@ -805,6 +1290,15 @@ export function passEncoreTurn(st: EncoreState): EncoreState {
     players: nextPlayers,
     pendingBombBonus: false,
     pendingFreeCrosses: 0,
+    pendingAnyFreeCrosses: 0,
+    pendingExplosionCols: [],
+    pendingExplosionCount: 0,
+    activeChainCount: 0,
+    activeChainBonus: 0,
+    turnBonusPointsAccum: 0,
+    turnHadCompletion: false,
+    chainEvent: null,
+    mysteryReveal: null,
     latestEvent: events.length > 0 ? events[events.length - 1] : st.latestEvent,
     lastAnimation: lastAnim,
     lastMessage,
@@ -833,6 +1327,8 @@ export function undoEncoreMove(st: EncoreState): EncoreState {
     numberDice: prev.numberDice.map((d) => ({ ...d })),
     specialDie: prev.specialDie,
     specialUsedByActive: prev.specialUsedByActive,
+    powerDie: prev.powerDie,
+    powerDieUsedByActive: prev.powerDieUsedByActive,
     claimedColsFirst: [...prev.claimedColsFirst],
     claimedColorsFirst: { ...prev.claimedColorsFirst },
     claimedRowsFirst: [...prev.claimedRowsFirst],
@@ -841,6 +1337,15 @@ export function undoEncoreMove(st: EncoreState): EncoreState {
     roundRowsClaimed: new Set(prev.roundRowsClaimed),
     pendingBombBonus: prev.pendingBombBonus,
     pendingFreeCrosses: prev.pendingFreeCrosses,
+    pendingAnyFreeCrosses: prev.pendingAnyFreeCrosses,
+    pendingExplosionCols: [...prev.pendingExplosionCols],
+    pendingExplosionCount: prev.pendingExplosionCount,
+    activeChainCount: prev.activeChainCount,
+    activeChainBonus: prev.activeChainBonus,
+    turnBonusPointsAccum: prev.turnBonusPointsAccum,
+    turnHadCompletion: prev.turnHadCompletion,
+    chainEvent: null,
+    mysteryReveal: null,
     lastMessage: 'Laatste zet ongedaan gemaakt.',
     history: st.history.slice(0, -1),
   };
@@ -855,6 +1360,9 @@ export function pickEncoreAiMove(st: EncoreState): {
   colorDieIdx: number | null;
   numDieIdx: number | null;
   jokersUsed: number;
+  usePowerDie?: boolean;
+  isAnyFreeCrossBonus?: boolean;
+  isExplosionBonus?: boolean;
 } | null {
   const hint = computeEncoreHint(st, isAllDiceSharedTurn(st));
   if (!hint) return null;
@@ -863,5 +1371,6 @@ export function pickEncoreAiMove(st: EncoreState): {
     colorDieIdx: hint.colorDieIdx,
     numDieIdx: hint.numDieIdx,
     jokersUsed: hint.jokersUsed,
+    usePowerDie: hint.usePowerDie,
   };
 }

@@ -40,6 +40,7 @@ import {
   canAffordCards,
   cancelKnightMove,
   cancelMoveShip,
+  clearLastDevCardEvent,
   clearLastStealEvent,
   computePlayerVp,
   createCatanGame,
@@ -125,7 +126,7 @@ interface CatanGameProps {
   initialPlayers?: number;
   openRooms?: GameRoom[];
   onJoinRoom?: (roomId: string) => void;
-  onCreateRoom?: (opts: { maxPlayers: number; visibility: RoomVisibility }) => void;
+  onCreateRoom?: (opts: { maxPlayers: number; visibility: RoomVisibility; inviteEmails?: string[] }) => void;
   creatingRoom?: boolean;
   onBack: () => void;
 }
@@ -622,6 +623,7 @@ export const CatanGame: React.FC<CatanGameProps> = ({
             <UnifiedStartLobby
               theme="catan"
               openRooms={openRooms}
+              currentUid={user.uid}
               onJoinRoom={(id) => onJoinRoom?.(id)}
               soloMinPlayers={3}
               friendPlayerOptions={[3, 4]}
@@ -1615,6 +1617,36 @@ export const CatanGame: React.FC<CatanGameProps> = ({
             onClose={() => setState(clearLastStealEvent(state))}
           />
         )}
+
+      {/* Prominent banner when an opponent plays a development card */}
+      {state.lastDevCardEvent && state.lastDevCardEvent.playerIndex !== 0 && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92vw] max-w-md bg-[#1C2722] text-[#FAF5E8] border-2 border-amber-400 rounded-2xl shadow-2xl px-4 py-3 flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/60 flex items-center justify-center text-amber-300 shrink-0">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                Ontwikkelingskaart gespeeld
+              </div>
+              <div className="text-sm font-bold leading-snug">
+                {state.lastDevCardEvent.playerName}: {state.lastDevCardEvent.cardName}
+              </div>
+              <div className="text-xs text-[#D5CEBF] mt-0.5 leading-snug">
+                {state.lastDevCardEvent.detail}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            aria-label="Sluiten"
+            onClick={() => setState(clearLastDevCardEvent(state))}
+            className="p-1.5 rounded-lg hover:bg-white/10 text-[#D5CEBF] hover:text-white cursor-pointer shrink-0"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
 
       {/* Show All Development / Progress Cards Popup */}
       {showAllCardsModal && (

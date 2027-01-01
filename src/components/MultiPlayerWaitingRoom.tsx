@@ -1,12 +1,16 @@
 import { useState } from 'react';
-import { ArrowLeft, Check, Copy, Globe, Lock, Users } from 'lucide-react';
+import type { User } from 'firebase/auth';
+import { ArrowLeft, Check, Copy, Globe, Lock, Mail, Send, Users } from 'lucide-react';
 import type { GameRoom, YahtzeeState } from '../types/game';
+import { createRoomInvites } from '../lib/firestoreService';
 import { TableExpiryBanner } from './TableExpiryBanner';
+import { RoomChatPanel } from './RoomChatPanel';
 
 interface MultiPlayerWaitingRoomProps {
   title: string;
   room: GameRoom;
   currentUid: string;
+  user?: User | null;
   onBack: () => void;
   onCancel?: () => void;
   onStart?: () => void;
@@ -16,11 +20,37 @@ export function MultiPlayerWaitingRoom({
   title,
   room,
   currentUid,
+  user = null,
   onBack,
   onCancel,
   onStart,
 }: MultiPlayerWaitingRoomProps) {
   const [copied, setCopied] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteSentMsg, setInviteSentMsg] = useState<string | null>(null);
+  const [inviting, setInviting] = useState(false);
+
+  async function handleSendInvite(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user || inviting) return;
+    const clean = inviteEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) return;
+    setInviting(true);
+    setInviteSentMsg(null);
+    try {
+      const count = await createRoomInvites({ room, emails: [clean], hostUser: user });
+      if (count > 0) {
+        setInviteSentMsg(`Uitnodiging verstuurd naar ${clean}`);
+        setInviteEmail('');
+      } else {
+        setInviteSentMsg('Kon geen uitnodiging sturen naar dit adres.');
+      }
+    } catch {
+      setInviteSentMsg('Versturen mislukt.');
+    } finally {
+      setInviting(false);
+    }
+  }
 
   const yState = room.state as YahtzeeState | undefined;
   const seats = yState?.seats ?? [{ uid: room.hostId, name: room.hostName, scores: {}, yahtzeeBonus: 0 }];
@@ -158,6 +188,41 @@ export function MultiPlayerWaitingRoom({
           </button>
         )}
       </div>
+
+      {isHost && user && room.visibility === 'invite' && (
+        <form onSubmit={(e) => void handleSendInvite(e)} className="space-y-2 pt-3 border-t border-[#E4DAC7]">
+          <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#6A6354]">
+            <Mail className="w-3.5 h-3.5" />
+            Nodig speler uit via e-mail
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              type="email"
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              placeholder="speler@voorbeeld.nl"
+              className="flex-1 min-w-0 px-3 py-2 text-xs rounded-lg bg-white border border-[#CFC3AA] text-[#1E2420] focus:outline-none focus:border-[#0F4C35]"
+            />
+            <button
+              type="submit"
+              disabled={inviting || !inviteEmail.trim()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F4C35] hover:bg-[#0B3A28] text-white text-xs font-semibold disabled:opacity-50 cursor-pointer shrink-0"
+            >
+              <Send className="w-3.5 h-3.5" />
+              Stuur
+            </button>
+          </div>
+          {inviteSentMsg && (
+            <p className="text-[11px] font-medium text-[#0F4C35]">{inviteSentMsg}</p>
+          )}
+        </form>
+      )}
+
+      {user && (
+        <div className="pt-2">
+          <RoomChatPanel roomId={room.id} user={user} title="Tafelchat" compact />
+        </div>
+      )}
     </div>
   );
 }

@@ -240,24 +240,131 @@ export const ENCORE_BOARD_LAYOUTS: EncoreBoardLayoutConfig[] = [
       { id: 'III-2', row: 3, col: 1, category: 'III' },
     ],
   },
+  // Level 8: Treasure Hunt — mirrored/rotated balanced sheet with 3 Bronze (cols G,H,I), 2 Silver (cols B,N), 1 Gold (col A), 1 Magic (col O), 2 Explosions, 2 Bonus Jokers
+  {
+    id: 'level-8-treasure-hunt',
+    levelId: 8,
+    ruleset: 'treasure',
+    rows: [
+      'OOYYYPPBBBGPOOG',
+      'GOPOYPPBBYYOGGG',
+      'GGGGGPPBBYYBPYY',
+      'OBBPPYYOOYYBBBY',
+      'OBBPPYYOGGGGBBO',
+      'GGGBYYOOPPGGPOO',
+      'GYBBBYOOPPPPPOO',
+    ],
+    stars: [
+      [0, 3], [0, 9], [0, 13],
+      [1, 5], [1, 11],
+      [2, 1], [2, 8], [2, 14],
+      [3, 4], [3, 10],
+      [4, 6], [4, 12],
+      [5, 2], [5, 7],
+      [6, 0],
+    ],
+    goldenDice: [],
+    diamonds: [],
+    intersections: [],
+    treasures: [
+      { row: 2, col: 0, type: 'gold' },     // outermost col A
+      { row: 4, col: 14, type: 'magic' },   // other outermost col O (not Gold)
+      { row: 1, col: 1, type: 'silver' },   // outer-ish col B
+      { row: 5, col: 13, type: 'silver' },  // outer-ish col N
+      { row: 1, col: 6, type: 'bronze' },   // left of middle col G
+      { row: 3, col: 7, type: 'bronze' },   // middle col H
+      { row: 5, col: 8, type: 'bronze' },   // right of middle col I
+    ],
+    explosions: [
+      [3, 3],
+      [2, 11],
+    ],
+    bonusJokers: [
+      [4, 4],
+      [1, 9],
+    ],
+  },
+
+  // Level 9: Combo & Mystery — Level 8 mechanics + 4 Mystery Tiles (?) + Combo Multiplier
+  {
+    id: 'level-9-combo-mystery',
+    levelId: 9,
+    ruleset: 'treasure',
+    rows: [
+      'GYYPYYOOBYYGGYY',
+      'GGOOYOOOPPPBBYG',
+      'BBPPYGGGBBPOOGG',
+      'OOBBBPPGGGYPPBB',
+      'GGGPOOGBYYPPBBO',
+      'BBBOGGBBPPYOOYY',
+      'PYYPPBOOGYYPPOO',
+    ],
+    stars: [
+      [0, 2], [0, 8], [0, 14],
+      [1, 4], [1, 10],
+      [2, 1], [2, 7], [2, 13],
+      [3, 5], [3, 11],
+      [4, 0], [4, 6],
+      [5, 3], [5, 9],
+      [6, 12],
+    ],
+    goldenDice: [],
+    diamonds: [],
+    intersections: [],
+    treasures: [
+      { row: 3, col: 0, type: 'gold' },     // outermost col A
+      { row: 1, col: 14, type: 'magic' },   // other outermost col O
+      { row: 4, col: 1, type: 'silver' },   // outer-ish col B
+      { row: 2, col: 13, type: 'silver' },  // outer-ish col N
+      { row: 0, col: 6, type: 'bronze' },   // col G
+      { row: 5, col: 7, type: 'bronze' },   // col H
+      { row: 2, col: 8, type: 'bronze' },   // col I
+    ],
+    explosions: [
+      [4, 5],
+      [3, 10],
+    ],
+    bonusJokers: [
+      [1, 3],
+      [5, 11],
+    ],
+    mysteries: [
+      [2, 4],
+      [0, 11],
+      [6, 5],
+      [4, 12],
+    ],
+  },
 ];
 
 export function buildBoardFromLayout(layout: EncoreBoardLayoutConfig): EncoreBoardData {
   const starSet = new Set(layout.stars.map(([r, c]) => `${r},${c}`));
   const goldenSet = new Set(layout.goldenDice.map(([r, c]) => `${r},${c}`));
   const diamondSet = new Set(layout.diamonds.map(([r, c]) => `${r},${c}`));
+  const explosionSet = new Set((layout.explosions ?? []).map(([r, c]) => `${r},${c}`));
+  const bonusJokerSet = new Set((layout.bonusJokers ?? []).map(([r, c]) => `${r},${c}`));
+  const mysterySet = new Set((layout.mysteries ?? []).map(([r, c]) => `${r},${c}`));
+  const treasureMap = new Map<string, EncoreBoardCell['treasure']>();
+  for (const t of layout.treasures ?? []) {
+    treasureMap.set(`${t.row},${t.col}`, t.type);
+  }
 
   const cells: EncoreBoardCell[][] = Array.from({ length: ENCORE_ROWS }, (_, r) => {
     const rowStr = layout.rows[r] ?? '';
     return Array.from({ length: ENCORE_COLS }, (__, c) => {
       const ch = rowStr[c] ?? 'G';
+      const k = `${r},${c}`;
       return {
         row: r,
         col: c,
         color: COLOR_CHAR_MAP[ch] ?? 'green',
-        hasStar: starSet.has(`${r},${c}`),
-        hasGoldenDie: goldenSet.has(`${r},${c}`),
-        hasDiamond: diamondSet.has(`${r},${c}`),
+        hasStar: starSet.has(k),
+        hasGoldenDie: goldenSet.has(k),
+        hasDiamond: diamondSet.has(k),
+        treasure: treasureMap.get(k) ?? null,
+        hasExplosion: explosionSet.has(k),
+        hasBonusJoker: bonusJokerSet.has(k),
+        hasMystery: mysterySet.has(k),
       };
     });
   });

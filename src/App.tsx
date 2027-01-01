@@ -11,6 +11,8 @@ import { LeaderboardSection } from './components/LeaderboardSection';
 import { HistorySection } from './components/HistorySection';
 import { AdminGamesSection } from './components/AdminGamesSection';
 import { MultiPlayerWaitingRoom } from './components/MultiPlayerWaitingRoom';
+import { FloatingRoomChat } from './components/RoomChatPanel';
+import { RoomInviteNotifications } from './components/RoomInviteNotifications';
 import { TicTacToeGame } from './games/tictactoe/TicTacToeGame';
 import { ChessGame } from './games/chess/ChessGame';
 import { MastermindGame } from './games/mastermind/MastermindGame';
@@ -40,11 +42,17 @@ import { HeatGame } from './games/fcr/FcrGame';
 import { HeatRulesModal } from './games/fcr/FcrRulesModal';
 import { ChickenPanicGame } from './games/chickenpanic/ChickenPanicGame';
 import { TypeQuestGame } from './games/typequest/TypeQuestGame';
+import { CamelDerbyGame } from './games/camelderby/CamelDerbyGame';
+import type {
+  GameMode as CamelGameMode,
+  MatchFormat as CamelMatchFormat,
+} from './games/camelderby/game/types';
 import type { PoolRoomState } from './games/pool/core/types';
 import { GAME_CATALOG, HERO_IMAGE, getGameById } from './data/games';
 import {
   closeExpiredRoom,
   createGameRoom,
+  createRoomInvites,
   fetchLeaderboard,
   fetchMatchHistory,
   fetchMyRooms,
@@ -60,6 +68,7 @@ import { isAppAdmin } from './lib/admin';
 import { isRoomExpired, TABLE_EXPIRED_REASON, useNow } from './lib/roomExpiry';
 import type {
   ActiveSession,
+  CamelDerbyRoomState,
   ChessState,
   Difficulty,
   GameAvailability,
@@ -81,7 +90,8 @@ function isUnifiedLobbyGame(gameType: GameType): boolean {
     gameType === 'encore' ||
     gameType === 'catan' ||
     gameType === 'carcassonne' ||
-    gameType === 'pool'
+    gameType === 'pool' ||
+    gameType === 'camelderby'
   );
 }
 
@@ -176,8 +186,9 @@ function ParlorApp() {
     const yState =
       liveRoom.gameType === 'yahtzee' ||
       liveRoom.gameType === 'encore' ||
-      liveRoom.gameType === 'catan'
-        ? (liveRoom.state as YahtzeeState)
+      liveRoom.gameType === 'catan' ||
+      liveRoom.gameType === 'camelderby'
+        ? (liveRoom.state as YahtzeeState | CamelDerbyRoomState)
         : null;
     const isParticipant =
       liveRoom.hostId === user.uid ||
@@ -357,8 +368,9 @@ function ParlorApp() {
           Boolean(
             (room.gameType === 'yahtzee' ||
               room.gameType === 'encore' ||
-              room.gameType === 'catan') &&
-              (room.state as YahtzeeState).participantIds?.includes(activeUser.uid),
+              room.gameType === 'catan' ||
+              room.gameType === 'camelderby') &&
+              (room.state as YahtzeeState | CamelDerbyRoomState).participantIds?.includes(activeUser.uid),
           ));
       if (canCloseWaiting || canClosePlaying) {
         void closeExpiredRoom(room).catch(() => {});
@@ -366,10 +378,15 @@ function ParlorApp() {
       setJoinError(`Room ${roomId} has expired after the 1-hour limit and is now closed.`);
       return;
     }
-    if (room.gameType === 'yahtzee' || room.gameType === 'encore' || room.gameType === 'catan') {
-      const yState = room.state as YahtzeeState;
+    if (
+      room.gameType === 'yahtzee' ||
+      room.gameType === 'encore' ||
+      room.gameType === 'catan' ||
+      room.gameType === 'camelderby'
+    ) {
+      const yState = room.state as YahtzeeState | CamelDerbyRoomState;
       const participants = yState.participantIds ?? [room.hostId, room.guestId].filter(Boolean);
-      const maxPlayers = yState.maxPlayers ?? 2;
+      const maxPlayers = yState.maxPlayers ?? (room.gameType === 'camelderby' ? 4 : 2);
       const alreadySeated = participants.includes(activeUser.uid);
 
       if (room.status === 'waiting' && !alreadySeated) {
@@ -491,7 +508,13 @@ function ParlorApp() {
 
   async function handleCreateDirectRoom(
     gameType: GameType,
-    opts: { maxPlayers: number; visibility: RoomVisibility },
+    opts: {
+      maxPlayers: number;
+      visibility: RoomVisibility;
+      inviteEmails?: string[];
+      camelMode?: CamelGameMode;
+      camelFormat?: CamelMatchFormat;
+    },
   ) {
     if (!user || isGameDisabled(gameType)) return;
     setCreatingRoom(true);
@@ -501,7 +524,12 @@ function ParlorApp() {
         gameType,
         visibility: opts.visibility,
         yahtzeeMaxPlayers: opts.maxPlayers,
+        camelMode: opts.camelMode,
+        camelFormat: opts.camelFormat,
       });
+      if (opts.visibility === 'invite' && opts.inviteEmails && opts.inviteEmails.length > 0) {
+        void createRoomInvites({ room, emails: opts.inviteEmails, hostUser: user }).catch(() => {});
+      }
       setLiveRoom(room);
       setSession({ kind: 'room', roomId: room.id, gameType: room.gameType });
       window.history.replaceState({}, '', `${window.location.pathname}?room=${room.id}`);
@@ -537,7 +565,8 @@ function ParlorApp() {
       session?.gameType === 'guandan' ||
       session?.gameType === 'heat' ||
       session?.gameType === 'chickenpanic' ||
-      session?.gameType === 'typequest');
+      session?.gameType === 'typequest' ||
+      session?.gameType === 'camelderby');
 
   return (
     <div className={isFullBleedGame ? 'h-screen overflow-hidden flex flex-col bg-[#0E1713] text-[#17201C]' : 'min-h-screen flex flex-col bg-[#F4F2EC] text-[#17201C]'}>
@@ -663,6 +692,7 @@ function ParlorApp() {
               title={getLocalizedGame(getGameById(session.gameType)).title}
               room={liveRoom}
               currentUid={user.uid}
+              user={user}
               onBack={handleLeaveGame}
               onCancel={() => {
                 void resignOrAbandonRoom({ room: liveRoom, userUid: user.uid })
@@ -672,6 +702,16 @@ function ParlorApp() {
               onStart={() => {
                 void startYahtzeeRoom(liveRoom).catch(() => {});
               }}
+            />
+          ) : session.gameType === 'camelderby' ? (
+            <CamelDerbyGame
+              user={user}
+              room={session.kind === 'room' ? (liveRoom as GameRoom<CamelDerbyRoomState>) : null}
+              openRooms={publicRooms.filter((r) => r.gameType === 'camelderby')}
+              onJoinRoom={(id) => void openAndJoinRoom(id)}
+              onCreateRoom={(opts) => void handleCreateDirectRoom('camelderby', opts)}
+              creatingRoom={creatingRoom}
+              onBack={handleLeaveGame}
             />
           ) : session.gameType === 'pool' ? (
             <PoolGame
@@ -1037,6 +1077,7 @@ function ParlorApp() {
             publicRooms={visiblePublicRooms}
             myRooms={myRooms}
             currentUid={user?.uid ?? null}
+            user={user}
             joinError={joinError}
             onJoinRoom={(room) => void openAndJoinRoom(room.id)}
             onJoinByCode={(code) => void openAndJoinRoom(code)}
@@ -1203,6 +1244,22 @@ function ParlorApp() {
           setPendingAction(null);
         }}
       />
+
+      <RoomInviteNotifications
+        user={user}
+        onAcceptInvite={(roomId) => void openAndJoinRoom(roomId)}
+      />
+
+      {session?.kind === 'room' &&
+        liveRoom &&
+        user &&
+        !(isUnifiedLobbyGame(session.gameType) && liveRoom.status === 'waiting') && (
+          <FloatingRoomChat
+            roomId={liveRoom.id}
+            user={user}
+            roomTitle={getLocalizedGame(getGameById(liveRoom.gameType)).title}
+          />
+        )}
     </div>
   );
 }

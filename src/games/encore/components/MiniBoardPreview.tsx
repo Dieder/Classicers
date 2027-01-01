@@ -76,6 +76,35 @@ export function MiniBoardPreview({ board, className = '' }: MiniBoardPreviewProp
                   strokeWidth="0.7"
                 />
               )}
+              {cell.treasure && (
+                <rect
+                  x={x + 1.5}
+                  y={y + 2}
+                  width={7}
+                  height={6}
+                  rx={1.2}
+                  fill={
+                    cell.treasure === 'gold'
+                      ? '#fde047'
+                      : cell.treasure === 'silver'
+                        ? '#e2e8f0'
+                        : cell.treasure === 'magic'
+                          ? '#d946ef'
+                          : '#b45309'
+                  }
+                  stroke="#111827"
+                  strokeWidth="0.8"
+                />
+              )}
+              {cell.hasExplosion && (
+                <circle cx={x + 5} cy={y + 5} r={3} fill="#ef4444" stroke="#fef08a" strokeWidth="0.9" />
+              )}
+              {cell.hasBonusJoker && (
+                <rect x={x + 2} y={y + 2} width={6} height={6} rx={1} fill="#18181b" stroke="#fbbf24" strokeWidth="0.9" />
+              )}
+              {cell.hasMystery && (
+                <circle cx={x + 5} cy={y + 5} r={2.8} fill="#7e22ce" stroke="#f5d0fe" strokeWidth="0.8" />
+              )}
             </g>
           );
         }),

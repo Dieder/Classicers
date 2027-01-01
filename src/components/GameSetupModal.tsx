@@ -59,9 +59,14 @@ export function GameSetupModal({
   const localizedGame = getLocalizedGame(game);
   const effectiveMode: 'ai' | 'online' = hostOnly ? 'online' : mode;
   const isMastermind = game.id === 'mastermind';
-  const isYahtzee = game.id === 'yahtzee' || game.id === 'encore' || game.id === 'catan';
+  const isYahtzee =
+    game.id === 'yahtzee' ||
+    game.id === 'encore' ||
+    game.id === 'catan' ||
+    game.id === 'camelderby';
   const isCatan = game.id === 'catan';
-  const playerCountOptions = isCatan ? [3, 4] : [2, 3, 4, 5];
+  const isCamel = game.id === 'camelderby';
+  const playerCountOptions = isCatan ? [3, 4] : isCamel ? [2, 3, 4, 5, 6] : [2, 3, 4, 5];
   const showDifficulty = game.id === 'tictactoe' || game.id === 'chess';
 
   const difficultyLabel: Record<Difficulty, string> = {

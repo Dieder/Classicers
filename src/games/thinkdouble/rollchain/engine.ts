@@ -46,7 +46,7 @@ export function rollDieValue(rngState: number): { value: number; nextState: numb
 export const SILVER_COL_BONUSES: BonusReward[] = [
   { kind: 'action', action: 'reroll', label: 'Zilver kol 1: +1 Opnieuw gooien' },
   { kind: 'freeYellow', label: 'Zilver kol 2: Gratis Geel (?)' },
-  { kind: 'fox', label: 'Zilver kol 3: +1 Vos' },
+  { kind: 'fox', label: 'Zilver kol 3: +1 Uil' },
   { kind: 'freeBlue', label: 'Zilver kol 4: Gratis Blauw (?)' },
   { kind: 'freeGreen', label: 'Zilver kol 5: Gratis Groen (?)' },
   { kind: 'freePink', label: 'Zilver kol 6: Gratis Roze (?)' },
@@ -64,7 +64,7 @@ export const YELLOW_ROW_BONUSES: BonusReward[] = [
 export const YELLOW_COL_BONUSES: BonusReward[] = [
   { kind: 'action', action: 'reroll', label: 'Geel kol 1: +1 Opnieuw gooien' },
   { kind: 'action', action: 'extraDie', label: 'Geel kol 2: +1 Extra steen' },
-  { kind: 'fox', label: 'Geel kol 3: +1 Vos' },
+  { kind: 'fox', label: 'Geel kol 3: +1 Uil' },
   { kind: 'freePink', label: 'Geel kol 4: Gratis Roze (?)' },
 ];
 
@@ -74,7 +74,7 @@ export const BLUE_SLOT_BONUSES: Partial<Record<number, BonusReward>> = {
   4: { kind: 'action', action: 'returnDie', label: 'Blauw 5: +1 Terughalen' },
   5: { kind: 'action', action: 'reroll', label: 'Blauw 6: +1 Opnieuw gooien' },
   6: { kind: 'freePink', label: 'Blauw 7: Gratis Roze (?)' },
-  7: { kind: 'fox', label: 'Blauw 8: +1 Vos' },
+  7: { kind: 'fox', label: 'Blauw 8: +1 Uil' },
   8: { kind: 'action', action: 'extraDie', label: 'Blauw 9: +1 Extra steen' },
   10: { kind: 'freeGreen', label: 'Blauw 11: Gratis Groen (?)' },
 };
@@ -83,7 +83,7 @@ export const BLUE_SLOT_BONUSES: Partial<Record<number, BonusReward>> = {
 export const GREEN_SLOT_BONUSES: Partial<Record<number, BonusReward>> = {
   3: { kind: 'freeBlue', label: 'Groen 4: Gratis Blauw (?)' },
   5: { kind: 'action', action: 'returnDie', label: 'Groen 6: +1 Terughalen' },
-  7: { kind: 'fox', label: 'Groen 8: +1 Vos' },
+  7: { kind: 'fox', label: 'Groen 8: +1 Uil' },
   8: { kind: 'action', action: 'extraDie', label: 'Groen 9: +1 Extra steen' },
   10: { kind: 'freePink', label: 'Groen 11: Gratis Roze (?)' },
   11: { kind: 'freeYellow', label: 'Groen 12: Gratis Geel (?)' },
@@ -95,12 +95,12 @@ export const PINK_SLOT_BONUSES: Partial<Record<number, BonusReward>> = {
   3: { kind: 'action', action: 'reroll', label: 'Roze ≥3: +1 Opnieuw gooien' },
   4: { kind: 'freeGreen', label: 'Roze ≥4: Gratis Groen (?)' },
   5: { kind: 'freeYellow', label: 'Roze ≥5: Gratis Geel (?)' },
-  6: { kind: 'fox', label: 'Roze ≥6: +1 Vos' },
+  6: { kind: 'fox', label: 'Roze ≥6: +1 Uil' },
   7: { kind: 'freeBlue', label: 'Roze ≥2: Gratis Blauw (?)' },
   8: { kind: 'freeSilver', label: 'Roze ≥3: Gratis Zilver (?)' },
   9: { kind: 'action', action: 'extraDie', label: 'Roze ≥4: +1 Extra steen' },
   10: { kind: 'freeBlue', label: 'Roze ≥5: Gratis Blauw (?)' },
-  11: { kind: 'fox', label: 'Roze ≥6: +1 Vos' },
+  11: { kind: 'fox', label: 'Roze ≥6: +1 Uil' },
 };
 
 /** Round start bonuses (rounds 1–4 only, PDF p.2) */
@@ -674,6 +674,44 @@ export function canPassCurrentPhase(state: CleverState): boolean {
   return false;
 }
 
+export function getExtraDiePlayerIndex(state: CleverState): number {
+  if (
+    (state.phase === 'passiveOffer' || state.phase === 'postPassive') &&
+    state.passivePlayerIndex !== null
+  ) {
+    return state.passivePlayerIndex;
+  }
+  return state.activePlayerIndex;
+}
+
+export function getRemainingExtraDice(state: CleverState): DieState[] {
+  return state.dice.filter((d) => !state.extraUsedDiceIdsThisRound.includes(d.id));
+}
+
+/** Extra dice may only be used AFTER a player has rolled 3x (or in passive/post phases after rolling finished) */
+export function canUseExtraDieNow(state: CleverState): boolean {
+  const isPostPhase = state.phase === 'postActive' || state.phase === 'postPassive';
+  const isPassive = state.phase === 'passiveOffer';
+  const activeFinishedThreeRolls =
+    (state.phase === 'readyToRoll' || state.phase === 'selectDie') &&
+    (state.rollsUsedThisTurn >= 3 || state.rollsLeft === 0);
+
+  if (!isPostPhase && !isPassive && !activeFinishedThreeRolls) return false;
+  const pIdx = getExtraDiePlayerIndex(state);
+  const player = state.players[pIdx];
+  if (!player || getAvailableActions(player.sheet.actions.extraDie) <= 0) return false;
+  return getRemainingExtraDice(state).length > 0;
+}
+
+export function hasAnyValidExtraDieMove(state: CleverState): boolean {
+  const pIdx = getExtraDiePlayerIndex(state);
+  const player = state.players[pIdx];
+  if (!player || getAvailableActions(player.sheet.actions.extraDie) <= 0) return false;
+  return getRemainingExtraDice(state).some(
+    (d) => getValidTargetsForDie(player.sheet, d, state.dice).length > 0,
+  );
+}
+
 // ---------- Rolling ----------
 
 export function rollDice(state: CleverState, isRerollAction = false): CleverState {
@@ -723,7 +761,7 @@ function unlockAction(state: CleverState, player: CleverPlayer, action: SpecialA
       player.sheet.foxes += 1;
       state.latestEvent = {
         id: Date.now() + Math.floor(Math.random() * 10000),
-        label: '🦊 Vos!',
+        label: '🦉 Uil!',
         detail: 'Laatste Opnieuw gooien-vakje vrijgespeeld!',
         timestamp: Date.now(),
       };
@@ -770,24 +808,10 @@ export function cancelReturnDie(state: CleverState): CleverState {
 }
 
 export function startExtraDiePhase(state: CleverState): CleverState {
-  if (
-    state.phase !== 'readyToRoll' &&
-    state.phase !== 'selectDie' &&
-    state.phase !== 'passiveOffer'
-  ) {
-    return state;
-  }
-  const pIdx =
-    state.phase === 'passiveOffer' && state.passivePlayerIndex !== null
-      ? state.passivePlayerIndex
-      : state.activePlayerIndex;
-  const player = state.players[pIdx];
-  if (getAvailableActions(player.sheet.actions.extraDie) <= 0) return state;
-  // Extra die can pick ANY of the 6 dice not yet used as an extra die this round!
-  const eligible = state.dice.filter((d) => !state.extraUsedDiceIdsThisRound.includes(d.id));
-  if (eligible.length === 0) return state;
+  if (!canUseExtraDieNow(state)) return state;
+  const pIdx = getExtraDiePlayerIndex(state);
   const next = cloneState(state);
-  next.returnFromPhase = state.phase;
+  next.returnFromPhase = state.phase as CleverState['returnFromPhase'];
   next.extraDiePlayerIndex = pIdx;
   next.phase = 'extraDie';
   next.lastMessage = 'Extra steen (+1): kies een dobbelsteen, bevestig als extra steen en vul direct in!';
@@ -832,7 +856,7 @@ function grantReward(
     player.sheet.foxes += 1;
     state.latestEvent = {
       id: Date.now() + Math.floor(Math.random() * 10000),
-      label: '🦊 Vos!',
+      label: '🦉 Uil!',
       detail: reward.label,
       timestamp: Date.now(),
     };
@@ -931,12 +955,12 @@ export function commitDieMove(state: CleverState, dieId: number, target: CleverT
       next.soloPassiveDoneThisRound = true;
     }
     if (next.bonusQueue.length > 0 && flushEmptyBonuses(next)) {
-      next.returnFromPhase = 'readyToRoll';
-      next.extraDiePlayerIndex = null;
+      next.returnFromPhase = 'postPassive';
+      next.extraDiePlayerIndex = pIdx;
       next.phase = 'freeBonus';
       return next;
     }
-    return advanceAfterPassive(next);
+    return enterPostPassiveOrAdvance(next);
   }
 
   if (state.phase === 'extraDie') {
@@ -949,15 +973,26 @@ export function commitDieMove(state: CleverState, dieId: number, target: CleverT
     next.extraUsedDiceIdsThisRound.push(die.id);
     applyTargetEffect(next, player, target);
     next.lastMessage = `Extra steen (${CLEVER_COLOR_LABELS[die.color]} ${die.value}): ${target.label}!`;
-    const resumePassive = next.returnFromPhase === 'passiveOffer';
+    const resumePhase = next.returnFromPhase;
     if (next.bonusQueue.length > 0 && flushEmptyBonuses(next)) {
       next.phase = 'freeBonus';
       return next;
     }
     next.extraDiePlayerIndex = null;
-    if (resumePassive) {
+    if (resumePhase === 'passiveOffer' || resumePhase === 'postPassive') {
+      if (resumePhase === 'postPassive') {
+        return enterPostPassiveOrAdvance(next);
+      }
       next.phase = 'passiveOffer';
       return next;
+    }
+    if (resumePhase === 'postActive') {
+      if (canUseExtraDieNow({ ...next, phase: 'postActive' })) {
+        next.phase = 'postActive';
+        next.lastMessage = 'Extra steen ingezet! Je kunt nog een extra steen inzetten of doorgaan.';
+        return next;
+      }
+      return finishActiveTurn(next, true);
     }
     return resolveAfterActiveStep(next);
   }
@@ -1035,14 +1070,24 @@ export function applyFreeBonusMove(state: CleverState, target: CleverTarget): Cl
     next.phase = 'freeBonus';
     return next;
   }
-  if (next.extraDiePlayerIndex != null && next.returnFromPhase === 'passiveOffer') {
+  if (next.extraDiePlayerIndex != null && (next.returnFromPhase === 'passiveOffer' || next.returnFromPhase === 'postPassive')) {
+    const resume = next.returnFromPhase;
     next.extraDiePlayerIndex = null;
+    if (resume === 'postPassive') return enterPostPassiveOrAdvance(next);
     next.phase = 'passiveOffer';
     return next;
   }
+  if (next.returnFromPhase === 'postActive') {
+    next.extraDiePlayerIndex = null;
+    if (canUseExtraDieNow({ ...next, phase: 'postActive' })) {
+      next.phase = 'postActive';
+      return next;
+    }
+    return finishActiveTurn(next, true);
+  }
   next.extraDiePlayerIndex = null;
   if (next.passivePlayerIndex !== null) {
-    return advanceAfterPassive(next);
+    return enterPostPassiveOrAdvance(next);
   }
   return resolveAfterActiveStep(next);
 }
@@ -1055,14 +1100,24 @@ export function skipFreeBonus(state: CleverState): CleverState {
     next.phase = 'freeBonus';
     return next;
   }
-  if (next.extraDiePlayerIndex != null && next.returnFromPhase === 'passiveOffer') {
+  if (next.extraDiePlayerIndex != null && (next.returnFromPhase === 'passiveOffer' || next.returnFromPhase === 'postPassive')) {
+    const resume = next.returnFromPhase;
     next.extraDiePlayerIndex = null;
+    if (resume === 'postPassive') return enterPostPassiveOrAdvance(next);
     next.phase = 'passiveOffer';
     return next;
   }
+  if (next.returnFromPhase === 'postActive') {
+    next.extraDiePlayerIndex = null;
+    if (canUseExtraDieNow({ ...next, phase: 'postActive' })) {
+      next.phase = 'postActive';
+      return next;
+    }
+    return finishActiveTurn(next, true);
+  }
   next.extraDiePlayerIndex = null;
   if (next.passivePlayerIndex !== null) {
-    return advanceAfterPassive(next);
+    return enterPostPassiveOrAdvance(next);
   }
   return resolveAfterActiveStep(next);
 }
@@ -1113,7 +1168,7 @@ function resolveAfterActiveStep(state: CleverState): CleverState {
     return state;
   }
 
-  return finishActiveTurn(state);
+  return finishActiveTurn(state, false);
 }
 
 export function stopTurnEarly(state: CleverState): CleverState {
@@ -1123,14 +1178,62 @@ export function stopTurnEarly(state: CleverState): CleverState {
   next.dice.forEach((d) => {
     if (d.location === 'active') d.location = 'tray';
   });
-  return finishActiveTurn(next);
+  return finishActiveTurn(next, false);
 }
 
-function finishActiveTurn(state: CleverState): CleverState {
+export function continueAfterActive(state: CleverState): CleverState {
+  if (state.phase !== 'postActive') return state;
+  const next = cloneState(state);
+  return finishActiveTurn(next, true);
+}
+
+export function continueAfterPassive(state: CleverState): CleverState {
+  if (state.phase !== 'postPassive') return state;
+  const next = cloneState(state);
+  return advanceAfterPassive(next);
+}
+
+function enterPostPassiveOrAdvance(state: CleverState): CleverState {
+  const pIdx =
+    state.mode === 'solo' ? state.activePlayerIndex : (state.passivePlayerIndex ?? state.activePlayerIndex);
+  const player = state.players[pIdx];
+  const extraAvail = getAvailableActions(player.sheet.actions.extraDie);
+  const remainingDice = getRemainingExtraDice(state);
+  const isFinalRound = state.round >= state.maxRounds;
+
+  // Always pause in postPassive if the player still has extra dice to spend OR if it's a human player who just picked
+  if ((extraAvail > 0 && remainingDice.length > 0) || (!player.isAi && isFinalRound)) {
+    state.phase = 'postPassive';
+    state.extraDiePlayerIndex = null;
+    state.lastMessage =
+      extraAvail > 0 && remainingDice.length > 0
+        ? `${player.name}: zet nog een extra steen (+1) in (${extraAvail} over) of ga naar ${isFinalRound ? 'de eindscore' : 'de volgende ronde'}.`
+        : isFinalRound
+          ? 'Laatste ronde voltooid — bekijk de eindscore!'
+          : `${player.name} is klaar — ga naar de volgende ronde.`;
+    return state;
+  }
+  return advanceAfterPassive(state);
+}
+
+function finishActiveTurn(state: CleverState, skipPostActivePrompt = false): CleverState {
   // All remaining active dice go onto the Silver Platter
   state.dice.forEach((d) => {
     if (d.location === 'active') d.location = 'tray';
   });
+
+  // After 3 rolls, give active player a chance to use 1 or more extra dice before ending turn
+  if (
+    !skipPostActivePrompt &&
+    (state.rollsUsedThisTurn >= 3 || state.rollsLeft === 0) &&
+    canUseExtraDieNow({ ...state, phase: 'postActive' })
+  ) {
+    const activePlayer = state.players[state.activePlayerIndex];
+    const extraAvail = getAvailableActions(activePlayer.sheet.actions.extraDie);
+    state.phase = 'postActive';
+    state.lastMessage = `${activePlayer.name} heeft 3× gegooid — zet een extra steen (+1) in (${extraAvail} over) of ga door.`;
+    return state;
+  }
 
   if (state.mode === 'solo') {
     if (state.soloPassiveDoneThisRound) return advanceTurn(state);
@@ -1148,6 +1251,7 @@ function finishActiveTurn(state: CleverState): CleverState {
       ...d,
       location: lowestIds.has(d.id) ? 'tray' : 'used',
     }));
+    state.extraUsedDiceIdsThisRound = [];
     state.phase = 'passiveOffer';
     const hasTrayMove = state.dice
       .filter((d) => d.location === 'tray')
@@ -1161,6 +1265,7 @@ function finishActiveTurn(state: CleverState): CleverState {
   if (state.players.length > 1 && state.dice.some((d) => d.location === 'tray' || d.location === 'used')) {
     state.passivePlayerIndex = (state.activePlayerIndex + 1) % state.players.length;
     if (state.passivePlayerIndex === state.activePlayerIndex) return advanceTurn(state);
+    state.extraUsedDiceIdsThisRound = [];
     state.phase = 'passiveOffer';
     const pool = getPassiveOfferPool(state);
     const passiveName = state.players[state.passivePlayerIndex].name;
@@ -1177,8 +1282,8 @@ export function skipPassive(state: CleverState): CleverState {
   if (state.phase !== 'passiveOffer') return state;
   if (hasAnyValidPassiveMove(state)) return state;
   const next = cloneState(state);
-  if (next.mode === 'solo') return advanceTurn(next);
-  return advanceAfterPassive(next);
+  if (next.mode === 'solo') next.soloPassiveDoneThisRound = true;
+  return enterPostPassiveOrAdvance(next);
 }
 
 function advanceAfterPassive(state: CleverState): CleverState {
@@ -1186,6 +1291,7 @@ function advanceAfterPassive(state: CleverState): CleverState {
   const nextP = ((state.passivePlayerIndex ?? state.activePlayerIndex) + 1) % state.players.length;
   if (nextP === state.activePlayerIndex) return advanceTurn(state);
   state.passivePlayerIndex = nextP;
+  state.extraUsedDiceIdsThisRound = [];
   state.phase = 'passiveOffer';
   state.lastMessage = `Tegenstander-fase: ${state.players[nextP].name} kiest 1 steen van het dienblad.`;
   return state;
@@ -1240,9 +1346,40 @@ export function finishGame(state: CleverState): CleverState {
 
 // ---------- AI Decision Helper ----------
 
+/**
+ * Returns true if the AI should spend a reroll token in order to preserve enough dice
+ * to complete all 3 active rolls (or avoid getting stuck with only 5s/6s on roll 1/2).
+ */
+export function shouldAiReroll(state: CleverState): boolean {
+  if (state.phase !== 'selectDie') return false;
+  if (state.rollsUsedThisTurn >= 3) return false;
+  const player = state.players[state.activePlayerIndex];
+  if (!player || getAvailableActions(player.sheet.actions.reroll) <= 0) return false;
+
+  const active = getActiveDice(state);
+  if (active.length <= 1) return false;
+  const neededAfterThisPick = 3 - state.rollsUsedThisTurn; // 2 after roll 1, 1 after roll 2
+
+  const mv = pickBestMoveForAi(state);
+  if (!mv) return true;
+  const chosenDie = active.find((d) => d.id === mv.dieId);
+  if (!chosenDie) return true;
+
+  const lowerCount = active.filter((d) => d.id !== chosenDie.id && d.value < chosenDie.value).length;
+  const remaining = active.length - 1 - lowerCount;
+
+  // Reroll if the best available pick would kill our chances of reaching 3 rolls!
+  if (remaining < neededAfterThisPick) return true;
+  // On roll 1, avoid being forced to take a 6 (unless it's a big silver chain or yellow cross)
+  if (state.rollsUsedThisTurn === 1 && chosenDie.value === 6 && mv.target.area !== 'silver' && mv.target.scoreGain < 10) {
+    return true;
+  }
+  return false;
+}
+
 export function pickBestMoveForAi(state: CleverState): { dieId: number; target: CleverTarget } | null {
   const pIdx =
-    state.phase === 'passiveOffer' && state.passivePlayerIndex !== null
+    (state.phase === 'passiveOffer' || state.phase === 'postPassive') && state.passivePlayerIndex !== null
       ? state.passivePlayerIndex
       : state.phase === 'extraDie' && state.extraDiePlayerIndex != null
         ? state.extraDiePlayerIndex
@@ -1255,6 +1392,9 @@ export function pickBestMoveForAi(state: CleverState): { dieId: number; target: 
         ? state.dice.filter((d) => !state.extraUsedDiceIdsThisRound.includes(d.id))
         : getActiveDice(state);
 
+  const rollsRemainingAfterPick =
+    state.phase === 'selectDie' ? Math.max(0, 3 - state.rollsUsedThisTurn) : 0;
+
   let bestScore = -9999;
   let best: { dieId: number; target: CleverTarget } | null = null;
   for (const die of pool) {
@@ -1264,9 +1404,34 @@ export function pickBestMoveForAi(state: CleverState): { dieId: number; target: 
         state.phase === 'selectDie'
           ? pool.filter((d) => d.id !== die.id && d.value < die.value).length
           : 0;
-      const silverBonus = t.area === 'silver' ? lowerCount * 3.5 : -lowerCount * 1.4;
-      const yellowCircle = t.area === 'yellow' && t.scoreGain === 0 ? 4 : 0;
-      const score = t.scoreGain * 2 + silverBonus + yellowCircle;
+      const remainingActive =
+        state.phase === 'selectDie' ? pool.length - 1 - lowerCount : 0;
+
+      // Strongly encourage keeping enough dice to complete ALL 3 rolls per turn!
+      let rollPreservationScore = 0;
+      if (state.phase === 'selectDie' && rollsRemainingAfterPick > 0) {
+        if (remainingActive < rollsRemainingAfterPick) {
+          // Huge penalty for cutting our turn short before 3 rolls
+          rollPreservationScore -= (rollsRemainingAfterPick - remainingActive) * 18;
+        } else {
+          rollPreservationScore += 6;
+        }
+        // On roll 1/2, actively prefer low dice over high 5/6s that dump the pool to the tray
+        if (state.rollsUsedThisTurn === 1) {
+          rollPreservationScore += (6 - die.value) * 3.2;
+          if (die.value === 6 && t.area !== 'silver') rollPreservationScore -= 10;
+        } else if (state.rollsUsedThisTurn === 2) {
+          rollPreservationScore += (6 - die.value) * 1.4;
+        }
+      }
+
+      const silverBonus =
+        t.area === 'silver'
+          ? lowerCount * (rollsRemainingAfterPick === 0 ? 4.5 : 2.2)
+          : -lowerCount * (rollsRemainingAfterPick > 0 ? 3.5 : 0.4);
+      const yellowCircle = t.area === 'yellow' && t.scoreGain === 0 ? 5 : 0;
+      const greenNegPenalty = t.area === 'green' && t.scoreGain < 0 ? t.scoreGain * 1.5 : 0;
+      const score = t.scoreGain * 2 + silverBonus + yellowCircle + rollPreservationScore + greenNegPenalty;
       if (score > bestScore) {
         bestScore = score;
         best = { dieId: die.id, target: t };

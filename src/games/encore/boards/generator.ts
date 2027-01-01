@@ -6,6 +6,7 @@ import type {
   EncoreIntersection,
   EncoreLevelId,
   IntersectionCategory,
+  TreasureType,
 } from '../types';
 import { getPresetBoardForLevel } from './layouts';
 import { validateBoard } from './validator';
@@ -49,6 +50,8 @@ export function generateRandomBoard(levelId: EncoreLevelId, seed: number): Encor
     5: [2, 4],
     6: [2, 4],
     7: [1, 3],
+    8: [3, 6],
+    9: [2, 5],
   };
   const [minCluster, maxCluster] = clusterSizeMap[levelId];
 
@@ -244,15 +247,105 @@ export function generateRandomBoard(levelId: EncoreLevelId, seed: number): Encor
     }
   }
 
+  // Level 8 & 9: Treasures, Explosions, Bonus Jokers, Mystery Tiles
+  const treasureMap = new Map<string, TreasureType>();
+  const explosionSet = new Set<string>();
+  const bonusJokerSet = new Set<string>();
+  const mysterySet = new Set<string>();
+
+  const pickRowInCol = (col: number, blocked: Set<string>): number => {
+    const avail = shuffle(Array.from({ length: ENCORE_ROWS }, (_, r) => r), rand);
+    return avail.find((r) => !blocked.has(`${r},${col}`)) ?? 0;
+  };
+
+  if (level.hasTreasures) {
+    const used = new Set<string>(starSet);
+    const goldFirst = rand() < 0.5;
+    const goldCol = goldFirst ? 0 : ENCORE_COLS - 1;
+    const magicCol = goldFirst ? ENCORE_COLS - 1 : 0;
+
+    const place = (col: number, type: TreasureType) => {
+      const r = pickRowInCol(col, used);
+      const k = `${r},${col}`;
+      treasureMap.set(k, type);
+      used.add(k);
+    };
+    place(goldCol, 'gold');
+    place(magicCol, 'magic');
+    place(1, 'silver');
+    place(ENCORE_COLS - 2, 'silver');
+    place(ENCORE_START_COL - 1, 'bronze');
+    place(ENCORE_START_COL, 'bronze');
+    place(ENCORE_START_COL + 1, 'bronze');
+
+    if (level.hasExplosions) {
+      const eCands = shuffle(
+        Array.from({ length: ENCORE_ROWS * ENCORE_COLS }, (_, idx) => [
+          Math.floor(idx / ENCORE_COLS),
+          idx % ENCORE_COLS,
+        ] as [number, number]).filter(([r, c]) => c >= 2 && c <= ENCORE_COLS - 3 && !used.has(`${r},${c}`)),
+        rand,
+      );
+      for (const [r, c] of eCands) {
+        if (explosionSet.size >= 2) break;
+        const k = `${r},${c}`;
+        const colTaken = [...explosionSet].some((ek) => Number(ek.split(',')[1]) === c);
+        if (!colTaken) {
+          explosionSet.add(k);
+          used.add(k);
+        }
+      }
+    }
+
+    if (level.hasBonusJokers) {
+      const jCands = shuffle(
+        Array.from({ length: ENCORE_ROWS * ENCORE_COLS }, (_, idx) => [
+          Math.floor(idx / ENCORE_COLS),
+          idx % ENCORE_COLS,
+        ] as [number, number]).filter(([r, c]) => c >= 1 && c <= ENCORE_COLS - 2 && !used.has(`${r},${c}`)),
+        rand,
+      );
+      for (const [r, c] of jCands) {
+        if (bonusJokerSet.size >= 2) break;
+        const k = `${r},${c}`;
+        bonusJokerSet.add(k);
+        used.add(k);
+      }
+    }
+
+    if (level.hasMysteryTiles) {
+      const mCands = shuffle(
+        Array.from({ length: ENCORE_ROWS * ENCORE_COLS }, (_, idx) => [
+          Math.floor(idx / ENCORE_COLS),
+          idx % ENCORE_COLS,
+        ] as [number, number]).filter(([r, c]) => c >= 1 && c <= ENCORE_COLS - 2 && !used.has(`${r},${c}`)),
+        rand,
+      );
+      for (const [r, c] of mCands) {
+        if (mysterySet.size >= 4) break;
+        const k = `${r},${c}`;
+        mysterySet.add(k);
+        used.add(k);
+      }
+    }
+  }
+
   const cells: EncoreBoardCell[][] = Array.from({ length: ENCORE_ROWS }, (_, r) =>
-    Array.from({ length: ENCORE_COLS }, (__, c) => ({
-      row: r,
-      col: c,
-      color: grid[r][c] ?? 'green',
-      hasStar: starSet.has(`${r},${c}`),
-      hasGoldenDie: goldenSet.has(`${r},${c}`),
-      hasDiamond: diamondSet.has(`${r},${c}`),
-    })),
+    Array.from({ length: ENCORE_COLS }, (__, c) => {
+      const k = `${r},${c}`;
+      return {
+        row: r,
+        col: c,
+        color: grid[r][c] ?? 'green',
+        hasStar: starSet.has(k),
+        hasGoldenDie: goldenSet.has(k),
+        hasDiamond: diamondSet.has(k),
+        treasure: treasureMap.get(k) ?? null,
+        hasExplosion: explosionSet.has(k),
+        hasBonusJoker: bonusJokerSet.has(k),
+        hasMystery: mysterySet.has(k),
+      };
+    }),
   );
 
   const board: EncoreBoardData = {

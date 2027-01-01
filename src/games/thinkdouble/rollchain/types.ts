@@ -93,8 +93,10 @@ export type TurnPhase =
   | 'silverExtras' // Official Silver rule: mark the dice moved to the Silver Platter right now!
   | 'freeBonus'
   | 'returnDie' // Pick 1 die from silver platter to bring back
-  | 'extraDie' // End-of-turn / post-passive extra die action (each die max 1x/round)
+  | 'postActive' // After 3 rolls: optionally spend 1+ extra dice before ending active turn
+  | 'extraDie' // End-of-turn / post-passive extra die action (multiple extra dice allowed after 3 rolls)
   | 'passiveOffer' // Other players or Solo rolled 3-lowest platter
+  | 'postPassive' // After picking from silver tray: optionally spend extra die/dice or go to next round
   | 'gameOver';
 
 export interface CleverSettings {
@@ -128,7 +130,7 @@ export interface CleverState {
   usedDiceIdsThisTurn: number[];
   /** Pending extra Silver-area marks triggered by choosing Silver (or White as Silver) */
   pendingSilverMarks: PendingSilverMark[];
-  /** Dice IDs already used via Extra Die action this round (max 1x per die per round) */
+  /** Dice IDs already used via Extra Die action by the current player this turn/round */
   extraUsedDiceIdsThisRound: number[];
   bonusQueue: BonusQueueItem[];
   roundBonusClaimed: Record<string, boolean>;
@@ -138,8 +140,8 @@ export interface CleverState {
   winnerIds: string[];
   soloPassiveDoneThisRound: boolean;
   /** Return phase resumes cleanly to this phase */
-  returnFromPhase: 'readyToRoll' | 'selectDie' | 'passiveOffer';
-  /** Player index using the extra die action (supports passiveOffer extra die) */
+  returnFromPhase: 'readyToRoll' | 'selectDie' | 'postActive' | 'passiveOffer' | 'postPassive';
+  /** Player index using the extra die action (supports passiveOffer/postPassive extra die) */
   extraDiePlayerIndex?: number | null;
 }
 

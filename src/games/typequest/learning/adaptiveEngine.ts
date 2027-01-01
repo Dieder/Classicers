@@ -231,3 +231,107 @@ export function getCoachAdvice(save: TypeQuestSave): CoachAdvice {
     action: { type: 'lesson', lessonId: nextLesson.id },
   };
 }
+
+/**
+ * Returns ALL keys learned so far (including Shift capitals, punctuation, digits)
+ * so Glitch Lab never spawns unlearned keys.
+ */
+export function buildFullLearnedKeyPool(save: TypeQuestSave): {
+  letters: string[];
+  hasCaps: boolean;
+  hasPunct: boolean;
+  hasDigits: boolean;
+} {
+  const letters = new Set<string>(['a', 's', 'd', 'f', 'j', 'k', 'l']);
+  let hasCaps = false;
+  let hasPunct = false;
+  let hasDigits = false;
+
+  for (const lesson of LESSONS) {
+    if (!save.lessons[lesson.id]?.completed) continue;
+    for (const k of lesson.newKeys) {
+      if (k === 'Shift') hasCaps = true;
+      else if (['.', ',', '?', '!', ';'].includes(k)) hasPunct = true;
+      else if (/^\d$/.test(k)) hasDigits = true;
+      else if (k.length === 1 && /[a-z]/i.test(k)) letters.add(k.toLowerCase());
+    }
+  }
+  return {
+    letters: Array.from(letters),
+    hasCaps,
+    hasPunct,
+    hasDigits,
+  };
+}
+
+/**
+ * Generates short adaptive hack codes strictly from learned keys,
+ * weighted toward weak keys.
+ */
+export function generateLearnedCode(save: TypeQuestSave, length = 6): string {
+  const pool = buildFullLearnedKeyPool(save);
+  const learnedPuncts: string[] = [];
+  const learnedDigits: string[] = [];
+  for (const lesson of LESSONS) {
+    if (!save.lessons[lesson.id]?.completed) continue;
+    for (const k of lesson.newKeys) {
+      if (['.', ',', '?', '!', ';'].includes(k) && !learnedPuncts.includes(k)) {
+        learnedPuncts.push(k);
+      } else if (/^\d$/.test(k) && !learnedDigits.includes(k)) {
+        learnedDigits.push(k);
+      }
+    }
+  }
+  let out = '';
+
+  for (let i = 0; i < length; i++) {
+    if (learnedDigits.length > 0 && i === length - 2) {
+      out += learnedDigits[Math.floor(Math.random() * learnedDigits.length)];
+    } else if (learnedPuncts.length > 0 && i === length - 1 && Math.random() < 0.65) {
+      out += learnedPuncts[Math.floor(Math.random() * learnedPuncts.length)];
+    } else {
+      const ch = pickAdaptiveChar(pool.letters, save.keyStats);
+      out += pool.hasCaps && i === 0 && Math.random() < 0.7 ? ch.toUpperCase() : ch;
+    }
+  }
+  return out;
+}
+
+/**
+ * Generates a daily rotating boss sequence using the player's current weak keys.
+ */
+export function generateDailyBossPrompt(save: TypeQuestSave): {
+  title: string;
+  text: string;
+  focusKeys: string[];
+} {
+  const lang = save.language;
+  const drill = generateAdaptiveExercise(save.keyStats, lang);
+  const extra = lang === 'nl'
+    ? 'Rustig en scherp: nul haast, maximale controle.'
+    : 'Steady and sharp: zero rush, pure control.';
+  return {
+    title: lang === 'nl' ? 'Dagelijkse Boss' : 'Daily Boss',
+    text: `${drill.text} ${extra}`,
+    focusKeys: drill.targetKeys,
+  };
+}
+
+/**
+ * Picks a golden bonus word containing hard learned letter pairs / weak keys.
+ */
+export function pickGoldenWord(save: TypeQuestSave, lang: Language): string {
+  const pool = [...SIMPLE_WORDS[lang], ...MEDIUM_WORDS[lang]];
+  const weak = getWeakKeys(save.keyStats, 3).map((w) => w.key.toLowerCase());
+  const hardCombos = lang === 'nl' ? ['sch', 'ui', 'ij', 'rt', 'tr', 'gr'] : ['th', 'ch', 'qu', 'rt', 'str', 'gr'];
+
+  const matching = pool.filter((w) => {
+    const low = w.toLowerCase();
+    return (
+      weak.some((k) => low.includes(k)) ||
+      hardCombos.some((pair) => low.includes(pair))
+    );
+  });
+  const source = matching.length > 0 ? matching : pool;
+  return source[Math.floor(Math.random() * source.length)];
+}

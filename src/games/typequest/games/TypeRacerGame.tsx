@@ -9,11 +9,11 @@ interface RaceProps {
   save: TypeQuestSave;
   lang: Language;
   onKeyAttempt: (targetChar: string, typedChar: string, elapsedMs: number) => void;
-  onFinish: (payload: WorldFinishPayload) => void;
+  onFinish: (payload: WorldFinishPayload & { circuitIdx: number; elapsedSec: number }) => void;
   onBack: () => void;
 }
 
-export function TypeRacerGame({ lang, onKeyAttempt, onFinish, onBack }: RaceProps) {
+export function TypeRacerGame({ save, lang, onKeyAttempt, onFinish, onBack }: RaceProps) {
   const circuits = RACE_PASSAGES[lang];
   const [circuitIdx, setCircuitIdx] = useState(0);
   const [phase, setPhase] = useState<'ready' | 'playing' | 'done'>('ready');
@@ -25,9 +25,11 @@ export function TypeRacerGame({ lang, onKeyAttempt, onFinish, onBack }: RaceProp
   const [penaltySlow, setPenaltySlow] = useState(0);
 
   const passage = circuits[circuitIdx] ?? circuits[0];
+  const ghostRecord = save.ghostRaces[circuitIdx];
   const startRef = useRef(0);
   const lastKeyRef = useRef(0);
   const botRef = useRef([0, 0, 0]);
+  const ghostPctRef = useRef(0);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const playerPctRef = useRef(0);
 
@@ -41,6 +43,7 @@ export function TypeRacerGame({ lang, onKeyAttempt, onFinish, onBack }: RaceProp
     setWrongFlash(false);
     setPenaltySlow(0);
     botRef.current = [0, 0, 0];
+    ghostPctRef.current = 0;
     setBotProgress([0, 0, 0]);
     setSummary(null);
     setStats({ hits: 0, errors: 0, combo: 0, maxCombo: 0 });
@@ -49,7 +52,7 @@ export function TypeRacerGame({ lang, onKeyAttempt, onFinish, onBack }: RaceProp
     setPhase('playing');
   };
 
-  // Animate AI racers & track canvas
+  // Animate AI racers, personal Ghost, & track canvas
   useEffect(() => {
     let raf = 0;
     let prev = performance.now();
@@ -66,6 +69,9 @@ export function TypeRacerGame({ lang, onKeyAttempt, onFinish, onBack }: RaceProp
           const jitter = 0.85 + Math.sin(now * 0.002 + i * 2.1) * 0.15;
           botRef.current[i] = Math.min(1, botRef.current[i] + (charsPerSec * jitter * dt) / textLen);
         }
+        if (ghostRecord && ghostRecord.elapsedSec > 0) {
+          ghostPctRef.current = Math.min(1, (now - startRef.current) / (ghostRecord.elapsedSec * 1000));
+        }
         setBotProgress([...botRef.current]);
       }
 
@@ -78,15 +84,19 @@ export function TypeRacerGame({ lang, onKeyAttempt, onFinish, onBack }: RaceProp
         ctx.fillRect(0, 0, w, h);
 
         const lanes = [
-          { label: lang === 'nl' ? 'JIJ' : 'YOU', pct: playerPctRef.current, color: '#F97316' },
-          { label: 'AI-1', pct: botRef.current[0], color: '#38BDF8' },
-          { label: 'AI-2', pct: botRef.current[1], color: '#A855F7' },
-          { label: 'AI-3', pct: botRef.current[2], color: '#94A3B8' },
+          { label: lang === 'nl' ? 'JIJ' : 'YOU', pct: playerPctRef.current, color: '#F97316', ghost: false },
+          ...(ghostRecord
+            ? [{ label: 'GHOST', pct: ghostPctRef.current, color: 'rgba(16, 185, 129, 0.55)', ghost: true }]
+            : []),
+          { label: 'AI-1', pct: botRef.current[0], color: '#38BDF8', ghost: false },
+          { label: 'AI-2', pct: botRef.current[1], color: '#A855F7', ghost: false },
+          { label: 'AI-3', pct: botRef.current[2], color: '#94A3B8', ghost: false },
         ];
 
         const trackStart = 76;
         const trackEnd = w - 46;
         const trackLen = trackEnd - trackStart;
+        const laneStep = ghostRecord ? 30 : 36;
 
         // Finish line checkerboard
         for (let row = 0; row < 12; row++) {
@@ -95,17 +105,17 @@ export function TypeRacerGame({ lang, onKeyAttempt, onFinish, onBack }: RaceProp
         }
 
         lanes.forEach((lane, idx) => {
-          const y = 32 + idx * 36;
-          ctx.strokeStyle = 'rgba(148,163,184,0.18)';
+          const y = 24 + idx * laneStep;
+          ctx.strokeStyle = 'rgba(148,163,184,0.16)';
           ctx.setLineDash([8, 8]);
           ctx.beginPath();
-          ctx.moveTo(trackStart, y + 18);
-          ctx.lineTo(trackEnd, y + 18);
+          ctx.moveTo(trackStart, y + laneStep / 2);
+          ctx.lineTo(trackEnd, y + laneStep / 2);
           ctx.stroke();
           ctx.setLineDash([]);
 
-          ctx.fillStyle = idx === 0 ? '#FDBA74' : '#94A3B8';
-          ctx.font = '600 12px "JetBrains Mono", monospace';
+          ctx.fillStyle = lane.ghost ? '#34D399' : idx === 0 ? '#FDBA74' : '#94A3B8';
+          ctx.font = '600 11px "JetBrains Mono", monospace';
           ctx.textAlign = 'left';
           ctx.textBaseline = 'middle';
           ctx.fillText(lane.label, 14, y);
@@ -114,10 +124,16 @@ export function TypeRacerGame({ lang, onKeyAttempt, onFinish, onBack }: RaceProp
           const carX = trackStart + lane.pct * (trackLen - 28);
           ctx.fillStyle = lane.color;
           ctx.beginPath();
-          ctx.roundRect(carX, y - 9, 28, 18, 5);
+          ctx.roundRect(carX, y - 8, 28, 16, 5);
           ctx.fill();
-          ctx.fillStyle = '#0F172A';
-          ctx.fillRect(carX + 16, y - 6, 7, 12);
+          if (lane.ghost) {
+            ctx.strokeStyle = '#6EE7B7';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = '#0F172A';
+            ctx.fillRect(carX + 16, y - 5, 7, 10);
+          }
         });
       }
 
@@ -126,7 +142,7 @@ export function TypeRacerGame({ lang, onKeyAttempt, onFinish, onBack }: RaceProp
 
     raf = requestAnimationFrame(render);
     return () => cancelAnimationFrame(raf);
-  }, [phase, circuitIdx, passage.text.length, lang]);
+  }, [phase, circuitIdx, passage.text.length, lang, ghostRecord]);
 
   useEffect(() => {
     if (phase !== 'playing') return;
@@ -174,7 +190,7 @@ export function TypeRacerGame({ lang, onKeyAttempt, onFinish, onBack }: RaceProp
           else tqAudio.keyHit(8);
           setSummary({ ...payload, place });
           setPhase('done');
-          onFinish(payload);
+          onFinish({ ...payload, circuitIdx, elapsedSec });
         } else {
           setCursor(cursor + 1);
         }
@@ -189,7 +205,7 @@ export function TypeRacerGame({ lang, onKeyAttempt, onFinish, onBack }: RaceProp
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [phase, cursor, passage.text, stats, penaltySlow, onKeyAttempt, onFinish]);
+  }, [phase, cursor, passage.text, stats, penaltySlow, circuitIdx, onKeyAttempt, onFinish]);
 
   const placeNow = 1 + botProgress.filter((b) => b > cursor / Math.max(1, passage.text.length)).length;
 

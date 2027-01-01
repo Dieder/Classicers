@@ -1,4 +1,4 @@
-import type { AchievementDef, WorldConfig } from '../types';
+import type { AchievementDef, OptionalModeConfig, WorldConfig } from '../types';
 
 export const WORLDS: WorldConfig[] = [
   {
@@ -60,8 +60,8 @@ export const WORLDS: WorldConfig[] = [
     gameTitle: { nl: 'TypeRacer', en: 'TypeRacer' },
     skill: { nl: 'Typetempo', en: 'Typing pace' },
     description: {
-      nl: 'Elke goede aanslag versnelt je auto tegen drie AI-rijders. Fouten remmen je direct af op drie circuits.',
-      en: 'Every clean keystroke pushes your car past three AI rivals. Mistakes slow you down across three tracks.',
+      nl: 'Elke goede aanslag versnelt je auto tegen drie AI-rijders en je persoonlijke ghost. Fouten remmen je direct af.',
+      en: 'Every clean keystroke pushes your car past three AI rivals and your personal ghost. Mistakes slow you down.',
     },
     unlockLessonId: 18,
     accentHex: '#F97316',
@@ -78,6 +78,85 @@ export const WORLDS: WorldConfig[] = [
     },
     unlockLessonId: 24,
     accentHex: '#EF4444',
+  },
+];
+
+export const OPTIONAL_MODES: OptionalModeConfig[] = [
+  {
+    id: 'ritmerun',
+    afterLessonId: 15,
+    parentWorld: 'woordenbos',
+    title: { nl: 'RitmeRun', en: 'RhythmRun' },
+    subtitle: { nl: 'Typen op de beat', en: 'Neon flow runner' },
+    goal: { nl: 'Gelijkmatig typetempo', en: 'Steady typing rhythm' },
+    description: {
+      nl: 'Spring en glijd door een neonparcours door woorden te typen. De beat geeft sfeer; inclusief oefenmodus zonder tijdsdruk.',
+      en: 'Jump and slide across a neon course by typing words. The beat sets the groove; includes a relaxed practice mode.',
+    },
+    accentHex: '#06B6D4',
+  },
+  {
+    id: 'schaduwmissie',
+    afterLessonId: 12,
+    title: { nl: 'Schaduwmissie', en: 'Shadow Mission' },
+    subtitle: { nl: 'Blindtypen als stealthgame', en: 'Stealth touch-typing' },
+    goal: { nl: 'Minder visuele hulp', en: 'Wean off visual hints' },
+    description: {
+      nl: 'Schakel lasers uit terwijl het virtuele toetsenbord geleidelijk vervaagt. Haal de missie zonder hint voor de Ghost Typist badge.',
+      en: 'Disable laser grids while the virtual keyboard fades away. Clear without using a hint to earn the Ghost Typist badge.',
+    },
+    accentHex: '#8B5CF6',
+  },
+  {
+    id: 'duodefense',
+    afterLessonId: 6,
+    parentWorld: 'ruimtemissie',
+    title: { nl: 'Duo Defense', en: 'Duo Defense' },
+    subtitle: { nl: 'Co-op met AI-partner', en: 'Co-op with AI partner' },
+    goal: { nl: 'Samenwerken zonder haast', en: 'Cooperative precision' },
+    description: {
+      nl: 'Kies schilden bouwen of vijanden uitschakelen. Vul samen de energiemeter en versla de boss om de beurt.',
+      en: 'Choose shield builder or striker role. Fill a shared energy bar and defeat the boss by taking alternating turns.',
+    },
+    accentHex: '#38BDF8',
+  },
+  {
+    id: 'typedetective',
+    afterLessonId: 12,
+    parentWorld: 'pirateneiland',
+    title: { nl: 'Typedetective', en: 'Type Detective' },
+    subtitle: { nl: 'Los het mysterie op', en: 'Crack the case' },
+    goal: { nl: 'Zinnen, hoofdletters & leestekens', en: 'Sentences, caps & punctuation' },
+    description: {
+      nl: 'Kies locaties met wachtwoorden, typ getuigenverklaringen, vul ontbrekende letters in en ontmasker de dader.',
+      en: 'Unlock scenes with passwords, type witness statements, fill missing letters, and expose the culprit.',
+    },
+    accentHex: '#FBBF24',
+  },
+  {
+    id: 'glitchlab',
+    afterLessonId: 21,
+    title: { nl: 'Glitch Lab', en: 'Glitch Lab' },
+    subtitle: { nl: 'Hack de code', en: 'Repair the system' },
+    goal: { nl: 'Hoofdletters, cijfers & leestekens', en: 'Caps, digits & punctuation' },
+    description: {
+      nl: 'Herstel verbindingen, onthoud korte codes uit je hoofd, corrigeer letter-glitches en open de eindkluis met 3 foutloze codes.',
+      en: 'Repair links, type brief codes from memory, fix letter glitches, and crack the final vault with 3 clean codes.',
+    },
+    accentHex: '#10B981',
+  },
+  {
+    id: 'comboforge',
+    afterLessonId: 24,
+    parentWorld: 'drakenkasteel',
+    title: { nl: 'Combo Forge', en: 'Combo Forge' },
+    subtitle: { nl: 'Smeed je uitrusting', en: 'Dragon Castle workshop' },
+    goal: { nl: 'Lastige letterovergangen', en: 'Tricky key transitions' },
+    description: {
+      nl: 'Vorm metaal met lettercombinaties, smeed het wapen met woorden en betover met een zin. Nauwkeurigheid bepaalt de kwaliteit.',
+      en: 'Heat metal with bigrams, forge weapons with words, and enchant with a sentence. Accuracy decides cosmetic quality.',
+    },
+    accentHex: '#F97316',
   },
 ];
 
@@ -151,5 +230,33 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     description: { nl: 'Voltooi alle 30 lessen.', en: 'Complete all 30 lessons.' },
     rewardLabel: { nl: '30/30 lessen', en: '30/30 lessons' },
     xpBonus: 500,
+  },
+  {
+    id: 'ghost_typist',
+    title: { nl: 'Ghost Typist', en: 'Ghost Typist' },
+    description: { nl: 'Voltooi Schaduwmissie zonder hints te gebruiken.', en: 'Clear Shadow Mission without using any hints.' },
+    rewardLabel: { nl: 'Stealth badge', en: 'Stealth badge' },
+    xpBonus: 220,
+  },
+  {
+    id: 'master_smith',
+    title: { nl: 'Meestersmid', en: 'Master Smith' },
+    description: { nl: 'Smeed een Meesterwerk of Legendarisch wapen in Combo Forge.', en: 'Forge a Masterwork or Legendary weapon in Combo Forge.' },
+    rewardLabel: { nl: 'Cosmetisch effect', en: 'Cosmetic aura' },
+    xpBonus: 180,
+  },
+  {
+    id: 'case_closed',
+    title: { nl: 'Meesterdetective', en: 'Master Detective' },
+    description: { nl: 'Los het mysterie op in Typedetective.', en: 'Solve the mystery in Type Detective.' },
+    rewardLabel: { nl: 'Zaak gesloten', en: 'Case closed' },
+    xpBonus: 180,
+  },
+  {
+    id: 'weekly_expedition',
+    title: { nl: 'Weekexpeditie voltooid', en: 'Weekly Expedition Clear' },
+    description: { nl: 'Voltooi alle 5 uitdagingen van de weekexpeditie.', en: 'Complete all 5 weekly expedition challenges.' },
+    rewardLabel: { nl: '260 XP bonus', en: '260 XP bonus' },
+    xpBonus: 260,
   },
 ];

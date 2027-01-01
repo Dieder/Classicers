@@ -198,7 +198,7 @@ export function Clever4EverSheet({
         <div className="flex items-center justify-between mb-1.5">
           <h3 className="font-display text-xs sm:text-sm font-bold text-zinc-100 flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-sm bg-zinc-400" />
-            Grijs <span className="font-normal text-[10px] text-zinc-300">(heel blok ≤ worp · 4× = kolompts · 3 tinten = 3× vos)</span>
+            Grijs <span className="font-normal text-[10px] text-zinc-300">(heel blok ≤ worp · 4× = kolompts · 3 tinten = 3× uil)</span>
           </h3>
           <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-zinc-950 text-zinc-100 border border-zinc-400/50">
             {scores.grey} pt

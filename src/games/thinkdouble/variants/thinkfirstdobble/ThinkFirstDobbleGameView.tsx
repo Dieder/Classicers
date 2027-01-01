@@ -666,7 +666,7 @@ export function PrettyGameView({
                         idx === 0 ? 'bg-amber-50 border-amber-300 font-semibold' : 'bg-white border-[#E4DAC7]'
                       }`}
                     >
-                      <span>#{idx + 1} {p.name} (🦊 {p.sheet.foxes}×{sc.lowest})</span>
+                      <span>#{idx + 1} {p.name} (🦉 {p.sheet.foxes}×{sc.lowest})</span>
                       <span className="font-mono font-bold">{sc.total} pt</span>
                     </div>
                   );

@@ -18,6 +18,10 @@ export function validateBoard(board: EncoreBoardData, level: EncoreLevelConfig):
   let starCount = 0;
   let goldenDieCount = 0;
   let diamondCount = 0;
+  let treasureCount = 0;
+  let explosionCount = 0;
+  let bonusJokerCount = 0;
+  let mysteryCount = 0;
   const startColors = new Set<EncoreColor>();
 
   for (let r = 0; r < board.cells.length; r++) {
@@ -36,6 +40,10 @@ export function validateBoard(board: EncoreBoardData, level: EncoreLevelConfig):
       if (cell.hasStar) starCount += 1;
       if (cell.hasGoldenDie) goldenDieCount += 1;
       if (cell.hasDiamond) diamondCount += 1;
+      if (cell.treasure) treasureCount += 1;
+      if (cell.hasExplosion) explosionCount += 1;
+      if (cell.hasBonusJoker) bonusJokerCount += 1;
+      if (cell.hasMystery) mysteryCount += 1;
     }
   }
 
@@ -95,6 +103,19 @@ export function validateBoard(board: EncoreBoardData, level: EncoreLevelConfig):
     errors.push(`Level ${level.id} (${level.ruleset}) must not contain v3 diamonds (got ${diamondCount})`);
   }
 
+  if (level.hasTreasures && treasureCount < 7) {
+    errors.push(`Level ${level.id} requires 7 treasures (got ${treasureCount})`);
+  }
+  if (level.hasExplosions && explosionCount !== 2) {
+    errors.push(`Level ${level.id} requires 2 explosion tiles (got ${explosionCount})`);
+  }
+  if (level.hasBonusJokers && bonusJokerCount !== 2) {
+    errors.push(`Level ${level.id} requires 2 bonus joker tiles (got ${bonusJokerCount})`);
+  }
+  if (level.hasMysteryTiles && mysteryCount !== 4) {
+    errors.push(`Level ${level.id} requires 4 mystery tiles (got ${mysteryCount})`);
+  }
+
   // Intersection validation
   const seenIntersections = new Set<string>();
   for (const inter of board.intersections) {
@@ -122,6 +143,10 @@ export function validateBoard(board: EncoreBoardData, level: EncoreLevelConfig):
     goldenDieCount,
     diamondCount,
     intersectionCount: board.intersections.length,
+    treasureCount,
+    explosionCount,
+    bonusJokerCount,
+    mysteryCount,
     reachableFromH: seen.size,
   };
 }
