@@ -3,13 +3,20 @@ import {
   applySilverExtraMove,
   commitDieMove,
   computeAreaScores,
+  continueAfterActive,
+  continueAfterPassive,
   createInitialGame,
   getBluePlusWhiteSum,
+  getCurrentControlPlayerIndex,
+  getFreeBonusTargets,
+  getPendingExtraPlayerIndices,
+  getRemainingExtraDice,
   getRoundBonusSpec,
   getSilverExtraTargets,
   getValidTargetsForDie,
   returnDieFromTray,
   rollDice,
+  startExtraDiePhase,
   startReturnDiePhase,
 } from './engine';
 import { getAvailableActions, getRoundsForPlayerCount, getSoloRank } from './types';
@@ -141,5 +148,103 @@ assert.equal(getSoloRank(120).label, 'Half as clever.');
 // 11. Sanity roll
 const rolled = rollDice(createInitialGame({ mode: 'solo', players: [{ id: 'p1', name: 'T' }], seed: 1 }));
 assert.equal(rolled.rollsLeft, 2);
+
+// 12. Extra-die mandatory gate & per-player control index (2 players)
+const eGame = createInitialGame({
+  mode: 'classic',
+  players: [
+    { id: 'p0', name: 'Alice', isAi: false },
+    { id: 'p1', name: 'Bob', isAi: false },
+  ],
+  seed: 99,
+});
+eGame.round = 2;
+eGame.players[0].sheet.actions.extraDie = { unlocked: 2, used: 0 };
+eGame.players[1].sheet.actions.extraDie = { unlocked: 1, used: 0 };
+eGame.rollsUsedThisTurn = 3;
+eGame.rollsLeft = 0;
+eGame.phase = 'postActive';
+eGame.dice = [
+  { id: 0, color: 'silver', value: 3, location: 'used' },
+  { id: 1, color: 'yellow', value: 2, location: 'tray' },
+  { id: 2, color: 'blue', value: 4, location: 'tray' },
+  { id: 3, color: 'green', value: 5, location: 'used' },
+  { id: 4, color: 'pink', value: 2, location: 'tray' },
+  { id: 5, color: 'white', value: 1, location: 'used' },
+];
+
+// Active player (Alice) proceeds to tray WITHOUT declining extra dice
+const afterSkipWithoutDecline = continueAfterActive(eGame, false);
+assert.equal(afterSkipWithoutDecline.phase, 'passiveOffer');
+assert.equal(afterSkipWithoutDecline.passivePlayerIndex, 1);
+
+// Passive player (Bob) clicks Extra Die -> control MUST stay on Bob (1), NOT snap back to Alice (0)!
+const bobExtra = startExtraDiePhase(afterSkipWithoutDecline);
+assert.equal(bobExtra.phase, 'extraDie');
+assert.equal(getCurrentControlPlayerIndex(bobExtra), 1, 'Control must stay on passive player Bob during extraDie');
+const bobPick = getValidTargetsForDie(bobExtra.players[1].sheet, bobExtra.dice[4], bobExtra.dice)[0];
+const afterBobExtra = commitDieMove(bobExtra, 4, bobPick);
+assert.equal(afterBobExtra.phase, 'passiveOffer', 'Returns to passiveOffer after Bob uses extra die before tray pick');
+
+// Bob still has to pick his passive tray die (pick pink 2)
+const bobTrayPick = getValidTargetsForDie(afterBobExtra.players[1].sheet, afterBobExtra.dice[1], afterBobExtra.dice)[0];
+const afterBobPassive = commitDieMove(afterBobExtra, 1, bobTrayPick);
+
+// Bob spent his extra die, so game MUST pause in postTurnExtraPhase for Alice (NOT advance turn!)
+assert.equal(afterBobPassive.phase, 'postPassive', 'Must NOT advance while Alice still has extra dice');
+assert.equal(afterBobPassive.postTurnExtraPhase, true);
+assert.equal(getCurrentControlPlayerIndex(afterBobPassive), 0, 'Alice must get control for remaining extra dice');
+assert.deepEqual(getPendingExtraPlayerIndices(afterBobPassive), [0]);
+// Die #4 was used by Bob, so Alice MUST still be able to use die #4 as her extra die!
+assert.ok(getRemainingExtraDice(afterBobPassive, 0).some((d) => d.id === 4), 'Alice can still use die #4 even though Bob used it');
+
+// Alice explicitly declines -> NOW turn advances to Bob!
+const afterAliceDecline = continueAfterPassive(afterBobPassive);
+assert.equal(afterAliceDecline.activePlayerIndex, 1, 'Turn advances only after ALL players used or declined extra dice');
+assert.equal(afterAliceDecline.postTurnExtraPhase, false);
+
+// 13. Explicit decline in postActive prevents re-prompting active player after passive
+const eGame2 = createInitialGame({
+  mode: 'classic',
+  players: [
+    { id: 'p0', name: 'Alice', isAi: false },
+    { id: 'p1', name: 'Bob', isAi: false },
+  ],
+  seed: 100,
+});
+eGame2.players[0].sheet.actions.extraDie = { unlocked: 1, used: 0 };
+eGame2.players[1].sheet.actions.extraDie = { unlocked: 0, used: 0 };
+eGame2.rollsUsedThisTurn = 3;
+eGame2.rollsLeft = 0;
+eGame2.phase = 'postActive';
+eGame2.dice = [
+  { id: 0, color: 'silver', value: 3, location: 'used' },
+  { id: 1, color: 'yellow', value: 2, location: 'tray' },
+  { id: 2, color: 'blue', value: 4, location: 'tray' },
+  { id: 3, color: 'green', value: 5, location: 'used' },
+  { id: 4, color: 'pink', value: 2, location: 'tray' },
+  { id: 5, color: 'white', value: 1, location: 'used' },
+];
+const afterExplicitDecline = continueAfterActive(eGame2, true);
+const bobOnlyPick = getValidTargetsForDie(afterExplicitDecline.players[1].sheet, afterExplicitDecline.dice[1], afterExplicitDecline.dice)[0];
+const afterBobOnly = commitDieMove(afterExplicitDecline, 1, bobOnlyPick);
+assert.equal(afterBobOnly.activePlayerIndex, 1, 'Advancing immediately when active explicitly declined and passive has 0 extra dice');
+
+// 14. freeBonus targets respect passive/extra player (NOT always active player 0)
+const fbGame = createInitialGame({
+  mode: 'classic',
+  players: [
+    { id: 'p0', name: 'Alice', isAi: false },
+    { id: 'p1', name: 'Bob', isAi: false },
+  ],
+  seed: 101,
+});
+fbGame.players[0].sheet.pink[0] = 6; // Alice has pink slot 0 filled
+fbGame.phase = 'freeBonus';
+fbGame.passivePlayerIndex = 1;
+fbGame.extraDiePlayerIndex = 1;
+fbGame.bonusQueue = [{ id: 'test-b', source: 'Test', effect: { kind: 'freePink', label: 'Gratis Roze' } }];
+const fbTargets = getFreeBonusTargets(fbGame);
+assert.equal(fbTargets[0].slotIndex, 0, 'Bob freePink bonus must target Bob slot 0, not Alice slot 1');
 
 console.log('ALL OFFICIAL DOPPELT SO CLEVER PDF TESTS PASSED ✅');

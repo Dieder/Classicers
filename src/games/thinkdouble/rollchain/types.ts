@@ -132,6 +132,12 @@ export interface CleverState {
   pendingSilverMarks: PendingSilverMark[];
   /** Dice IDs already used via Extra Die action by the current player this turn/round */
   extraUsedDiceIdsThisRound: number[];
+  /** Per-player dice IDs already used via Extra Die action during this turn */
+  extraUsedDiceByPlayer?: Record<string, number[]>;
+  /** Player IDs that explicitly declined using extra dice for the remainder of this turn */
+  extraDeclinedPlayerIds?: string[];
+  /** True once regular passive picks are complete and we are gating turn advance on pending extra dice */
+  postTurnExtraPhase?: boolean;
   bonusQueue: BonusQueueItem[];
   roundBonusClaimed: Record<string, boolean>;
   lastRoundBonusLabel: string;
