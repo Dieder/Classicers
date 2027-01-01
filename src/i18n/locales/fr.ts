@@ -481,5 +481,20 @@ export const FR: LocaleBundle = {
       ],
       aiNote: 'Inclut 4 circuits 3D, 6 livrées (#1–#6), 3 caméras et un guide visuel illustré.',
     },
+    rifrijk: {
+      title: 'Royaume du Récif',
+      subtitle: 'Prototype 1.1 · 45 tuiles · Piste 0–60',
+      players: '2–4 joueurs',
+      duration: '45–90 min',
+      difficultyLabel: 'Jeu de société stratégique',
+      description:
+        'Gérez votre propre réserve marine sur un plateau hexagonal partagé. Explorez des habitats, cultivez 4 types de corail, attirez 10 espèces de poissons et protégez votre récif contre les dangers et les filets perdus.',
+      rules: [
+        'Effectuez 2 actions par tour : Explorer, Récolter, Construire, Attirer/réserver des poissons, Cartes action, Retirer un danger, Réparer ou Échanger.',
+        'Offre ouverte (v1.1) : 2× Eau libre + 2× Récif profond à côté de 36 tuiles face cachée.',
+        'Fin au 7e poisson attiré ou pile vide. Piste de score 0–60 corrigée et marqueurs de danger 01–20.',
+      ],
+      aiNote: '2–4 joueurs (humains ou IA) avec règles complètes Prototype 1.1.',
+    },
   },
 };

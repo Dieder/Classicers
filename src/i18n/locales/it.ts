@@ -481,5 +481,20 @@ export const IT: LocaleBundle = {
       ],
       aiNote: 'Include 4 circuiti 3D, 6 livree (#1–#6), 3 telecamere e guida visiva.',
     },
+    rifrijk: {
+      title: 'Regno della Barriera',
+      subtitle: 'Prototipo 1.1 · 45 tessere · Tracciato 0–60',
+      players: '2–4 giocatori',
+      duration: '45–90 min',
+      difficultyLabel: 'Gioco da tavolo strategico',
+      description:
+        'Gestisci la tua riserva marina su una plancia esagonale condivisa. Esplora habitat, coltiva 4 tipi di corallo, attira 10 specie di pesci e proteggi la barriera da pericoli e reti perse.',
+      rules: [
+        'Esegui 2 azioni per turno: Esplora, Raccogli corallo, Costruisci, Attira/prenota pesci, Carte azione, Rimuovi pericolo, Ripara o Scambia.',
+        'Offerta scoperta (v1.1): 2× Mare aperto + 2× Barriera profonda accanto a 36 tessere coperte.',
+        'Fine al 7° pesce attirato o mazzo esaurito. Tracciato 0–60 corretto e segnalini pericolo 01–20.',
+      ],
+      aiNote: '2–4 giocatori (umani o bot IA) con regole complete Prototipo 1.1.',
+    },
   },
 };

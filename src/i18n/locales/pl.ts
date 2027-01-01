@@ -481,5 +481,20 @@ export const PL: LocaleBundle = {
       ],
       aiNote: 'Zawiera 4 tory 3D, 6 malowań (#1–#6), 3 kamery i wizualny poradnik.',
     },
+    rifrijk: {
+      title: 'Królestwo Rafy',
+      subtitle: 'Prototyp 1.1 · 45 kafelków · Tor 0–60',
+      players: '2–4 graczy',
+      duration: '45–90 min',
+      difficultyLabel: 'Strategiczna gra planszowa',
+      description:
+        'Zarządzaj własnym rezerwatem morskim na wspólnej heksagonalnej planszy oceanu. Odkrywaj siedliska, hoduj 4 rodzaje koralowców, przyciągaj 10 gatunków ryb i chroń rafę przed zagrożeniami.',
+      rules: [
+        'Wykonaj 2 akcje w turze: Odkrywaj, Zbieraj koralowce, Buduj, Przyciągaj/rezerwuj ryby, Karty akcji, Usuwaj zagrożenia, Naprawiaj lub Wymieniaj.',
+        'Otwarta oferta (v1.1): 2× Otwarte wody + 2× Głęboka rafa obok 36 zakrytych kafelków.',
+        'Koniec po 7. rybie lub wyczerpaniu stosu. Poprawiony tor punktów 0–60 i znaczniki zagrożeń 01–20.',
+      ],
+      aiNote: '2–4 graczy (ludzie lub boty AI) z pełnymi zasadami Prototyp 1.1.',
+    },
   },
 };

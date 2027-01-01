@@ -495,5 +495,20 @@ export const EN: LocaleBundle = {
       ],
       aiNote: 'Play solo vs bots, local hotseat, or open a public/private online table for 2–6 players.',
     },
+    rifrijk: {
+      title: 'Reef Realm',
+      subtitle: 'Prototype 1.1 · 45 hex tiles · 0–60 track',
+      players: '2–4 players',
+      duration: '45–90 min',
+      difficultyLabel: 'Strategic board game',
+      description:
+        'Manage your own marine reserve on a shared hexagonal ocean board. Explore habitats, cultivate 4 coral types, attract 10 fish species, and protect your reef from hazards and lost fishing nets.',
+      rules: [
+        'Take 2 actions per turn: Explore, Collect coral, Build coral, Attract or reserve fish, Draw/play action cards, Remove hazard, Repair coral, or Trade 2→1.',
+        'Open discovery offer (v1.1): 2× Open water + 2× Deep reef beside a 36-tile deck. At end of each round, 3 (2–3p) or 4 (4p) deck tiles are discarded.',
+        'Game ends when someone attracts their 7th fish or the tile deck empties. Score fish, bonuses, diversity, largest reef, rare fish, and penalties.',
+      ],
+      aiNote: 'Play with 2–4 players (human or AI bots), featuring a corrected 0–60 serpentine scoreboard and hazard markers 01–20.',
+    },
   },
 };

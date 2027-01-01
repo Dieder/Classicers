@@ -31,7 +31,8 @@ export type GameType =
   | 'heat'
   | 'chickenpanic'
   | 'typequest'
-  | 'camelderby';
+  | 'camelderby'
+  | 'rifrijk';
 export type Difficulty = 'easy' | 'medium' | 'hard';
 export type RoomVisibility = 'public' | 'invite';
 export type RoomStatus = 'waiting' | 'playing' | 'finished' | 'abandoned';

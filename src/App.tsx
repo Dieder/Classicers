@@ -43,6 +43,8 @@ import { HeatRulesModal } from './games/fcr/FcrRulesModal';
 import { ChickenPanicGame } from './games/chickenpanic/ChickenPanicGame';
 import { TypeQuestGame } from './games/typequest/TypeQuestGame';
 import { CamelDerbyGame } from './games/camelderby/CamelDerbyGame';
+import { RifrijkGame } from './games/rifrijk/RifrijkGame';
+import { RifrijkRulesModal } from './games/rifrijk/RifrijkRulesModal';
 import type {
   GameMode as CamelGameMode,
   MatchFormat as CamelMatchFormat,
@@ -91,7 +93,8 @@ function isUnifiedLobbyGame(gameType: GameType): boolean {
     gameType === 'catan' ||
     gameType === 'carcassonne' ||
     gameType === 'pool' ||
-    gameType === 'camelderby'
+    gameType === 'camelderby' ||
+    gameType === 'rifrijk'
   );
 }
 
@@ -566,7 +569,8 @@ function ParlorApp() {
       session?.gameType === 'heat' ||
       session?.gameType === 'chickenpanic' ||
       session?.gameType === 'typequest' ||
-      session?.gameType === 'camelderby');
+      session?.gameType === 'camelderby' ||
+      session?.gameType === 'rifrijk');
 
   return (
     <div className={isFullBleedGame ? 'h-screen overflow-hidden flex flex-col bg-[#0E1713] text-[#17201C]' : 'min-h-screen flex flex-col bg-[#F4F2EC] text-[#17201C]'}>
@@ -721,6 +725,12 @@ function ParlorApp() {
               onJoinRoom={(id) => void openAndJoinRoom(id)}
               onCreateRoom={(opts) => void handleCreateDirectRoom('pool', opts)}
               creatingRoom={creatingRoom}
+              onBack={handleLeaveGame}
+            />
+          ) : session.gameType === 'rifrijk' ? (
+            <RifrijkGame
+              user={user}
+              initialPlayers={session.kind === 'ai' ? (session.yahtzeePlayers ?? 3) : 3}
               onBack={handleLeaveGame}
             />
           ) : session.gameType === 'carcassonne' ? (
@@ -1129,6 +1139,14 @@ function ParlorApp() {
         if (rulesGame.id === 'heat') {
           return (
             <HeatRulesModal
+              open
+              onClose={() => setRulesGame(null)}
+            />
+          );
+        }
+        if (rulesGame.id === 'rifrijk') {
+          return (
+            <RifrijkRulesModal
               open
               onClose={() => setRulesGame(null)}
             />

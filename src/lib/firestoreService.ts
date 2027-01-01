@@ -105,6 +105,7 @@ export function getInitialStateForGame(gameType: GameType): AnyRoomState {
     case 'blockdrop':
     case 'chickenpanic':
     case 'typequest':
+    case 'rifrijk':
       return {
         dice: [1, 2, 3, 4, 5],
         held: [false, false, false, false, false],

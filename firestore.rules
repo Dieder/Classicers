@@ -41,7 +41,7 @@ service cloud.firestore {
     }
 
     function isValidGameType(gt) {
-      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee', 'encore', 'catan', 'carcassonne', 'breakout', 'pacman', 'suko', 'spaceinvaders', 'galaga', 'petch', 'bookworm', 'blockdrop', 'pool', 'hearts', 'oldmaid', 'paodekuai', 'guandan', 'heat', 'chickenpanic', 'typequest', 'camelderby'];
+      return gt in ['tictactoe', 'chess', 'mastermind', 'yahtzee', 'encore', 'catan', 'carcassonne', 'breakout', 'pacman', 'suko', 'spaceinvaders', 'galaga', 'petch', 'bookworm', 'blockdrop', 'pool', 'hearts', 'oldmaid', 'paodekuai', 'guandan', 'heat', 'chickenpanic', 'typequest', 'camelderby', 'rifrijk'];
     }
 
     function isValidRoomGameType(gt) {

@@ -458,6 +458,25 @@ export const GAME_CATALOG: GameCatalogItem[] = [
     aiNote: 'Play solo vs bots, local hotseat, or open a public/private online table for 2–6 players.',
     category: 'boardgame',
   },
+  {
+    id: 'rifrijk',
+    title: 'Rifrijk',
+    subtitle: 'Prototype 1.1 · 45 tegels · 0–60 scorespoor',
+    players: '2–4 players',
+    duration: '45–90 min',
+    difficultyLabel: 'Strategisch bordspel',
+    image: '/assets/aistudio/tegels1_01134fe4.jpeg',
+    imagePosition: 'object-center',
+    description:
+      'Beheer je eigen zeereservaat op een gezamenlijk zeshoekig oceaanbord. Ontdek nieuwe gebieden, bouw 4 koraalsoorten, trek 10 vissoorten aan en bescherm je rif tegen gevaren en verloren visnetten.',
+    rules: [
+      'Voer elke beurt 2 acties uit: Verkennen, Koraal verzamelen, Bouwen, Vis aantrekken/reserveren, Actiekaarten, Gevaar bestrijden, Herstellen of Ruilen.',
+      'Open ontdekaanbod (v1.1): 2× Open water + 2× Diep rif open naast 36 gedekte tegels. Na elke ronde worden 3 (2–3p) of 4 (4p) gedekte tegels afgelegd.',
+      'Spel eindigt bij de 7e aangetrokken vis of lege gedekte tegelstapel. Win met basisvispunten, bonussen, diversiteit, grootste rif en minste schade.',
+    ],
+    aiNote: 'Speel met 2–4 spelers (mens of AI-bots), inclusief correct genummerd 0–60 scorespoor en genummerde gevaarmarkers 01–20.',
+    category: 'boardgame',
+  },
 ];
 
 export function getGameById(id: GameType): GameCatalogItem {

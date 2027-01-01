@@ -481,5 +481,20 @@ export const ES: LocaleBundle = {
       ],
       aiNote: 'Incluye 4 circuitos 3D, 6 colores (#1–#6), 3 cámaras y guía visual ilustrada.',
     },
+    rifrijk: {
+      title: 'Reino del Arrecife',
+      subtitle: 'Prototipo 1.1 · 45 losetas · Pista 0–60',
+      players: '2–4 jugadores',
+      duration: '45–90 min',
+      difficultyLabel: 'Juego de mesa estratégico',
+      description:
+        'Gestiona tu propia reserva marina en un tablero hexagonal compartido. Explora hábitats, cultiva 4 tipos de coral, atrae 10 especies de peces y protege tu arrecife de peligros y redes perdidas.',
+      rules: [
+        'Realiza 2 acciones por turno: Explorar, Recolectar coral, Construir, Atraer/reservar peces, Cartas de acción, Quitar peligro, Reparar o Intercambiar.',
+        'Oferta abierta (v1.1): 2× Agua abierta + 2× Arrecife profundo junto a 36 losetas boca abajo.',
+        'Finaliza con el 7º pez atraído o el mazo vacío. Marcador 0–60 corregido y fichas de peligro 01–20.',
+      ],
+      aiNote: '2–4 jugadores (humanos o bots IA) con reglas completas Prototipo 1.1.',
+    },
   },
 };

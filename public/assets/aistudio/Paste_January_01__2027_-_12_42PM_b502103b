@@ -1,0 +1,689 @@
+# RIFRIJK
+
+## Volledig spelregelboek — Prototypeversie 1.1
+
+**2–4 spelers · vanaf 10 jaar · ongeveer 45–90 minuten (afhankelijk van spelersaantal en speelstijl)**
+
+Dit document is de **enige autoritatieve regelspecificatie** voor prototype 1.1.  
+Alle teksten op fysieke onderdelen (tegels, kaarten, scorebord) die hiervan afwijken, worden genegeerd.  
+Dit regelboek gaat altijd vóór.
+
+**Belangrijke wijzigingen t.o.v. 1.0**
+- Visnetten verschijnen bij voorkeur op een eigen bebouwde tegel zonder bestaand Visnet.
+- Speleinde: zevende aangetrokken vis **of** lege gedekte oceaantegelstapel (met automatisch afleggen na iedere ronde).
+- Open ontdekaanbod van 2× Open water + 2× Diep rif.
+- 60 schademarkers (was 20).
+- De oude eindvoorwaarde “veertigste tegel ontdekt” is vervallen.
+
+De rest van de 1.0-regels blijft van kracht tenzij hier expliciet anders staat.
+
+---
+
+# 1. Het verhaal
+
+Onder het heldere water ligt een oceaan vol mogelijkheden. Kleine stukken koraal kunnen uitgroeien tot prachtige riffen, waar steeds meer vissen een thuis vinden.
+
+Jullie beheren ieder een eigen zeereservaat. Vanuit een klein startrif ontdekken jullie nieuwe gebieden: ondiepe riffen, zeewierbossen, grotten, scheepswrakken en de diepere zee.
+
+Door koraal te laten groeien, maak je geschikte leefgebieden voor vissen. Een eenvoudig rif trekt gewone soorten aan. Een rijk en gevarieerd rif kan ook bijzondere vissen en zeldzame bezoekers huisvesten.
+
+Maar niet ieder gebied is veilig. Murenen, haaien en andere zeedieren kunnen het aantrekken van vissen bemoeilijken. Achtergelaten visnetten beschadigen bovendien het koraal.
+
+Bouw, ontdek, bescherm en herstel. Wie aan het einde het meest waardevolle reservaat heeft, wint.
+
+*De dieren en hun effecten zijn spelmechanismen, geen volledige weergave van echte ecosystemen.*
+
+---
+
+# 2. Doel van het spel
+
+**Verzamel de meeste punten.**
+
+Belangrijkste bron: aangetrokken vissen  
+- Gewone vissen: **2–4** punten  
+- Bijzondere vissen: **5–7** punten  
+- Zeldzame vissen: **9–11** punten  
+
+Daarnaast punten voor:  
+- Eindbonussen op viskaarten  
+- Koraaldiversiteit (3 of 4 verschillende gezonde kleuren)  
+- Grootste gezonde rif  
+- Meeste zeldzame vissen  
+- Succesvol verwijderde Visnetten (via de actiekaart)  
+
+Minpunten voor:  
+- Beschadigd koraal  
+- Achtergebleven Visnetten  
+
+**Koraal in je losse voorraad levert geen punten op.**
+
+---
+
+# 3. Benodigdheden
+
+## 3.1 Tegels
+
+| Onderdeel                    | Aantal |
+|-----------------------------|--------|
+| Centrale oceaanstarttegel   | 1      |
+| Persoonlijke startrif-tegels| 4      |
+| Ondiep rif                  | 10     |
+| Diep rif                    | 6      |
+| Zeewierbos                  | 6      |
+| Open water                  | 6      |
+| Grot / spleet               | 4      |
+| Scheepswrak                 | 4      |
+| Stromingsroute              | 4      |
+| **Ontdekbare oceaantegels** | **40** |
+| **Totaal tegels**           | **45** |
+
+Gebruik **zeshoekige tegels**.
+
+## 3.2 Koraal
+
+| Soort                | Aantal |
+|----------------------|--------|
+| Rood vertakt koraal  | 15     |
+| Blauw steenkoraal    | 15     |
+| Geel hersenkoraal    | 15     |
+| Paars waaierkoraal   | 15     |
+| **Totaal**           | **60** |
+
+Iedere kleur heeft een herkenbaar symbool.
+
+## 3.3 Viskaarten (36)
+
+| Viskaart            | Aantal | Basispunten | Categorie  |
+|---------------------|--------|-------------|------------|
+| Clownvis            | 6      | 2           | Gewoon     |
+| Doktersvis          | 4      | 3           | Gewoon     |
+| Kardinaalbaars      | 4      | 3           | Gewoon     |
+| Vlindervis          | 4      | 4           | Gewoon     |
+| Papegaaivis         | 3      | 5           | Bijzonder  |
+| Zeepaardje          | 3      | 6           | Bijzonder  |
+| Mandarijnvis        | 3      | 6           | Bijzonder  |
+| Koraalduivel        | 3      | 7           | Bijzonder  |
+| Pygmee-zeepaardje   | 3      | 9           | Zeldzaam   |
+| Adelaarsrog         | 3      | 11          | Zeldzaam   |
+
+**18 gewone · 12 bijzondere · 6 zeldzame**
+
+## 3.4 Actiekaarten (30)
+
+| Actiekaart       | Aantal |
+|------------------|--------|
+| Rifherstel       | 6      |
+| Beschermde Zone  | 6      |
+| Planktonbloei    | 6      |
+| Sterke Stroming  | 6      |
+| Net Verwijderen  | 6      |
+
+## 3.5 Gevaarkaarten (20)
+
+| Gevaar              | Aantal |
+|---------------------|--------|
+| Mureen in de spleet | 4      |
+| Sidderaal           | 4      |
+| Inktwolk            | 4      |
+| Rifhaai             | 4      |
+| Verloren Visnet     | 4      |
+
+## 3.6 Overige onderdelen
+
+| Onderdeel                 | Aantal          | Gebruik                                      |
+|---------------------------|-----------------|----------------------------------------------|
+| Spelersborden             | 4               | Voorraad, hand, aangetrokken vissen          |
+| Overzichtskaarten         | 4               | Acties + beurtvolgorde + aflegsnelheid       |
+| Eigendomsmarkers          | 44 (11 per speler) | Eigendom van oceaantegels                 |
+| Schademarkers             | **60**          | Op beschadigd koraal                         |
+| Genummerde gevaarmarkers  | 20              | Koppeling gevaar ↔ tegel                     |
+| Beschermingsmarkers       | 4               | Eén actieve Beschermde Zone per speler       |
+| Scoremarkers              | 4               | Eindscore                                    |
+| +60-puntenfiches          | 4               | Scores > 60                                  |
+| Startspelerfiche          | 1               | Start van de ronde                           |
+| Scorespoor                | 1               | 0–60 correct genummerd                       |
+| Spelregelboek             | 1               | Dit document                                 |
+
+**Waarom eigendomsmarkers?** Het bord is gezamenlijk, maar ieder beheert een eigen reservaat.
+
+---
+
+# 4. Belangrijke begrippen
+
+- **Reservaat** — Alle tegels van jou (incl. persoonlijk startrif).
+- **Losse voorraad** — Koraalfiches op je spelersbord die nog niet gebouwd zijn.
+- **Gebouwd koraal** — Koraalfiches die op jouw tegels liggen.
+- **Gezond koraal** — Gebouwd koraal zonder schademarker.
+- **Beschadigd koraal** — Gebouwd koraal met schademarker.
+- **Vislocatie** — De tegel waarop een aangetrokken vis woont.
+- **Aangrenzend** — Twee tegels delen een **volledige zijde**. Alleen een hoek telt niet.
+- **Ronde** — Iedere speler heeft één beurt gehad (beginnend bij de startspeler).
+- **Beurt** — Een speler voert twee acties uit.
+- **Actief gevaar** — Een gevaarkaart die aan een tegel is gekoppeld en nog niet verwijderd of verlopen is.
+- **Open ontdekaanbod** — De vier open tegels (2× Open water + 2× Diep rif) naast de gedekte stapel.
+
+---
+
+# 5. Het bord en jouw reservaat
+
+- Alle spelers bouwen aan **dezelfde oceaan**.
+- Centrale starttegel is **neutraal**.
+- Iedere speler heeft een eigen startrif tegen de centrale tegel.
+- Nieuwe tegels krijgen de eigendomsmarker van de ontdekker.
+- Je mag **alleen** koraal bouwen en vissen aantrekken op **eigen** tegels.
+- Je mag gevaren bestrijden op eigen **én** andermans tegels.
+- Je mag **niet** bouwen op de centrale neutrale tegel.
+- **Maximum per tegel:** 4 koraalfiches + 1 aangetrokken vis.
+- Gevaar- of beschermingsmarkers nemen geen koraal- of visplaats in.
+- Maximum 10 ontdekte oceaantegels naast je startrif.
+
+---
+
+# 6. Voorbereiding
+
+1. Leg de centrale oceaanstarttegel in het midden.
+2. Iedere speler kiest een kleur en neemt:
+   - 1 spelersbord
+   - 1 overzichtskaart
+   - 1 scoremarker
+   - 11 eigendomsmarkers
+   - 1 beschermingsmarker
+   - 1 persoonlijke startrif-tegel
+3. Plaats de startriffen met een zijde tegen de centrale tegel, zo gelijkmatig mogelijk.
+4. Iedere speler neemt 1 rood + 1 blauw koraal → **losse voorraad**.
+5. Iedere speler krijgt 1 Clownvis (hand). Deze is nog **niet** aangetrokken.
+6. Schud de overige viskaarten. Leg 3 open als **vismarkt**.
+7. Schud de actiekaarten. Geef iedereen 1 kaart; rest = trekstapel.
+8. Schud de 20 gevaarkaarten tot een aparte trekstapel.
+9. **Open ontdekaanbod (nieuw in 1.1):**
+   - Neem vóór het schudden 2× Open water + 2× Diep rif uit de 40 tegels.
+   - Leg deze 4 tegels **open** naast de toekomstige stapel.
+   - Schud de overige 36 tegels tot een **gedekte oceaantegelstapel**.
+10. Leg algemene koraalvoorraad + alle markers klaar.
+11. Kies willekeurig de startspeler (startspelerfiche wisselt niet).
+
+---
+
+# 7. Spelverloop
+
+### Beurtstructuur
+
+**Stap 1 — Verwijder verlopen tijdelijke effecten**  
+Aan het begin van je beurt verwijder je effecten die jij hebt veroorzaakt en die duren tot het begin van je **volgende** beurt:  
+- Sidderaal  
+- Inktwolk  
+- Beschermde Zone  
+
+**Stap 2 — Voer twee acties uit**  
+Je mag dezelfde actie twee keer kiezen.
+
+| Actie              | Effect                                      |
+|--------------------|---------------------------------------------|
+| Verkennen          | Nieuwe tegel + bonus (+ eventueel gevaar)   |
+| Koraal verzamelen  | 2 koraalfiches nemen                        |
+| Bouwen             | Max. 2 koraalfiches plaatsen                |
+| Vis aantrekken     | Geschikte vis laten wonen                   |
+| Vis reserveren     | Vis uit markt in hand nemen                 |
+| Actiekaart trekken | 1 actiekaart nemen                          |
+| Actiekaart spelen  | 1 actiekaart uitvoeren                      |
+| Gevaar bestrijden  | 1 actief gevaar verwijderen                 |
+| Koraal herstellen  | 1 beschadigd koraal herstellen              |
+| Ruilen             | 2 gelijke koralen → 1 andere kleur          |
+| Passen             | Niets doen                                  |
+
+**Stap 3 — Handlimieten controleren**  
+- Max. **3** gereserveerde viskaarten  
+- Max. **5** actiekaarten  
+
+Overtollige vissen → onderop de visstapel (volgorde naar keuze).  
+Overtollige actiekaarten → aflegstapel.
+
+Daarna is de volgende speler aan de beurt.
+
+### Einde van een ronde (nieuw in 1.1)
+
+Nadat iedereen een beurt heeft gehad:
+
+1. **Race-eindvoorwaarde controleren**  
+   Heeft iemand deze ronde zijn 7e vis aangetrokken? → Dit was de laatste ronde → eindtelling.
+
+2. **Gedekte stapel controleren**  
+   Is de gedekte oceaantegelstapel tijdens deze ronde leeggeraakt? → Dit was de laatste ronde → eindtelling.
+
+3. **Automatisch afleggen** (alleen als het spel nog niet eindigt)
+
+   | Spelers | Af te leggen tegels |
+   |---------|---------------------|
+   | 2       | 3                   |
+   | 3       | 3                   |
+   | 4       | 4                   |
+
+   Zijn er minder tegels over? Leg alle resterende af.  
+   Afgelegde tegels:  
+   - worden **niet** geplaatst  
+   - krijgen **geen** eigenaar  
+   - geven **geen** bonus  
+   - veroorzaken **geen** gevaar  
+   - komen **nooit** terug
+
+4. **Opnieuw controleren**  
+   Is de gedekte stapel door het afleggen leeg? → Dit was de laatste ronde → eindtelling.  
+   Anders → volgende ronde.
+
+---
+
+# 8. Alle spelersacties
+
+## 8.1 Verkennen (aangepast in 1.1)
+
+Kies **één** van deze twee opties:
+
+1. Neem 1 tegel uit het **open ontdekaanbod**, **of**
+2. Trek de bovenste tegel van de **gedekte** oceaantegelstapel.
+
+Plaats de tegel met een volledige zijde tegen een **eigen** tegel.  
+Leg je eigendomsmarker erop.  
+Voer de ontdekbonus uit.  
+Trek daarna (indien vereist) 1 gevaarkaart.
+
+**Plaatsingsregels**
+- Geen overlapping.
+- Tegel mag gedraaid worden.
+- Geen verplichte aansluiting van afbeeldingen of dieptes.
+- Mag tegen andermans tegel aan, zolang ook een zijde met eigen tegel deelt.
+- Max. 10 ontdekte oceaantegels naast je startrif.
+- Als je reservaat volledig is ingesloten → je mag niet Verkennen.
+
+**Open aanbod wordt nooit aangevuld.**  
+Als de gedekte stapel leeg is, mag je in de resterende beurten van de laatste ronde nog uit het open aanbod nemen.  
+Is ook dat leeg → Verkennen is niet meer mogelijk.
+
+## 8.2 Koraal verzamelen
+Neem max. 2 koraalfiches naar keuze uit de algemene voorraad (zelfde of verschillende kleuren).  
+Leg ze in je losse voorraad.  
+Op = die kleur kan niet meer.
+
+## 8.3 Bouwen
+Verplaats max. 2 koraalfiches uit je losse voorraad naar eigen tegels (zelfde of verschillende tegels).  
+- Max. 4 koraal per tegel.  
+- Geen nieuw koraal op een tegel met **actief Visnet**.  
+- Geplaatst koraal mag niet meer verplaatst worden.
+
+## 8.4 Vis aantrekken
+Kies 1 vis (uit open markt **of** uit je gereserveerde hand).  
+Kies 1 eigen tegel als vislocatie.  
+Voorwaarden (allemaal op **diezelfde** tegel of volgens habitatregel):
+
+1. Nog geen vis op de tegel.
+2. Alle koraalvoorwaarden aanwezig (gezond).
+3. Alle habitatvoorwaarden kloppen.
+4. Geen gevaar dat plaatsing verbiedt.
+
+Koraal wordt **niet** betaald of verwijderd.  
+Aangetrokken vis blijft liggen, ook als later voorwaarden wegvallen.
+
+**Habitatregel:** vereiste habitat mag op de vislocatie zelf **of** op een direct aangrenzende **eigen** tegel liggen. Andermans habitat telt niet.
+
+Markt aanvullen tot 3 zodra je een kaart uit de markt neemt.
+
+## 8.5 Vis reserveren
+Neem 1 open viskaart uit de markt in je hand.  
+Markt direct aanvullen.  
+Max. 3 gereserveerde vissen.  
+Levert nog geen punten.
+
+## 8.6 Actiekaart trekken
+Trek 1 kaart. Stapel leeg → schud aflegstapel.  
+Geen kaarten meer → actie niet mogelijk.
+
+## 8.7 Actiekaart spelen
+Speel 1 kaart uit je hand en voer het effect volledig uit.  
+Kost 1 van je 2 acties.  
+Beschermde Zone blijft zichtbaar liggen zolang actief.
+
+## 8.8 Gevaar bestrijden
+Verwijder 1 actief gevaar (eigen of andermans tegel).  
+Geen kosten.  
+Visnet verwijderen herstelt **geen** schade.
+
+## 8.9 Koraal herstellen
+Verwijder 1 schademarker van 1 eigen koraalfiche.  
+Alleen mogelijk als er **geen actief Visnet** meer op die tegel ligt (of Beschermde Zone de blokkering onderdrukt).
+
+## 8.10 Ruilen
+Lever 2 losse koraalfiches van dezelfde kleur in.  
+Neem 1 los koraalfiche van een andere kleur.  
+Gebouwd koraal mag niet.
+
+---
+
+# 9. Alle veertig oceaantegels
+
+| Nummers | Type          | Aantal | Ontdekbonus                                      | Gevaar? |
+|---------|---------------|--------|--------------------------------------------------|---------|
+| 01–10   | Ondiep rif    | 10     | 1 koraal naar keuze                              | Nee     |
+| 11–16   | Diep rif      | 6      | Bovenste viskaart bekijken → boven of onder terug| Ja      |
+| 17–22   | Zeewierbos    | 6      | 1 paars **of** geel koraal                       | Nee     |
+| 23–28   | Open water    | 6      | Geen                                             | Ja      |
+| 29–32   | Grot / spleet | 4      | Geen                                             | Ja      |
+| 33–36   | Scheepswrak   | 4      | 1 actiekaart trekken                             | Nee     |
+| 37–40   | Stromingsroute| 4      | 1 koraal bouwen **of** 1 koraal nemen            | Nee     |
+
+- Startrif telt als **Ondiep rif** (geen bonus).
+- Bonus geldt **alleen bij ontdekken**.
+
+---
+
+# 10. Hoe gevaren verschijnen
+
+Trek 1 gevaarkaart **na** de ontdekbonus bij:  
+Diep rif · Open water · Grot / spleet.
+
+**Plaatsing**
+- Standaard: op de zojuist ontdekte tegel.
+- **Uitzondering Mureen:** als je een aangrenzende eigen Grot / spleet hebt, verschijnt de Mureen daar (bij meerdere: jij kiest).
+- **Uitzondering Visnet (1.1):** zie §11.5.
+
+Koppel met genummerde marker. Noteer bij tijdelijke effecten de veroorzaker.
+
+Stapel leeg → schud afgelegde kaarten.  
+Alle gevaren actief op het bord → geen nieuw gevaar.
+
+---
+
+# 11. Alle gevaarkaarten
+
+## 11.1 Mureen in de spleet (blijvend)
+- Geen nieuwe **gewone** vis op deze tegel.
+- Bestaande gewone vis: −2 punten (niet onder 0).
+- Bijzondere & zeldzame vissen ongemoeid.
+- Beschadigt geen koraal.
+
+## 11.2 Sidderaal (tijdelijk – tot begin volgende beurt van veroorzaker)
+- Op deze tegel + alle direct aangrenzende tegels: geen nieuwe vissen aantrekken.
+- Bouwen, herstellen en gevaren bestrijden mag wel.
+- Bestaande vissen verliezen geen punten.
+- Beschadigt geen koraal.
+
+## 11.3 Inktwolk (tijdelijk – tot begin volgende beurt van veroorzaker)
+- Geen vis aantrekken op de bedekte tegel.
+- Tegel telt tijdelijk **niet** als habitat voor aangrenzende locaties.
+- Koraal blijft gezond.
+
+## 11.4 Rifhaai (blijvend)
+**Alleen effect op Open water:**
+- Geen nieuwe gewone vis.
+- Bestaande gewone vis: −1 punt.
+- Op andere tegels: geen direct viseffect, maar telt wel als actief gevaar (o.a. voor Clownvisbonus).
+
+## 11.5 Verloren Visnet (blijvend) — **aangepaste plaatsingsregel 1.1**
+
+### Waar verschijnt het?
+1. Zoek in **jouw eigen reservaat** naar tegels die:
+   - minstens 1 **gezond** koraalfiche hebben, **en**
+   - nog **geen** actief Visnet hebben.
+2. Bij meerdere geschikte tegels → jij kiest.
+3. Geen geschikte tegel → verschijnt op de zojuist ontdekte tegel.
+
+**Belangrijk:**  
+Een fiche met schademarker telt **niet** als gezond (ook niet via Papegaaivis).  
+Een tegel met alleen beschadigd koraal is **geen** geldig eerste doel.  
+Een tegel met ander gevaar of met Beschermde Zone **mag** wel als doel.
+
+### Directe schade
+Max. 2 gezonde koraalfiches beschadigen (eigenaar kiest).  
+0, 1 of 2 schade afhankelijk van aanwezigheid.  
+Nooit een tweede marker op hetzelfde fiche.
+
+### Beschermde Zone
+- Visnet blijft liggen.
+- **Geen** nieuwe schade.
+- Blokkering is onderdrukt zolang bescherming actief is.
+- Bij aflopen van bescherming: blokkering keert terug, **geen** nieuwe schade.
+
+### Blokkering (zolang werkzaam)
+- Geen nieuw koraal bouwen.
+- Geen herstel.
+- Geen nieuwe vis aantrekken.
+- Bestaande vis blijft + behoudt basispunten.
+
+### Verwijderen
+Met Gevaar bestrijden of Net Verwijderen.  
+Schademarkers blijven liggen.
+
+### Verplaatsen (Sterke Stroming)
+- Oude schade blijft achter.
+- Op nieuwe tegel: onmiddellijk max. 2 nieuwe schades (tenzij Beschermde Zone).
+- Doeltegel mag nog geen gevaar bevatten.
+
+### Eindtelling
+−2 punten per actief Visnet in je reservaat.
+
+---
+
+# 12. Koraalschade
+
+Schade ontstaat **alleen** door Visnet (bij verschijnen of bij verplaatsing).
+
+- Marker bovenop het fiche.
+- Max. 1 marker per fiche.
+- Beschadigd koraal:
+  - neemt nog een koraalplaats in;
+  - telt **niet** mee voor nieuwe visvoorwaarden, diversiteit of grootste rif (tenzij Papegaaivis);
+  - levert −1 punt aan het einde (tenzij via Papegaaivis als gezond meetelt).
+
+Herstel pas mogelijk na verwijdering van het Visnet (of onder Beschermde Zone).
+
+---
+
+# 13. Alle actiekaarten
+
+## 13.1 Rifherstel
+Herstel max. 2 beschadigde koraalfiches op eigen tegels (verschillende tegels toegestaan).  
+Niet op tegel met actief Visnet.
+
+## 13.2 Beschermde Zone
+Kies 1 eigen tegel → leg beschermingsmarker.  
+**Duur:** tot begin van je volgende beurt.  
+Op die tegel: alle gevaareffecten onderdrukt (incl. aangrenzende Sidderaal).  
+Geen nieuwe schade door Visnet.  
+Bouwen / herstellen / vissen aantrekken mag alsof gevaren er niet zijn.  
+Gevaren blijven liggen.  
+Bestaande schademarkers blijven.  
+Max. 1 actieve Beschermde Zone tegelijk (nieuwe kaart verplaatst de marker).
+
+**Clownvis:** een beschermd gevaar telt nog steeds als “aanwezig”.
+
+## 13.3 Planktonbloei
+Trek max. 2 viskaarten.  
+Kies 1 → gereserveerde vis in hand.  
+Andere onderop de stapel.  
+Stapel leeg of 1 kaart → dienovereenkomstig.
+
+## 13.4 Sterke Stroming
+Verplaats 1 actief gevaar naar een direct aangrenzende niet-neutrale tegel die nog geen gevaar bevat.  
+Mag naar eigen of andermans tegel.  
+Duur blijft gelijk.  
+Bij Visnet: zie §11.5.
+
+## 13.5 Net Verwijderen
+Verwijder 1 actief Visnet (eigen of andermans).  
+Als er al een vis op die tegel woont → **+1 bonuspunt** (bewaar de kaart als bewijs).  
+Schade wordt niet hersteld.
+
+---
+
+# 14. Alle viskaarten
+
+**Algemeen**
+- Iedere kaart = 1 vis.
+- Meerdere van dezelfde soort toegestaan.
+- Max. 1 vis per tegel.
+- Voorwaarden alleen bij aantrekken gecontroleerd.
+- Eindbonussen alleen bij eindtelling.
+
+## 14.1 Clownvis (gewoon, 2)
+- Voorwaarde: 1 gezond paars **of** 1 gezond geel op de locatie.
+- Eindbonus: +1 als er **nergens** in je reservaat een actief gevaar is.
+
+## 14.2 Doktersvis (gewoon, 3)
+- Voorwaarde: 1 gezond blauw op de locatie.
+
+## 14.3 Kardinaalbaars (gewoon, 3)
+- Voorwaarden: 1 gezond rood op de locatie + Ondiep rif (locatie of aangrenzend eigen).
+- Eindbonus: +1 als je minstens 1 andere gewone vis hebt.
+
+## 14.4 Vlindervis (gewoon, 4)
+- Voorwaarden: 1 gezond geel + 1 gezond blauw op de locatie.
+
+## 14.5 Papegaaivis (bijzonder, 5)
+- Voorwaarde: 2 gezonde blauwe op de locatie.
+- Doorlopend effect: kies 1 beschadigd fiche in je reservaat → telt als gezond voor voorwaarden, diversiteit en grootste rif.  
+  Marker blijft liggen → levert **geen** schademinpunt.  
+  Visnet-blokkering blijft actief.  
+  Keuze mag vóór eigen actie of bij eindtelling wijzigen.  
+  Meerdere Papegaaivissen → evenveel verschillende fiches.
+
+## 14.6 Zeepaardje (bijzonder, 6)
+- Voorwaarden: 1 gezond paars + Zeewierbos (locatie of aangrenzend eigen).
+- Effect: wordt niet beïnvloed door Haaien (herinnering – Haaien raken alleen gewone vissen).
+
+## 14.7 Mandarijnvis (bijzonder, 6)
+- Voorwaarden: 1 gezond paars + 1 gezond geel + geen actieve Mureen op locatie of aangrenzend.  
+  (Beschermde Mureen telt als niet werkzaam.)
+- Eindbonus: +1 als je minstens 3 verschillende gezonde koraalkleuren hebt.
+
+## 14.8 Koraalduivel (bijzonder, 7)
+- Voorwaarden: 1 gezond rood + Diep rif (locatie of aangrenzend eigen).
+- Eindbonus: +1 als er **ergens** op het gezamenlijke bord minstens 1 actief gevaar is (beschermd telt ook).
+
+## 14.9 Pygmee-zeepaardje (zeldzaam, 9)
+- Voorwaarden: 2 gezonde paarse + **rustig gebied**.
+- Rustig gebied = locatie is startrif / Ondiep rif / Zeewierbos **én** geen werkzame Inktwolk.
+- Andere gevaren kunnen plaatsing nog steeds blokkeren.
+- Effect: wordt niet door Mureen beïnvloed (herinnering).
+
+## 14.10 Adelaarsrog (zeldzaam, 11)
+- Voorwaarden op de locatie: 1 gezond van **iedere** kleur (rood + blauw + geel + paars).
+- Habitat: binnen locatie + direct aangrenzende eigen tegels moeten **zowel** Open water **als** Diep rif aanwezig zijn.
+- Eindbonus: +2 als er nergens in je reservaat een schademarker ligt (ook niet via Papegaaivis).
+
+---
+
+# 15. Combinaties en bijzondere situaties
+
+- Meerdere gevaren op 1 tegel toegestaan (behalve bij verplaatsing met Sterke Stroming).
+- Mureen + Haai op dezelfde gewone vis: verminderingen stapelen (min. 0).
+- Beschermde Zone verloopt → gevaren werken weer; Visnet veroorzaakt **geen** nieuwe schade.
+- Gereserveerde vis die niet meer past → blijft in hand of wordt bij limiet onderop gelegd.
+- Koraalvoorraad leeg → andere acties blijven mogelijk; ruilen kan koraal terugbrengen.
+- Kaart zonder geldig doel mag niet gespeeld worden.
+
+---
+
+# 16. Speleinde (1.1)
+
+Het spel eindigt door **één** van deze twee gebeurtenissen:
+
+1. Een speler trekt zijn **zevende** vis aan.
+2. De **gedekte** oceaantegelstapel raakt leeg (door verkennen of door automatisch afleggen).
+
+Speel de huidige ronde altijd uit (iedereen evenveel beurten).  
+Geen extra ronde.
+
+Overgebleven tegels in het open ontdekaanbod voorkomen het einde **niet**.
+
+**Vóór de puntentelling** verwijder alle tijdelijke effecten:  
+Sidderalen · Inktwolken · Beschermde Zones.
+
+Murenen, Haaien en Visnetten blijven liggen.
+
+---
+
+# 17. Puntentelling
+
+Tel in deze volgorde:
+
+1. **Basisvispunten** (minus Mureen/Haai-effecten)
+2. **Visbonussen** (Clownvis, Kardinaalbaars, Mandarijnvis, Koraalduivel, Adelaarsrog)
+3. **Koraaldiversiteit**  
+   - 0–2 kleuren: 0  
+   - 3 kleuren: +3  
+   - 4 kleuren: +5  
+   (niet optellen; Papegaaivis telt mee)
+4. **Grootste gezonde rif**  
+   - Grootste aaneengesloten groep eigen tegels met ≥1 gezond koraal: +4  
+   - Gelijkstand: alle +2
+5. **Meeste zeldzame vissen**  
+   - +4 (gelijkstand: alle +2)  
+   - Niemand zeldzaam → niemand de bonus
+6. **Netverwijderingspunten** (+1 per bewaarde Net Verwijderen-kaart met vis)
+7. **Minpunten**  
+   - −1 per beschadigd koraal (behalve via Papegaaivis)  
+   - −2 per actief Visnet in je reservaat
+
+---
+
+# 18. Wie wint?
+
+Hoogste score wint.
+
+Gelijkstand (in volgorde):
+1. Meeste aangetrokken zeldzame vissen
+2. Meeste aangetrokken vissen in totaal
+3. Minste schademarkers in het reservaat
+
+Nog steeds gelijk → gedeelde overwinning.
+
+---
+
+# 19. Validatie-samenvatting (prototype 1.1)
+
+### Opgeloste problemen uit 1.0
+- Visnetten landen nu op ontwikkelde riffen → echte druk op herstel/bescherming.
+- Spel eindigt altijd, ook bij passief spel (automatisch afleggen).
+- Belangrijke habitats (Open water / Diep rif) kunnen niet allemaal ongezien verdwijnen.
+
+### Resterende aandachtspunten / testfocus
+| Risico | Wat te controleren |
+|--------|--------------------|
+| Speelduur | 2p: ~45–70 min · 3p: ~55–80 min · 4p: ~60–90 min |
+| Aflegsnelheid | 3/3/4 per ronde is een **testwaarde** – te snel of te traag? |
+| Habitatconcurrentie | Kan 1 speler beide open paren claimen en Adelaarsrog monopoliseren? |
+| Visnet-druk | Worden spelers te vaak gedwongen beide acties aan herstel te besteden? |
+| Beschermde Zone | Maakt bescherming Visnetten te zwak? |
+| Race vs. kwaliteit | Wint “zeven goedkope vissen” te vaak van een rijk rif? |
+| Zeldzame vissen | Worden ze regelmatig aangetrokken of blijven ze te zeldzaam? |
+
+### Aanbevolen testplan
+- 3 partijen per spelersaantal (totaal 9).
+- Noteer: duur, rondes, eindoorzaak, ontdekkingen, vissen per categorie, Visnetten op bebouwde tegels, schade/herstel/bescherming, habitats, eindscore + aandeel vispunten.
+- Verander na de eerste set tests **hooguit één parameter tegelijk** (bijv. alleen aflegsnelheid).
+
+### Componentstatus
+- Schademarkers: 60 (voldoende).
+- Scorespoor: moet 0–60 correct doorlopend hebben.
+- Kaart-/tegelteksten: moeten nog aangepast worden aan deze specificatie (zie originele §20).
+
+---
+
+# 20. Wat moet fysiek nog aangepast worden?
+
+| Onderdeel            | Definitieve tekst / wijziging |
+|----------------------|-------------------------------|
+| Scorespoor           | Correcte nummering 0–60       |
+| Schademarkers        | 60 stuks                      |
+| Diep rif             | “Bekijk de bovenste viskaart en leg hem boven- of onderop terug.” |
+| Open water / Grot    | “Na het ontdekken: trek 1 gevaarkaart.” |
+| Stromingsroute       | “Bouw 1 koraal uit je voorraad óf neem 1 koraal.” |
+| Visnet               | Doelkeuze-regel + directe schade |
+| Overzichtskaart      | Aflegsnelheid 2p/3p/4p + open aanbod |
+| Alle overige kaarten | Volgens dit document          |
+
+---
+
+**Dit is een volledige, uitvoerbare specificatie voor prototype 1.1.**  
+De regels zijn intern consistent en bevatten geen openstaande “verzin het zelf”-gaten.  
+Balans en speelduur moeten nog met echte partijen worden gevalideerd.
+
+*Documentversie: 1.1 — 31 december 2026*

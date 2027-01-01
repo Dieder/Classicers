@@ -480,5 +480,20 @@ export const DE: LocaleBundle = {
       ],
       aiNote: 'Mit 4 3D-Strecken, wählbaren Farben (#1–#6), 3 Kameras und visueller Spielanleitung.',
     },
+    rifrijk: {
+      title: 'Riffreich',
+      subtitle: 'Prototype 1.1 · 45 Felder · 0–60 Leiste',
+      players: '2–4 Spieler',
+      duration: '45–90 Min.',
+      difficultyLabel: 'Strategie-Brettspiel',
+      description:
+        'Verwalte dein eigenes Meeresschutzgebiet auf einem gemeinsamen Hex-Ozeanbrett. Entdecke Lebensräume, baue 4 Korallenarten, locke 10 Fischarten an und schütze dein Riff vor Gefahren und Fischernetzen.',
+      rules: [
+        'Führe pro Zug 2 Aktionen aus: Erkunden, Korallen sammeln, Bauen, Fische anlocken/reservieren, Aktionskarten, Gefahr entfernen, Reparieren oder Tauschen.',
+        'Offenes Angebot (v1.1): 2× Offenes Wasser + 2× Tiefes Riff neben 36 verdeckten Plättchen.',
+        'Spielende beim 7. Fisch oder leerem Plättchenstapel. Korrekte 0–60 Punkteleiste und Gefahrenmarker 01–20.',
+      ],
+      aiNote: '2–4 Spieler (Mensch oder KI-Bots) mit vollständigen Prototype 1.1 Regeln.',
+    },
   },
 };
