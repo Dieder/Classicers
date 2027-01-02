@@ -81,9 +81,11 @@ export interface C3Target {
 export type C3Phase =
   | 'readyToRoll'
   | 'selectDie'
+  | 'postActive'
   | 'freeBonus'
   | 'extraDie'
   | 'passiveOffer'
+  | 'postPassive'
   | 'gameOver';
 
 export interface C3State {
@@ -101,6 +103,7 @@ export interface C3State {
   rollsUsedThisTurn: number;
   usedDiceIdsThisTurn: number[];
   extraUsedDiceIdsThisRound: number[];
+  extraDeclinedPlayerIds?: string[];
   /** Active Any Number override (null = none; value 1..6 or 'free') */
   activeSetOverride: { slotIndex: number; forcedValue: number | null } | null;
   bonusQueue: C3BonusQueueItem[];
@@ -794,8 +797,35 @@ export function cancelC3AnyNumber(st: C3State): C3State {
   return { ...st, activeSetOverride: null };
 }
 
+export function canC3PlayerUseExtraDie(st: C3State, pIdx: number): boolean {
+  const player = st.players[pIdx];
+  if (!player) return false;
+  if (getAvailableExtraActions(player.sheet) <= 0) return false;
+  if (st.extraDeclinedPlayerIds?.includes(player.id)) return false;
+  return st.dice
+    .filter((d) => !st.extraUsedDiceIdsThisRound.includes(d.id))
+    .some(
+      (d) =>
+        getC3ValidTargets(player.sheet, d, st.dice, {
+          rollIndex: Math.max(0, st.rollsUsedThisTurn - 1),
+          isPassive: false,
+          isExtra: true,
+          overrideValue: null,
+          usedDiceIds: st.usedDiceIdsThisTurn,
+        }).length > 0,
+    );
+}
+
 export function startC3ExtraDie(st: C3State): C3State {
-  if (st.phase !== 'readyToRoll' && st.phase !== 'selectDie' && st.phase !== 'passiveOffer') return st;
+  if (
+    st.phase !== 'readyToRoll' &&
+    st.phase !== 'selectDie' &&
+    st.phase !== 'postActive' &&
+    st.phase !== 'passiveOffer' &&
+    st.phase !== 'postPassive'
+  ) {
+    return st;
+  }
   const pIdx = st.passivePlayerIndex ?? st.activePlayerIndex;
   const track = st.players[pIdx].sheet.actions.extraDie;
   if (track.unlocked - track.used <= 0) return st;
@@ -820,7 +850,13 @@ export function cancelC3ExtraDie(st: C3State): C3State {
 }
 
 function advanceTurn(st: C3State): C3State {
-  const next: C3State = { ...st, activeSetOverride: null, extraUsedDiceIdsThisRound: [], usedDiceIdsThisTurn: [] };
+  const next: C3State = {
+    ...st,
+    activeSetOverride: null,
+    extraUsedDiceIdsThisRound: [],
+    extraDeclinedPlayerIds: [],
+    usedDiceIdsThisTurn: [],
+  };
   if (next.mode === 'solo') {
     if (!next.soloPassiveDoneThisRound) {
       let rng = next.rngState;
@@ -871,17 +907,72 @@ function advanceTurn(st: C3State): C3State {
   return next;
 }
 
-function finishActiveTurn(st: C3State): C3State {
+function finishActiveTurn(st: C3State, skipPostActive = false): C3State {
   const next: C3State = { ...st, dice: st.dice.map((d) => ({ ...d })) };
   next.dice.forEach((d) => {
     if (d.location === 'active' || d.location === 'cup') d.location = 'tray';
   });
+  if (!skipPostActive && canC3PlayerUseExtraDie(next, next.activePlayerIndex)) {
+    const activePlayer = next.players[next.activePlayerIndex];
+    const avail = getAvailableExtraActions(activePlayer.sheet);
+    next.phase = 'postActive';
+    next.lastMessage = `${activePlayer.name}: zet je extra steen (+1) in (${avail} over) of beëindig je beurt handmatig.`;
+    return next;
+  }
   if (next.mode === 'solo') return advanceTurn(next);
   const firstPassive = (next.activePlayerIndex + 1) % next.players.length;
   next.passivePlayerIndex = firstPassive;
   next.phase = 'passiveOffer';
   next.lastMessage = `Passieve beurt voor ${next.players[firstPassive].name}: kies 1 steen van het dienblad.`;
   return next;
+}
+
+export function continueC3AfterActive(st: C3State): C3State {
+  if (st.phase !== 'postActive') return st;
+  const id = st.players[st.activePlayerIndex].id;
+  return finishActiveTurn(
+    { ...st, extraDeclinedPlayerIds: [...(st.extraDeclinedPlayerIds ?? []).filter((x) => x !== id), id] },
+    true,
+  );
+}
+
+export function continueC3AfterPassive(st: C3State): C3State {
+  if (st.phase !== 'postPassive') return st;
+  const pIdx = st.passivePlayerIndex ?? st.activePlayerIndex;
+  const id = st.players[pIdx].id;
+  const next: C3State = {
+    ...st,
+    extraDiePlayerIndex: null,
+    extraDeclinedPlayerIds: [...(st.extraDeclinedPlayerIds ?? []).filter((x) => x !== id), id],
+  };
+  if (next.mode === 'solo') return advanceTurn(next);
+  const nextP = (pIdx + 1) % next.players.length;
+  if (nextP === next.activePlayerIndex) return advanceTurn(next);
+  next.passivePlayerIndex = nextP;
+  next.phase = 'passiveOffer';
+  next.lastMessage = `Passieve beurt voor ${next.players[nextP].name}.`;
+  return next;
+}
+
+function enterC3PostPassiveOrAdvance(st: C3State, pIdx: number): C3State {
+  if (canC3PlayerUseExtraDie(st, pIdx)) {
+    const avail = getAvailableExtraActions(st.players[pIdx].sheet);
+    return {
+      ...st,
+      phase: 'postPassive',
+      passivePlayerIndex: pIdx,
+      lastMessage: `${st.players[pIdx].name}: zet nog een extra steen (+1) in (${avail} over) of beëindig je beurt handmatig.`,
+    };
+  }
+  if (st.mode === 'solo') return advanceTurn(st);
+  const nextP = (pIdx + 1) % st.players.length;
+  if (nextP === st.activePlayerIndex) return advanceTurn(st);
+  return {
+    ...st,
+    passivePlayerIndex: nextP,
+    phase: 'passiveOffer',
+    lastMessage: `Passieve beurt voor ${st.players[nextP].name}.`,
+  };
 }
 
 function finishGame(st: C3State): C3State {
@@ -937,6 +1028,17 @@ export function commitC3Move(st: C3State, dieId: number, target: C3Target): C3St
     }
     next.extraReturnPhase = null;
     next.extraDiePlayerIndex = null;
+    if (resumePhase === 'postActive') {
+      if (canC3PlayerUseExtraDie(next, next.activePlayerIndex)) {
+        next.phase = 'postActive';
+        next.lastMessage = 'Extra steen ingezet! Zet nog een extra steen in of beëindig je beurt.';
+        return next;
+      }
+      return finishActiveTurn(next, true);
+    }
+    if (resumePhase === 'postPassive') {
+      return enterC3PostPassiveOrAdvance(next, extraPIdx);
+    }
     next.phase = resumePhase;
     next.lastMessage = `Extra steen gebruikt (${target.label}).`;
     return next;
@@ -951,12 +1053,7 @@ export function commitC3Move(st: C3State, dieId: number, target: C3Target): C3St
       next.phase = 'freeBonus';
       return next;
     }
-    if (next.mode === 'solo') return advanceTurn(next);
-    const nextP = (pIdx + 1) % next.players.length;
-    if (nextP === next.activePlayerIndex) return advanceTurn(next);
-    next.passivePlayerIndex = nextP;
-    next.lastMessage = `Passieve beurt voor ${next.players[nextP].name}.`;
-    return next;
+    return enterC3PostPassiveOrAdvance(next, pIdx);
   }
 
   // Active turn selection: mark chosen die used, move strictly lower dice to platter
@@ -999,18 +1096,22 @@ export function applyC3FreeBonus(st: C3State, target: C3Target): C3State {
     return next;
   }
   if (next.extraReturnPhase) {
-    next.phase = next.extraReturnPhase;
+    const resume = next.extraReturnPhase;
     next.extraReturnPhase = null;
     next.extraDiePlayerIndex = null;
+    if (resume === 'postActive') {
+      if (canC3PlayerUseExtraDie(next, next.activePlayerIndex)) {
+        next.phase = 'postActive';
+        return next;
+      }
+      return finishActiveTurn(next, true);
+    }
+    if (resume === 'postPassive') return enterC3PostPassiveOrAdvance(next, pIdx);
+    next.phase = resume;
     return next;
   }
   if (next.passivePlayerIndex !== null) {
-    if (next.mode === 'solo') return advanceTurn(next);
-    const nextP = (next.passivePlayerIndex + 1) % next.players.length;
-    if (nextP === next.activePlayerIndex) return advanceTurn(next);
-    next.passivePlayerIndex = nextP;
-    next.phase = 'passiveOffer';
-    return next;
+    return enterC3PostPassiveOrAdvance(next, next.passivePlayerIndex);
   }
   const remaining = next.dice.filter((d) => d.location === 'active').length;
   if (next.rollsLeft <= 0 || remaining === 0) return finishActiveTurn(next);

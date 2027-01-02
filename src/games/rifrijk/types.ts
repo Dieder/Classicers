@@ -165,6 +165,20 @@ export type PendingPrompt =
       triggerHazard: boolean;
     }
   | {
+      kind: 'hazard_draw';
+      playerId: string;
+      tileKey: string;
+    }
+  | {
+      kind: 'hazard_reveal';
+      playerId: string;
+      hazard: HazardCard | null;
+      sourceTileKey: string;
+      placedTileKey: string | null;
+      redirectedReason?: 'mureen_cave' | 'visnet_target';
+      allActive?: boolean;
+    }
+  | {
       kind: 'mureen_cave';
       playerId: string;
       hazard: HazardCard;

@@ -15,6 +15,8 @@ import {
   choosePCRound4Bonus,
   commitPCMove,
   computePCScores,
+  continuePCAfterActive,
+  continuePCAfterPassive,
   createPCGame,
   getPCActiveDice,
   getPCFreeBonusTargets,
@@ -121,7 +123,7 @@ export function PrettyGameView({
       ? state.pendingRound4Choice[0]
       : state.phase === 'freeBonus' && state.bonusQueue.length > 0
         ? state.bonusQueue[0].playerIdx
-        : state.phase === 'passiveOffer' && state.passivePlayerIndex !== null
+        : (state.phase === 'passiveOffer' || state.phase === 'postPassive') && state.passivePlayerIndex !== null
           ? state.passivePlayerIndex
           : state.activePlayerIndex;
   const viewingPlayer = state.players[viewingIdx];
@@ -149,6 +151,8 @@ export function PrettyGameView({
           return applyPCFreeBonus(prev, [...ts].sort((a, b) => b.scoreGain - a.scoreGain)[0]);
         }
         if (prev.phase === 'readyToRoll') return rollPCDice(prev);
+        if (prev.phase === 'postActive') return continuePCAfterActive(prev);
+        if (prev.phase === 'postPassive') return continuePCAfterPassive(prev);
         if (prev.phase === 'selectDie' || prev.phase === 'passiveOffer') {
           const mv = pickPCAiMove(prev);
           if (mv) return commitPCMove(prev, mv.dieId, mv.target);
@@ -272,7 +276,7 @@ export function PrettyGameView({
       return;
     }
     if (
-      state.phase === 'passiveOffer' &&
+      (state.phase === 'passiveOffer' || state.phase === 'postActive' || state.phase === 'postPassive') &&
       !selectableDice.some((d) => d.id === id) &&
       extraAvail > 0 &&
       !state.extraUsedDiceIdsThisTurn.includes(id)
@@ -330,7 +334,15 @@ export function PrettyGameView({
             rollTrigger={rollTrigger}
             selectedDieId={selectedDieId}
             hintedDieId={null}
-            canSelectDice={isHumanTurn && !isAnimating && (state.phase === 'selectDie' || state.phase === 'passiveOffer' || state.phase === 'extraDie')}
+            canSelectDice={
+              isHumanTurn &&
+              !isAnimating &&
+              (state.phase === 'selectDie' ||
+                state.phase === 'passiveOffer' ||
+                state.phase === 'postActive' ||
+                state.phase === 'postPassive' ||
+                state.phase === 'extraDie')
+            }
             canRoll={canRollNow}
             animationSpeed={settings.animationSpeed}
             reducedMotion={settings.reducedMotion}
@@ -388,6 +400,40 @@ export function PrettyGameView({
                 </button>
               )}
             </div>
+
+            {(state.phase === 'postActive' || state.phase === 'postPassive') && isHumanTurn && (
+              <div className="rounded-xl border border-amber-400 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">
+                  Beurt klaar — zet je extra steen (+1) in ({extraAvail} over) of beëindig je beurt handmatig.
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {extraAvail > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        rcAudio.bonusUnlock();
+                        setState((prev) => startPCExtraDie(prev));
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-pink-700 hover:bg-pink-800 text-white font-semibold cursor-pointer"
+                    >
+                      Extra steen inzetten ({extraAvail})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      rcAudio.dieSelect();
+                      setState((prev) =>
+                        prev.phase === 'postActive' ? continuePCAfterActive(prev) : continuePCAfterPassive(prev),
+                      );
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#0F4C35] hover:bg-[#0B3A28] text-white font-semibold cursor-pointer"
+                  >
+                    Beurt beëindigen
+                  </button>
+                </div>
+              </div>
+            )}
 
             {state.phase === 'extraDie' && isHumanTurn && (
               <div className="rounded-xl border border-pink-400 bg-pink-50 px-3 py-2 text-xs text-pink-950 flex flex-wrap items-center justify-between gap-2">
@@ -489,25 +535,34 @@ export function PrettyGameView({
                 <p className="text-[11px] text-slate-500 italic">Nog leeg.</p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
-                  {trayDice.map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      disabled={state.phase !== 'passiveOffer' || !isHumanTurn}
-                      onClick={() => handleDieClick(d.id)}
-                      className={`w-10 h-10 rounded-xl border-2 font-mono text-base font-extrabold flex items-center justify-center shadow-xs ${
-                        CHIP_STYLE[d.color]
-                      } ${
-                        state.phase === 'passiveOffer'
-                          ? selectedDieId === d.id
-                            ? 'ring-3 ring-amber-400 cursor-pointer'
-                            : 'hover:-translate-y-0.5 cursor-pointer'
-                          : 'opacity-85 cursor-default'
-                      }`}
-                    >
-                      {d.value}
-                    </button>
-                  ))}
+                  {trayDice.map((d) => {
+                    const canExtraClick =
+                      (state.phase === 'postActive' || state.phase === 'postPassive') &&
+                      extraAvail > 0 &&
+                      !state.extraUsedDiceIdsThisTurn.includes(d.id);
+                    const interactive = state.phase === 'passiveOffer' || canExtraClick;
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        disabled={!interactive || !isHumanTurn}
+                        onClick={() => handleDieClick(d.id)}
+                        className={`w-10 h-10 rounded-xl border-2 font-mono text-base font-extrabold flex items-center justify-center shadow-xs ${
+                          CHIP_STYLE[d.color]
+                        } ${
+                          interactive
+                            ? selectedDieId === d.id
+                              ? 'ring-3 ring-amber-400 cursor-pointer'
+                              : canExtraClick
+                                ? 'ring-2 ring-pink-500 hover:-translate-y-0.5 cursor-pointer'
+                                : 'hover:-translate-y-0.5 cursor-pointer'
+                            : 'opacity-85 cursor-default'
+                        }`}
+                      >
+                        {d.value}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -587,7 +642,11 @@ export function PrettyGameView({
                 isHumanTurn &&
                 !isAnimating &&
                 extraAvail > 0 &&
-                (state.phase === 'selectDie' || state.phase === 'readyToRoll' || state.phase === 'passiveOffer')
+                (state.phase === 'selectDie' ||
+                  state.phase === 'readyToRoll' ||
+                  state.phase === 'postActive' ||
+                  state.phase === 'passiveOffer' ||
+                  state.phase === 'postPassive')
               }
               onActivate={() => {
                 rcAudio.bonusUnlock();

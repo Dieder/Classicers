@@ -442,7 +442,7 @@ export function YahtzeeGame({
       return;
     }
     if (
-      (state.phase === 'passiveOffer' || state.phase === 'postPassive') &&
+      (state.phase === 'passiveOffer' || state.phase === 'postActive' || state.phase === 'postPassive') &&
       !selectableDice.some((d) => d.id === dieId) &&
       canUseExtraDieNow(state) &&
       remainingExtraDice.some((d) => d.id === dieId)
@@ -493,6 +493,8 @@ export function YahtzeeGame({
     !isRollAnimating &&
     (state.phase === 'selectDie' ||
       state.phase === 'passiveOffer' ||
+      state.phase === 'postActive' ||
+      state.phase === 'postPassive' ||
       state.phase === 'extraDie' ||
       state.phase === 'returnDie');
 
@@ -817,7 +819,7 @@ export function YahtzeeGame({
               >
                 <span className="font-semibold">
                   {state.phase === 'postActive'
-                    ? `3× gegooid! Extra steen inzetten (${extraAvail} over) of door naar het dienblad?`
+                    ? `Beurt klaar — zet extra steen (+1) in (${extraAvail} over) of beëindig je beurt handmatig.`
                     : state.postTurnExtraPhase
                       ? `${viewingPlayer.name}: nog ${extraAvail} extra steen (+1) over! Zet in of geef aan deze beurt niet meer te willen.`
                       : state.round >= state.maxRounds
@@ -842,16 +844,16 @@ export function YahtzeeGame({
                       Extra steen inzetten ({extraAvail})
                     </button>
                   )}
-                  {state.phase === 'postActive' && (
+                  {state.phase === 'postActive' && state.players.length > 1 && (
                     <button
                       type="button"
                       onClick={() => {
                         rcAudio.dieSelect();
-                        setState((prev) => continueAfterActive(prev, true));
+                        setState((prev) => continueAfterActive(prev, false));
                       }}
                       className="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-100 border border-amber-400 text-amber-950 font-semibold cursor-pointer"
                     >
-                      Niet inzetten deze beurt
+                      Later inzetten → dienblad
                     </button>
                   )}
                   <button
@@ -860,14 +862,14 @@ export function YahtzeeGame({
                       rcAudio.dieSelect();
                       setState((prev) =>
                         prev.phase === 'postActive'
-                          ? continueAfterActive(prev, false)
+                          ? continueAfterActive(prev, true)
                           : continueAfterPassive(prev),
                       );
                     }}
                     className="px-3 py-1.5 rounded-lg bg-[#0F4C35] hover:bg-[#0B3A28] text-white font-semibold cursor-pointer"
                   >
                     {state.phase === 'postActive'
-                      ? 'Doorgaan → dienblad'
+                      ? 'Beurt beëindigen'
                       : canExtraNow
                         ? 'Geen extra steen meer deze beurt'
                         : state.round >= state.maxRounds &&
@@ -984,20 +986,43 @@ export function YahtzeeGame({
               <div className="rounded-xl border border-emerald-300 bg-emerald-50/80 p-2.5">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-900 mb-1.5 flex items-center justify-between">
                   <span>Gekozen dobbelstenen (deze beurt)</span>
-                  <span className="font-mono text-emerald-700">{chosenDiceThisTurn.length}/3</span>
+                  <span className="font-mono text-emerald-700">
+                    {(state.phase === 'postActive' || state.phase === 'postPassive') && canExtraNow
+                      ? 'Klik als Extra +1'
+                      : `${chosenDiceThisTurn.length}/3`}
+                  </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {chosenDiceThisTurn.map((d) => (
-                    <div
-                      key={d.id}
-                      className={`w-10 h-10 rounded-xl border-2 font-mono text-base font-extrabold flex items-center justify-center shadow-xs ring-2 ring-emerald-500/50 ${
-                        CHIP_STYLE[d.color]
-                      }`}
-                      title={`Gekozen: ${CLEVER_COLOR_LABELS[d.color]} ${d.value}`}
-                    >
-                      {d.value}
-                    </div>
-                  ))}
+                  {chosenDiceThisTurn.map((d) => {
+                    const canPickAsExtra =
+                      isHumanTurn &&
+                      !isRollAnimating &&
+                      (state.phase === 'postActive' || state.phase === 'postPassive') &&
+                      canExtraNow &&
+                      remainingExtraDice.some((rd) => rd.id === d.id);
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        disabled={!canPickAsExtra}
+                        onClick={() => handleDieClick(d.id)}
+                        className={`w-10 h-10 rounded-xl border-2 font-mono text-base font-extrabold flex items-center justify-center shadow-xs transition-all ${
+                          CHIP_STYLE[d.color]
+                        } ${
+                          canPickAsExtra
+                            ? 'ring-2 ring-pink-500 hover:-translate-y-0.5 cursor-pointer'
+                            : 'ring-2 ring-emerald-500/50 cursor-default'
+                        }`}
+                        title={
+                          canPickAsExtra
+                            ? `Klik om ${CLEVER_COLOR_LABELS[d.color]} ${d.value} als Extra steen (+1) in te zetten`
+                            : `Gekozen: ${CLEVER_COLOR_LABELS[d.color]} ${d.value}`
+                        }
+                      >
+                        {d.value}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1005,7 +1030,9 @@ export function YahtzeeGame({
             {/* Zilveren Dienblad (Silver Platter) */}
             <div
               className={`rounded-xl border p-2.5 transition-colors ${
-                state.phase === 'returnDie' || state.phase === 'passiveOffer'
+                state.phase === 'returnDie' ||
+                state.phase === 'passiveOffer' ||
+                ((state.phase === 'postActive' || state.phase === 'postPassive') && canExtraNow)
                   ? 'bg-gradient-to-br from-slate-300 via-slate-100 to-slate-300 border-slate-600 ring-2 ring-slate-400'
                   : 'bg-gradient-to-br from-slate-200/80 via-slate-50 to-slate-200/80 border-slate-300'
               }`}
@@ -1014,13 +1041,23 @@ export function YahtzeeGame({
                 <span>Zilveren dienblad (afgelegd)</span>
                 {state.phase === 'returnDie' && <span className="text-slate-950">Kies 1 steen terug</span>}
                 {state.phase === 'passiveOffer' && <span className="text-slate-950">Kies 1 steen</span>}
+                {(state.phase === 'postActive' || state.phase === 'postPassive') && canExtraNow && (
+                  <span className="text-pink-800">Klik als Extra +1</span>
+                )}
               </div>
               {trayDice.length === 0 ? (
                 <p className="text-[11px] text-slate-500 italic">Nog leeg.</p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
                   {trayDice.map((d) => {
-                    const interactive = state.phase === 'returnDie' || state.phase === 'passiveOffer';
+                    const canPickAsExtra =
+                      (state.phase === 'postActive' || state.phase === 'postPassive') &&
+                      canExtraNow &&
+                      remainingExtraDice.some((rd) => rd.id === d.id);
+                    const interactive =
+                      state.phase === 'returnDie' ||
+                      state.phase === 'passiveOffer' ||
+                      canPickAsExtra;
                     return (
                       <button
                         key={d.id}
@@ -1033,10 +1070,16 @@ export function YahtzeeGame({
                           interactive
                             ? selectedDieId === d.id
                               ? 'ring-3 ring-amber-400 cursor-pointer'
-                              : 'hover:-translate-y-0.5 cursor-pointer'
+                              : canPickAsExtra
+                                ? 'ring-2 ring-pink-500 hover:-translate-y-0.5 cursor-pointer'
+                                : 'hover:-translate-y-0.5 cursor-pointer'
                             : 'opacity-85 cursor-default'
                         }`}
-                        title={`${CLEVER_COLOR_LABELS[d.color]} ${d.value}`}
+                        title={
+                          canPickAsExtra
+                            ? `Klik om ${CLEVER_COLOR_LABELS[d.color]} ${d.value} als Extra steen (+1) in te zetten`
+                            : `${CLEVER_COLOR_LABELS[d.color]} ${d.value}`
+                        }
                       >
                         {d.value}
                       </button>
@@ -1046,8 +1089,9 @@ export function YahtzeeGame({
               )}
             </div>
 
-            {/* Always show opponent's thrown/used dice during passiveOffer */}
-            {state.phase === 'passiveOffer' && opponentThrownDice.length > 0 && (
+            {/* Always show opponent's thrown/used dice during passiveOffer or postPassive with extra dice */}
+            {(state.phase === 'passiveOffer' || (state.phase === 'postPassive' && canExtraNow)) &&
+              opponentThrownDice.length > 0 && (
               <div
                 className={`rounded-xl border p-2.5 space-y-1.5 ${
                   passivePool.usingOpponentFallback
@@ -1158,7 +1202,7 @@ export function YahtzeeGame({
             />
             <ActionBarGraphic
               icon="extraDie"
-              label="Extra steen (+1, na 3 worpen)"
+              label="Extra steen (+1)"
               track={viewingPlayer.sheet.actions.extraDie}
               endBonus="freePink"
               canActivate={canExtraNow}
@@ -1291,7 +1335,7 @@ export function YahtzeeGame({
             disabled={!canExtraNow}
             title={
               !canExtraNow && extraAvail > 0
-                ? 'Pas beschikbaar nadat een speler 3× heeft gegooid'
+                ? 'Pas beschikbaar na je worpen of op het dienblad'
                 : 'Extra steen inzetten'
             }
             onClick={() => {

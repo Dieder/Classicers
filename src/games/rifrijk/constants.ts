@@ -463,8 +463,10 @@ export const HAZARD_META: Record<
     name: string;
     shortName: string;
     temporary: boolean;
+    durationLabel: string;
     range: string;
     effect: string;
+    rules: string[];
     color: string;
   }
 > = {
@@ -472,40 +474,77 @@ export const HAZARD_META: Record<
     name: 'Mureen in de spleet',
     shortName: 'Mureen',
     temporary: false,
+    durationLabel: 'Blijvend',
     range: '01–04',
     effect: 'Blijvend · Blokkeert nieuwe gewone vis · Bestaande gewone vis −2.',
+    rules: [
+      'Geen nieuwe gewone vis op deze tegel.',
+      'Bestaande gewone vis: −2 punten (niet onder 0).',
+      'Bijzondere & zeldzame vissen blijven ongemoeid.',
+      'Beschadigt geen koraal.',
+      'Uitzondering: verschijnt op een aangrenzende eigen Grot / spleet als je die hebt.',
+    ],
     color: '#A16207',
   },
   sidderaal: {
     name: 'Sidderaal',
     shortName: 'Sidderaal',
     temporary: true,
+    durationLabel: 'Tijdelijk',
     range: '05–08',
     effect: 'Tijdelijk · Blokkeert nieuwe vis op deze + aangrenzende tegels.',
+    rules: [
+      'Op deze tegel + alle direct aangrenzende tegels: geen nieuwe vissen aantrekken.',
+      'Bouwen, herstellen en gevaren bestrijden mag wel.',
+      'Bestaande vissen verliezen geen punten.',
+      'Beschadigt geen koraal.',
+      'Vervalt bij begin volgende beurt van de veroorzaker.',
+    ],
     color: '#0284C7',
   },
   inktwolk: {
     name: 'Inktwolk',
     shortName: 'Inktwolk',
     temporary: true,
+    durationLabel: 'Tijdelijk',
     range: '09–12',
     effect: 'Tijdelijk · Geen nieuwe vis & telt niet als aangrenzend habitat.',
+    rules: [
+      'Geen vis aantrekken op de bedekte tegel.',
+      'Tegel telt tijdelijk niet als habitat voor aangrenzende locaties.',
+      'Koraal blijft gezond.',
+      'Vervalt bij begin volgende beurt van de veroorzaker.',
+    ],
     color: '#7C3AED',
   },
   rifhaai: {
     name: 'Rifhaai',
     shortName: 'Rifhaai',
     temporary: false,
+    durationLabel: 'Blijvend',
     range: '13–16',
     effect: 'Blijvend · Alleen op Open water: geen gewone vis, bestaande gewone −1.',
+    rules: [
+      'Alleen effect op Open water: geen nieuwe gewone vis.',
+      'Bestaande gewone vis op Open water: −1 punt (niet onder 0).',
+      'Op andere tegels: geen direct viseffect.',
+      'Telt overal wel als actief gevaar (o.a. voor Clownvisbonus).',
+    ],
     color: '#475569',
   },
   visnet: {
     name: 'Verloren Visnet',
     shortName: 'Visnet',
     temporary: false,
+    durationLabel: 'Blijvend',
     range: '17–20',
     effect: 'Blijvend · Zoekt eigen gezonde tegel · Direct max. 2 schade · Blokkeert bouwen/herstel/vis · −2 einde.',
+    rules: [
+      'Zoekt een eigen tegel met ≥1 echt gezond koraal (zonder actief Visnet).',
+      'Beschadigt daar direct maximaal 2 gezonde koralen.',
+      'Blokkeert bouwen, herstellen en vis aantrekken tot verwijderd of beschermd.',
+      'Kost −2 punten aan het einde van het spel zolang het actief is.',
+    ],
     color: '#B91C1C',
   },
 };

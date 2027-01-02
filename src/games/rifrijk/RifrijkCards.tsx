@@ -1,15 +1,16 @@
 import type { ReactNode } from 'react';
-import { Ban, ShieldCheck, Star, Waves } from 'lucide-react';
+import { AlertTriangle, Ban, Clock, MapPin, ShieldCheck, Star, Waves } from 'lucide-react';
 import {
   ACTION_META,
   FISH_META,
+  HAZARD_META,
   TILE_META,
   getActionArtUrl,
   getFishArtUrl,
   getHazardArtUrl,
 } from './constants';
 import { CoralToken, TileThumb } from './TokenIcons';
-import type { ActionCardType, FishCategory, FishSpecies } from './types';
+import type { ActionCardType, FishCategory, FishSpecies, HazardType } from './types';
 
 const CATEGORY_STYLE: Record<
   FishCategory,
@@ -368,5 +369,175 @@ export function ActionCardView({
         </div>
       </div>
     </Wrapper>
+  );
+}
+
+/**
+ * Glossy illustrated Hazard Card displaying the numbered marker (#01–#20),
+ * permanent/temporary duration, causing player, target tile note, and §11 rules.
+ */
+export function HazardCardView({
+  type,
+  markerNumber,
+  causedByName,
+  targetLabel,
+  redirectNote,
+  compact = false,
+}: {
+  type: HazardType;
+  markerNumber: number;
+  causedByName?: string;
+  targetLabel?: string;
+  redirectNote?: string;
+  compact?: boolean;
+}) {
+  const hm = HAZARD_META[type];
+  const markerStr = `#${String(markerNumber).padStart(2, '0')}`;
+
+  if (compact) {
+    return (
+      <div
+        className="w-full max-w-sm rounded-2xl overflow-hidden border-2 bg-[#1A0D12]/95 backdrop-blur shadow-[0_8px_28px_rgba(0,0,0,0.65)]"
+        style={{ borderColor: hm.color }}
+      >
+        <div
+          className="flex items-center justify-between gap-2 px-3 py-1.5 border-b border-white/15"
+          style={{ background: `linear-gradient(90deg, ${hm.color} 0%, #1F1016 100%)` }}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center justify-center px-1.5 py-0.5 rounded-md bg-black/45 border border-amber-200/50 font-mono font-extrabold text-[11px] text-amber-200 shrink-0">
+              {markerStr}
+            </span>
+            <span className="font-display font-bold text-white text-xs truncate">{hm.name}</span>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wide shrink-0 ${
+              hm.temporary
+                ? 'bg-sky-500/25 text-sky-200 border border-sky-300/40'
+                : 'bg-rose-500/30 text-rose-100 border border-rose-300/40'
+            }`}
+          >
+            {hm.temporary ? <Clock className="w-2.5 h-2.5" /> : <AlertTriangle className="w-2.5 h-2.5" />}
+            {hm.durationLabel}
+          </span>
+        </div>
+        <div className="flex items-start gap-2.5 p-2.5">
+          <div className="w-16 h-16 rounded-xl overflow-hidden border border-white/20 shrink-0 bg-black/40">
+            <img
+              src={getHazardArtUrl(type)}
+              alt={hm.name}
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+          </div>
+          <div className="flex-1 min-w-0 space-y-1">
+            {redirectNote && (
+              <div className="text-[11px] font-semibold text-amber-200 leading-snug">
+                {redirectNote}
+              </div>
+            )}
+            <p className="text-[10.5px] text-rose-50/90 leading-snug">{hm.effect}</p>
+            {hm.temporary && causedByName && (
+              <div className="text-[10px] font-semibold text-sky-200">
+                Veroorzaker: {causedByName}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="w-full rounded-2xl overflow-hidden border-2 bg-[#1A0D12] shadow-[0_10px_30px_rgba(0,0,0,0.6)]"
+      style={{ borderColor: hm.color }}
+    >
+      {/* Header band */}
+      <div
+        className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-white/20"
+        style={{ background: `linear-gradient(90deg, ${hm.color} 0%, #261018 100%)` }}
+      >
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-100/90">
+            <AlertTriangle className="w-3 h-3 shrink-0" />
+            Gevaarkaart · {hm.durationLabel}
+          </div>
+          <div className="font-display font-bold text-white text-base leading-tight truncate">
+            {hm.name}
+          </div>
+        </div>
+        <div
+          className="flex flex-col items-center justify-center w-11 h-11 rounded-full border-2 border-amber-200 shadow-[0_3px_10px_rgba(0,0,0,0.65)] shrink-0"
+          style={{
+            background: 'radial-gradient(circle at 35% 30%, #991B1B 0%, #450A0A 100%)',
+          }}
+          title={`Gevaarmarker ${markerStr}`}
+        >
+          <span className="font-mono font-black text-sm text-white leading-none">{markerStr}</span>
+        </div>
+      </div>
+
+      {/* Illustrated hazard artwork */}
+      <div className="relative w-full aspect-[16/9] overflow-hidden bg-[#12070B] border-b border-white/15">
+        <img
+          src={getHazardArtUrl(type)}
+          alt={hm.name}
+          referrerPolicy="no-referrer"
+          className="w-full h-full object-cover"
+        />
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(0,0,0,0.12) 0%, rgba(0,0,0,0) 45%, rgba(26,13,18,0.82) 100%)',
+          }}
+        />
+        <div className="absolute bottom-2 left-2.5 right-2.5 flex flex-wrap items-center gap-1.5">
+          <span
+            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold border ${
+              hm.temporary
+                ? 'bg-sky-950/90 text-sky-200 border-sky-400/55'
+                : 'bg-rose-950/90 text-rose-100 border-rose-400/55'
+            }`}
+          >
+            {hm.temporary ? <Clock className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
+            {hm.temporary ? 'Tijdelijk effect' : 'Blijvend effect'}
+          </span>
+          {hm.temporary && causedByName && (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#041F2E]/90 text-cyan-100 border border-cyan-300/40">
+              Veroorzaker: {causedByName}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {/* Placement note + §11 rule bullets */}
+      <div className="px-3.5 py-3 bg-gradient-to-b from-[#FFF1F2] to-[#FFE4E6] text-[#3F0A14] space-y-2.5">
+        {(targetLabel || redirectNote) && (
+          <div className="flex items-start gap-2 px-2.5 py-2 rounded-xl bg-white/80 border border-rose-300/70 text-[11px] font-semibold text-[#4C0519]">
+            <MapPin className="w-3.5 h-3.5 text-rose-700 shrink-0 mt-[1px]" />
+            <div className="space-y-0.5">
+              {targetLabel && (
+                <div>
+                  Geplaatst op: <span className="font-bold">{targetLabel}</span>
+                </div>
+              )}
+              {redirectNote && (
+                <div className="text-[10.5px] font-medium text-rose-800">{redirectNote}</div>
+              )}
+            </div>
+          </div>
+        )}
+        <ul className="space-y-1 text-[11.5px] leading-snug font-medium">
+          {hm.rules.map((rule) => (
+            <li key={rule} className="flex items-start gap-1.5">
+              <span className="text-rose-700 font-black leading-none mt-[2px]">•</span>
+              <span>{rule}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
   );
 }

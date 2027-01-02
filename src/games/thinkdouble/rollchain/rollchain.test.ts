@@ -247,4 +247,72 @@ fbGame.bonusQueue = [{ id: 'test-b', source: 'Test', effect: { kind: 'freePink',
 const fbTargets = getFreeBonusTargets(fbGame);
 assert.equal(fbTargets[0].slotIndex, 0, 'Bob freePink bonus must target Bob slot 0, not Alice slot 1');
 
+// 15. Active player picking 3rd die after 3 rolls with extra die MUST enter postActive (manual end turn)
+const p3Game = createInitialGame({
+  mode: 'classic',
+  players: [
+    { id: 'p0', name: 'Alice', isAi: false },
+    { id: 'p1', name: 'Bob', isAi: false },
+  ],
+  seed: 102,
+});
+p3Game.players[0].sheet.actions.extraDie = { unlocked: 2, used: 0 };
+p3Game.rollsUsedThisTurn = 3;
+p3Game.rollsLeft = 0;
+p3Game.phase = 'selectDie';
+p3Game.dice = [
+  { id: 0, color: 'silver', value: 3, location: 'used' },
+  { id: 1, color: 'yellow', value: 2, location: 'tray' },
+  { id: 2, color: 'blue', value: 4, location: 'tray' },
+  { id: 3, color: 'green', value: 5, location: 'used' },
+  { id: 4, color: 'pink', value: 4, location: 'active' },
+  { id: 5, color: 'white', value: 1, location: 'tray' },
+];
+const p3Target = getValidTargetsForDie(p3Game.players[0].sheet, p3Game.dice[4], p3Game.dice)[0];
+const after3rdPick = commitDieMove(p3Game, 4, p3Target);
+assert.equal(after3rdPick.phase, 'postActive', 'After 3rd roll pick, active player with extra die MUST enter postActive');
+assert.equal(getCurrentControlPlayerIndex(after3rdPick), 0, 'Control must stay on active player Alice');
+
+// 16. Active player spending 1st extra die (with 2 available) MUST stay in postActive
+const p3Extra = startExtraDiePhase(after3rdPick);
+assert.equal(p3Extra.phase, 'extraDie');
+const p3ExtraTarget = getValidTargetsForDie(p3Extra.players[0].sheet, p3Extra.dice[1], p3Extra.dice)[0];
+const after1stExtra = commitDieMove(p3Extra, 1, p3ExtraTarget);
+assert.equal(after1stExtra.phase, 'postActive', 'With 1 extra die still left, player MUST stay in postActive');
+assert.equal(getCurrentControlPlayerIndex(after1stExtra), 0);
+
+// 17. Active player manually ends turn -> advances to passive without re-prompting Alice later
+const afterManualEnd = continueAfterActive(after1stExtra, true);
+assert.equal(afterManualEnd.phase, 'passiveOffer');
+assert.equal(afterManualEnd.passivePlayerIndex, 1);
+const bobPickAfterManual = getValidTargetsForDie(afterManualEnd.players[1].sheet, afterManualEnd.dice[2], afterManualEnd.dice)[0];
+const afterBobManual = commitDieMove(afterManualEnd, 2, bobPickAfterManual);
+assert.equal(afterBobManual.activePlayerIndex, 1, 'After active manually ended turn, turn advances to Bob');
+
+// 18. Active player finishing EARLY (roll 1, picking 6 drops all other dice to tray) with extra die MUST enter postActive
+const earlyGame = createInitialGame({
+  mode: 'classic',
+  players: [
+    { id: 'p0', name: 'Alice', isAi: false },
+    { id: 'p1', name: 'Bob', isAi: false },
+  ],
+  seed: 103,
+});
+earlyGame.players[0].sheet.actions.extraDie = { unlocked: 1, used: 0 };
+earlyGame.rollsUsedThisTurn = 1;
+earlyGame.rollsLeft = 2;
+earlyGame.phase = 'selectDie';
+earlyGame.dice = [
+  { id: 0, color: 'silver', value: 2, location: 'active' },
+  { id: 1, color: 'yellow', value: 3, location: 'active' },
+  { id: 2, color: 'blue', value: 1, location: 'active' },
+  { id: 3, color: 'green', value: 4, location: 'active' },
+  { id: 4, color: 'pink', value: 6, location: 'active' },
+  { id: 5, color: 'white', value: 5, location: 'active' },
+];
+const earlyTarget = getValidTargetsForDie(earlyGame.players[0].sheet, earlyGame.dice[4], earlyGame.dice)[0];
+const afterEarlyPick = commitDieMove(earlyGame, 4, earlyTarget);
+assert.equal(afterEarlyPick.phase, 'postActive', 'Finishing early with 0 active dice and an extra die MUST enter postActive');
+assert.equal(getCurrentControlPlayerIndex(afterEarlyPick), 0);
+
 console.log('ALL OFFICIAL DOPPELT SO CLEVER PDF TESTS PASSED ✅');

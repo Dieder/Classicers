@@ -173,7 +173,9 @@ export interface PCTarget {
 export type PCPhase =
   | 'readyToRoll'
   | 'selectDie'
+  | 'postActive'
   | 'passiveOffer'
+  | 'postPassive'
   | 'extraDie'
   | 'freeBonus'
   | 'round4Choice'
@@ -191,6 +193,7 @@ export interface PCState {
   rollsLeft: number;
   rollsUsedThisTurn: number;
   extraUsedDiceIdsThisTurn: number[];
+  extraDeclinedPlayerIds?: string[];
   soloHalfTurn: 'active' | 'passive';
   players: PCPlayer[];
   bonusQueue: { playerIdx: number; kind: PCBonusKind; returnPhase: PCPhase }[];
@@ -677,10 +680,27 @@ export function rollPCDice(state: PCState, isReroll = false): PCState {
   return next;
 }
 
-function advanceAfterActivePicks(state: PCState) {
+export function canPCPlayerUseExtraDie(state: PCState, playerIdx: number): boolean {
+  const player = state.players[playerIdx];
+  if (!player) return false;
+  if (getAvailableActions(player.sheet.actions.extraDie) <= 0) return false;
+  if (state.extraDeclinedPlayerIds?.includes(player.id)) return false;
+  return state.dice
+    .filter((d) => !state.extraUsedDiceIdsThisTurn.includes(d.id))
+    .some((d) => getPCValidTargets(player.sheet, d, state.dice).length > 0);
+}
+
+function advanceAfterActivePicks(state: PCState, skipPostActive = false) {
   const remaining = getPCActiveDice(state);
   if (state.rollsLeft <= 0 || remaining.length === 0) {
     for (const d of remaining) d.location = 'tray';
+    if (!skipPostActive && canPCPlayerUseExtraDie(state, state.activePlayerIndex)) {
+      const activePlayer = state.players[state.activePlayerIndex];
+      const avail = getAvailableActions(activePlayer.sheet.actions.extraDie);
+      state.phase = 'postActive';
+      state.lastMessage = `${activePlayer.name}: zet je extra steen (+1) in (${avail} over) of beëindig je beurt handmatig.`;
+      return;
+    }
     if (state.mode === 'solo') {
       advanceRoundOrEnd(state);
       return;
@@ -696,9 +716,37 @@ function advanceAfterActivePicks(state: PCState) {
   }
 }
 
+export function continuePCAfterActive(state: PCState): PCState {
+  if (state.phase !== 'postActive') return state;
+  const next = cloneState(state);
+  const id = next.players[next.activePlayerIndex].id;
+  next.extraDeclinedPlayerIds = [...(next.extraDeclinedPlayerIds ?? []).filter((x) => x !== id), id];
+  advanceAfterActivePicks(next, true);
+  return next;
+}
+
+export function continuePCAfterPassive(state: PCState): PCState {
+  if (state.phase !== 'postPassive') return state;
+  const next = cloneState(state);
+  const pIdx = next.passivePlayerIndex ?? next.activePlayerIndex;
+  const id = next.players[pIdx].id;
+  next.extraDeclinedPlayerIds = [...(next.extraDeclinedPlayerIds ?? []).filter((x) => x !== id), id];
+  next.extraDiePlayerIndex = null;
+  const nextPassive = (pIdx + 1) % next.players.length;
+  if (next.mode === 'solo' || nextPassive === next.activePlayerIndex) {
+    advanceRoundOrEnd(next);
+  } else {
+    next.passivePlayerIndex = nextPassive;
+    next.phase = 'passiveOffer';
+    next.lastMessage = `${next.players[nextPassive].name}: kies 1 steen van het zilveren dienblad.`;
+  }
+  return next;
+}
+
 function advanceRoundOrEnd(state: PCState) {
   state.passivePlayerIndex = null;
   state.extraUsedDiceIdsThisTurn = [];
+  state.extraDeclinedPlayerIds = [];
   for (const d of state.dice) d.location = 'cup';
   state.rollsLeft = 3;
   state.rollsUsedThisTurn = 0;
@@ -749,6 +797,13 @@ function finalizePhase(state: PCState, nextPhase: PCPhase) {
     return;
   }
   if (nextPhase === 'passiveOffer' && state.passivePlayerIndex !== null) {
+    if (canPCPlayerUseExtraDie(state, state.passivePlayerIndex)) {
+      const pName = state.players[state.passivePlayerIndex].name;
+      const avail = getAvailableActions(state.players[state.passivePlayerIndex].sheet.actions.extraDie);
+      state.phase = 'postPassive';
+      state.lastMessage = `${pName}: zet nog een extra steen (+1) in (${avail} over) of beëindig je beurt handmatig.`;
+      return;
+    }
     // Move to next passive player or next turn
     const nextPassive = (state.passivePlayerIndex + 1) % state.players.length;
     if (state.mode === 'solo' || nextPassive === state.activePlayerIndex) {
@@ -811,6 +866,24 @@ export function commitPCMove(state: PCState, dieId: number, target: PCTarget): P
       next.phase = 'freeBonus';
       next.lastMessage = `Directe bonus: ${PC_BONUS_LABELS[next.bonusQueue[0].kind]}`;
       return next;
+    }
+    if (resumePhase === 'postActive') {
+      if (canPCPlayerUseExtraDie(next, next.activePlayerIndex)) {
+        next.phase = 'postActive';
+        next.lastMessage = 'Extra steen ingezet! Zet nog een extra steen in of beëindig je beurt.';
+        return next;
+      }
+      advanceAfterActivePicks(next, true);
+      return next;
+    }
+    if (resumePhase === 'postPassive') {
+      const pIdx = next.passivePlayerIndex ?? next.activePlayerIndex;
+      if (canPCPlayerUseExtraDie(next, pIdx)) {
+        next.phase = 'postPassive';
+        next.lastMessage = 'Extra steen ingezet! Zet nog een extra steen in of beëindig je beurt.';
+        return next;
+      }
+      return continuePCAfterPassive({ ...next, phase: 'postPassive' });
     }
     next.phase = resumePhase;
     next.lastMessage = `Extra steen (${PC_COLOR_LABELS[die.color]} ${die.value}): ${target.label}!`;
@@ -878,12 +951,14 @@ export function startPCExtraDie(state: PCState): PCState {
   if (
     state.phase !== 'readyToRoll' &&
     state.phase !== 'selectDie' &&
-    state.phase !== 'passiveOffer'
+    state.phase !== 'postActive' &&
+    state.phase !== 'passiveOffer' &&
+    state.phase !== 'postPassive'
   ) {
     return state;
   }
   const playerIdx =
-    state.phase === 'passiveOffer' && state.passivePlayerIndex !== null
+    (state.phase === 'passiveOffer' || state.phase === 'postPassive') && state.passivePlayerIndex !== null
       ? state.passivePlayerIndex
       : state.activePlayerIndex;
   if (getAvailableActions(state.players[playerIdx].sheet.actions.extraDie) <= 0) return state;

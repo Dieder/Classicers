@@ -1300,16 +1300,21 @@ function finishActiveTurn(state: CleverState, skipPostActivePrompt = false): Cle
     if (d.location === 'active') d.location = 'tray';
   });
 
-  // After 3 rolls, give active player a chance to use 1 or more extra dice before ending turn
+  // Always give the active player a manual decision to use 1 or more extra dice before ending their turn
+  const activePlayer = state.players[state.activePlayerIndex];
+  const alreadyDeclined = Boolean(state.extraDeclinedPlayerIds?.includes(activePlayer.id));
   if (
     !skipPostActivePrompt &&
-    (state.rollsUsedThisTurn >= 3 || state.rollsLeft === 0) &&
+    !alreadyDeclined &&
     canUseExtraDieNow({ ...state, phase: 'postActive' })
   ) {
-    const activePlayer = state.players[state.activePlayerIndex];
     const extraAvail = getAvailableActions(activePlayer.sheet.actions.extraDie);
+    const rollNote =
+      state.rollsUsedThisTurn >= 3 || state.rollsLeft === 0
+        ? `${activePlayer.name} heeft 3× gegooid`
+        : `${activePlayer.name} is klaar met gooien`;
     state.phase = 'postActive';
-    state.lastMessage = `${activePlayer.name} heeft 3× gegooid — zet een extra steen (+1) in (${extraAvail} over) of ga door.`;
+    state.lastMessage = `${rollNote} — zet een extra steen (+1) in (${extraAvail} over) of beëindig je beurt handmatig.`;
     return state;
   }
 

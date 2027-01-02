@@ -15,6 +15,8 @@ import {
   canC4RollNext,
   commitC4Move,
   computeC4Scores,
+  continueC4AfterActive,
+  continueC4AfterPassive,
   createC4Game,
   getC4ActiveDice,
   getC4FreeBonusTargets,
@@ -128,7 +130,10 @@ export function Clever4EverGameView({
     }).catch(() => {});
   }, [state, user]);
 
-  const viewingIdx = state.phase === 'passiveOffer' && state.passivePlayerIndex !== null ? state.passivePlayerIndex : state.activePlayerIndex;
+  const viewingIdx =
+    (state.phase === 'passiveOffer' || state.phase === 'postPassive') && state.passivePlayerIndex !== null
+      ? state.passivePlayerIndex
+      : state.activePlayerIndex;
   const viewingPlayer = state.players[viewingIdx];
   const displayedIdx = inspectPlayerIdx !== null && inspectPlayerIdx < state.players.length ? inspectPlayerIdx : viewingIdx;
   const displayedPlayer = state.players[displayedIdx];
@@ -140,6 +145,8 @@ export function Clever4EverGameView({
     const t = window.setTimeout(() => {
       setState((prev) => {
         if (prev.phase === 'readyToRoll') return rollC4Dice(prev);
+        if (prev.phase === 'postActive') return continueC4AfterActive(prev);
+        if (prev.phase === 'postPassive') return continueC4AfterPassive(prev);
         if (prev.phase === 'freeBonus') {
           const fts = getC4FreeBonusTargets(prev);
           return fts.length ? applyC4FreeBonus(prev, fts[0]) : skipC4BonusOrPassive(prev);
@@ -243,7 +250,7 @@ export function Clever4EverGameView({
       return;
     }
     if (
-      state.phase === 'passiveOffer' &&
+      (state.phase === 'passiveOffer' || state.phase === 'postActive' || state.phase === 'postPassive') &&
       !selectableDice.some((d) => d.id === id) &&
       extraAvail > 0 &&
       !state.extraUsedDiceIdsThisRound.includes(id)
@@ -304,7 +311,15 @@ export function Clever4EverGameView({
             rollTrigger={rollTrigger}
             selectedDieId={selectedDieId}
             hintedDieId={null}
-            canSelectDice={isHumanTurn && !isAnimating && (state.phase === 'selectDie' || state.phase === 'passiveOffer' || state.phase === 'extraDie')}
+            canSelectDice={
+              isHumanTurn &&
+              !isAnimating &&
+              (state.phase === 'selectDie' ||
+                state.phase === 'passiveOffer' ||
+                state.phase === 'postActive' ||
+                state.phase === 'postPassive' ||
+                state.phase === 'extraDie')
+            }
             canRoll={canRollNow}
             animationSpeed={settings.animationSpeed}
             reducedMotion={settings.reducedMotion}
@@ -354,6 +369,40 @@ export function Clever4EverGameView({
                 </button>
               )}
             </div>
+
+            {(state.phase === 'postActive' || state.phase === 'postPassive') && isHumanTurn && (
+              <div className="rounded-xl border border-amber-400 bg-amber-50 px-3 py-2.5 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-semibold">
+                  Beurt klaar — zet je extra steen (+1) in ({extraAvail} over) of beëindig je beurt handmatig.
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {extraAvail > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        rcAudio.bonusUnlock();
+                        setState((p) => startC4ExtraDie(p));
+                      }}
+                      className="px-3 py-1.5 rounded-lg bg-pink-700 hover:bg-pink-800 text-white font-semibold cursor-pointer"
+                    >
+                      Extra steen inzetten ({extraAvail})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      rcAudio.dieSelect();
+                      setState((p) =>
+                        p.phase === 'postActive' ? continueC4AfterActive(p) : continueC4AfterPassive(p),
+                      );
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#0F4C35] hover:bg-[#0B3A28] text-white font-semibold cursor-pointer"
+                  >
+                    Beurt beëindigen
+                  </button>
+                </div>
+              </div>
+            )}
 
             {state.phase === 'extraDie' && isHumanTurn && (
               <div className="rounded-xl border border-pink-400 bg-pink-50 px-3 py-2 text-xs text-pink-950 flex flex-wrap items-center justify-between gap-2">
@@ -441,19 +490,30 @@ export function Clever4EverGameView({
                 <p className="text-[11px] text-slate-500 italic">Nog leeg.</p>
               ) : (
                 <div className="flex flex-wrap gap-1.5">
-                  {trayDice.map((d) => (
-                    <button
-                      key={d.id}
-                      type="button"
-                      disabled={state.phase !== 'passiveOffer' || !isHumanTurn}
-                      onClick={() => handleDieClick(d.id)}
-                      className={`w-9 h-9 rounded-xl border-2 font-mono text-sm font-extrabold ${CHIP_STYLE[d.color]} ${
-                        state.phase === 'passiveOffer' ? 'cursor-pointer' : 'opacity-85 cursor-default'
-                      } ${selectedDieId === d.id ? 'ring-3 ring-amber-400' : ''}`}
-                    >
-                      {d.value}
-                    </button>
-                  ))}
+                  {trayDice.map((d) => {
+                    const canExtraClick =
+                      (state.phase === 'postActive' || state.phase === 'postPassive') &&
+                      extraAvail > 0 &&
+                      !state.extraUsedDiceIdsThisRound.includes(d.id);
+                    const interactive = state.phase === 'passiveOffer' || canExtraClick;
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        disabled={!interactive || !isHumanTurn}
+                        onClick={() => handleDieClick(d.id)}
+                        className={`w-9 h-9 rounded-xl border-2 font-mono text-sm font-extrabold ${CHIP_STYLE[d.color]} ${
+                          interactive
+                            ? canExtraClick
+                              ? 'ring-2 ring-pink-500 cursor-pointer hover:-translate-y-0.5'
+                              : 'cursor-pointer'
+                            : 'opacity-85 cursor-default'
+                        } ${selectedDieId === d.id ? 'ring-3 ring-amber-400' : ''}`}
+                      >
+                        {d.value}
+                      </button>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -517,7 +577,11 @@ export function Clever4EverGameView({
                 isHumanTurn &&
                 !isAnimating &&
                 actions.extraDie.unlocked - actions.extraDie.used > 0 &&
-                (state.phase === 'selectDie' || state.phase === 'readyToRoll' || state.phase === 'passiveOffer')
+                (state.phase === 'selectDie' ||
+                  state.phase === 'readyToRoll' ||
+                  state.phase === 'postActive' ||
+                  state.phase === 'passiveOffer' ||
+                  state.phase === 'postPassive')
               }
               onActivate={() => setState((p) => startC4ExtraDie(p))}
             />

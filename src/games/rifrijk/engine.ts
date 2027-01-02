@@ -652,6 +652,7 @@ function placeHazardFromCard(
   player: RifrijkPlayer,
   hazard: HazardCard,
   sourceTileKey: string,
+  fromManualDraw = false,
 ): void {
   if (hazard.type === 'mureen') {
     const { q, r } = parseHexKey(sourceTileKey);
@@ -670,6 +671,7 @@ function placeHazardFromCard(
       return;
     }
     const targetKey = caves.length >= 1 ? caves[0] : sourceTileKey;
+    const redirectedReason = caves.length >= 1 ? 'mureen_cave' : undefined;
     state.activeHazards.push({
       cardId: hazard.id,
       markerNumber: hazard.markerNumber,
@@ -679,6 +681,16 @@ function placeHazardFromCard(
     });
     const label = caves.length >= 1 ? 'aangrenzende Grot' : TILE_META[state.tiles[targetKey].type].label;
     addLog(state, player.id, `Gevaar #${String(hazard.markerNumber).padStart(2, '0')} Mureen verschijnt op ${label}!`);
+    if (fromManualDraw && !player.isAi) {
+      state.pendingPrompt = {
+        kind: 'hazard_reveal',
+        playerId: player.id,
+        hazard,
+        sourceTileKey,
+        placedTileKey: targetKey,
+        redirectedReason,
+      };
+    }
     return;
   }
 
@@ -704,6 +716,7 @@ function placeHazardFromCard(
       return;
     }
     const targetKey = candidates.length >= 1 ? candidates[0] : sourceTileKey;
+    const redirectedReason = targetKey !== sourceTileKey ? 'visnet_target' : undefined;
     state.activeHazards.push({
       cardId: hazard.id,
       markerNumber: hazard.markerNumber,
@@ -716,6 +729,18 @@ function placeHazardFromCard(
       player.id,
       `Gevaar #${String(hazard.markerNumber).padStart(2, '0')} Verloren Visnet strijkt neer op ${TILE_META[state.tiles[targetKey].type].label}!`,
     );
+    if (fromManualDraw && !player.isAi) {
+      // Wait to trigger Visnet damage until the player acknowledges the revealed card
+      state.pendingPrompt = {
+        kind: 'hazard_reveal',
+        playerId: player.id,
+        hazard,
+        sourceTileKey,
+        placedTileKey: targetKey,
+        redirectedReason,
+      };
+      return;
+    }
     triggerVisnetDamage(state, player, targetKey, 'after_explore');
     return;
   }
@@ -733,6 +758,15 @@ function placeHazardFromCard(
     player.id,
     `Gevaar #${String(hazard.markerNumber).padStart(2, '0')} ${HAZARD_META[hazard.type].shortName} verschijnt op ${TILE_META[state.tiles[sourceTileKey].type].label}!`,
   );
+  if (fromManualDraw && !player.isAi) {
+    state.pendingPrompt = {
+      kind: 'hazard_reveal',
+      playerId: player.id,
+      hazard,
+      sourceTileKey,
+      placedTileKey: sourceTileKey,
+    };
+  }
 }
 
 function triggerHazardIfNeeded(
@@ -742,12 +776,21 @@ function triggerHazardIfNeeded(
 ): void {
   const tile = state.tiles[tileKey];
   if (!tile || !TILE_META[tile.type].hasHazard) return;
+  if (!player.isAi) {
+    // §10: Human players explicitly draw the hazard card after resolving the discovery bonus
+    state.pendingPrompt = {
+      kind: 'hazard_draw',
+      playerId: player.id,
+      tileKey,
+    };
+    return;
+  }
   const hazard = drawHazardCardInternal(state);
   if (!hazard) {
     addLog(state, null, 'Alle 20 gevaren liggen al actief op het bord — geen nieuw gevaar.');
     return;
   }
-  placeHazardFromCard(state, player, hazard, tileKey);
+  placeHazardFromCard(state, player, hazard, tileKey, false);
 }
 
 function consumeActionAndMaybeAdvance(state: RifrijkState): void {
@@ -1491,6 +1534,8 @@ export type PromptResolution =
   | { kind: 'stromingsroute_take'; color: CoralColor }
   | { kind: 'stromingsroute_build'; color: CoralColor; tileKey: string }
   | { kind: 'stromingsroute_skip' }
+  | { kind: 'draw_hazard' }
+  | { kind: 'confirm_hazard_reveal' }
   | { kind: 'mureen_cave'; tileKey: string }
   | { kind: 'visnet_target'; tileKey: string }
   | { kind: 'visnet_damage'; coralId: string }
@@ -1575,6 +1620,41 @@ export function resolvePrompt(state: RifrijkState, resolution: PromptResolution)
         return { state, error: 'Ongeldige bonuskeuze.' };
       }
       if (prompt.triggerHazard) triggerHazardIfNeeded(next, player, prompt.tileKey);
+      if (!next.pendingPrompt) consumeActionAndMaybeAdvance(next);
+      return { state: next };
+    }
+    case 'hazard_draw': {
+      if (resolution.kind !== 'draw_hazard') return { state, error: 'Trek eerst een gevaarkaart.' };
+      next.pendingPrompt = null;
+      const hazard = drawHazardCardInternal(next);
+      if (!hazard) {
+        addLog(next, null, 'Alle 20 gevaren liggen al actief op het bord — geen nieuw gevaar.');
+        if (!player.isAi) {
+          next.pendingPrompt = {
+            kind: 'hazard_reveal',
+            playerId: player.id,
+            hazard: null,
+            sourceTileKey: prompt.tileKey,
+            placedTileKey: null,
+            allActive: true,
+          };
+        } else {
+          consumeActionAndMaybeAdvance(next);
+        }
+        return { state: next };
+      }
+      placeHazardFromCard(next, player, hazard, prompt.tileKey, true);
+      if (!next.pendingPrompt) consumeActionAndMaybeAdvance(next);
+      return { state: next };
+    }
+    case 'hazard_reveal': {
+      if (resolution.kind !== 'confirm_hazard_reveal') {
+        return { state, error: 'Bevestig het gevaar om verder te gaan.' };
+      }
+      next.pendingPrompt = null;
+      if (prompt.hazard?.type === 'visnet' && prompt.placedTileKey) {
+        triggerVisnetDamage(next, player, prompt.placedTileKey, 'after_explore');
+      }
       if (!next.pendingPrompt) consumeActionAndMaybeAdvance(next);
       return { state: next };
     }
@@ -1712,6 +1792,12 @@ export function runOneAiStep(state: RifrijkState): RifrijkState {
         }).state;
       }
       return resolvePrompt(state, { kind: 'stromingsroute_skip' }).state;
+    }
+    if (p.kind === 'hazard_draw') {
+      return resolvePrompt(state, { kind: 'draw_hazard' }).state;
+    }
+    if (p.kind === 'hazard_reveal') {
+      return resolvePrompt(state, { kind: 'confirm_hazard_reveal' }).state;
     }
     if (p.kind === 'mureen_cave') {
       return resolvePrompt(state, { kind: 'mureen_cave', tileKey: p.caveTileKeys[0] }).state;

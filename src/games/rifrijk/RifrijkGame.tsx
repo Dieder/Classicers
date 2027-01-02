@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   BookOpen,
   Bot,
@@ -34,6 +35,7 @@ import {
   CORAL_COLORS,
   CORAL_META,
   FISH_META,
+  HAZARD_META,
   MAX_ACTION_HAND,
   MAX_CORAL_PER_TILE,
   MAX_DISCOVERED_TILES_PER_PLAYER,
@@ -59,7 +61,7 @@ import {
 } from './engine';
 import { getValidExploreCoords } from './hex';
 import { HexBoard } from './HexBoard';
-import { ActionCardView, FishCardView } from './RifrijkCards';
+import { ActionCardView, FishCardView, HazardCardView } from './RifrijkCards';
 import { RifrijkRulesModal } from './RifrijkRulesModal';
 import { ScoreTrack } from './ScoreTrack';
 import { CoralToken, DamageToken, TileThumb, TurtleMarker } from './TokenIcons';
@@ -525,7 +527,10 @@ export function RifrijkGame({ user, initialPlayers = 3, onBack }: RifrijkGamePro
     if (res.error) flashToast(res.error);
     else {
       playTilePlace();
-      if (res.state.activeHazards.length > state.activeHazards.length) {
+      if (
+        res.state.pendingPrompt?.kind === 'hazard_draw' ||
+        res.state.activeHazards.length > state.activeHazards.length
+      ) {
         playHazardAlert();
       }
       setState(res.state);
@@ -730,6 +735,11 @@ export function RifrijkGame({ user, initialPlayers = 3, onBack }: RifrijkGamePro
         case 'zeewierbos_bonus': return 'Kies 1 paars of geel koraal (Zeewierbos bonus).';
         case 'diep_peek': return 'Diep rif: leg de bekeken viskaart boven- of onderop de stapel.';
         case 'stromingsroute_bonus': return 'Stromingsroute: bouw 1 koraal uit voorraad of neem 1 koraal.';
+        case 'hazard_draw': return 'Gevaar op deze tegel! Trek 1 gevaarkaart.';
+        case 'hazard_reveal':
+          return activePrompt.hazard
+            ? `Gevaarkaart getrokken: ${HAZARD_META[activePrompt.hazard.type].name} #${String(activePrompt.hazard.markerNumber).padStart(2, '0')}.`
+            : 'Alle 20 gevaren zijn al actief — geen nieuw gevaar.';
         case 'mureen_cave': return 'Mureen: kies een gemarkeerde aangrenzende eigen Grot op het bord.';
         case 'visnet_target': return 'Verloren Visnet: klik op een gemarkeerde eigen tegel met gezond koraal.';
         case 'visnet_damage': return `Verloren Visnet: klik nog ${activePrompt.remaining} gezond(e) koraal aan om te beschadigen.`;
@@ -873,6 +883,45 @@ export function RifrijkGame({ user, initialPlayers = 3, onBack }: RifrijkGamePro
               </div>
             )}
           </div>
+
+          {/* Non-blocking Hazard Card banner during board-selection prompts */}
+          {isHumanPrompt &&
+            activePrompt &&
+            (activePrompt.kind === 'mureen_cave' ||
+              activePrompt.kind === 'visnet_target' ||
+              activePrompt.kind === 'visnet_damage') && (
+              <div className="absolute left-3 bottom-3 z-20 pointer-events-auto">
+                {activePrompt.kind === 'mureen_cave' && (
+                  <HazardCardView
+                    type="mureen"
+                    markerNumber={activePrompt.hazard.markerNumber}
+                    compact
+                    redirectNote="Meerdere aangrenzende eigen Grotten: klik op het bord waar de Mureen verschijnt."
+                  />
+                )}
+                {activePrompt.kind === 'visnet_target' && (
+                  <HazardCardView
+                    type="visnet"
+                    markerNumber={activePrompt.hazard.markerNumber}
+                    compact
+                    redirectNote="Kies een gemarkeerde eigen tegel met echt gezond koraal voor het Visnet."
+                  />
+                )}
+                {activePrompt.kind === 'visnet_damage' && (() => {
+                  const activeNet = state.activeHazards.find(
+                    (h) => h.tileKey === activePrompt.tileKey && h.type === 'visnet',
+                  );
+                  return (
+                    <HazardCardView
+                      type="visnet"
+                      markerNumber={activeNet?.markerNumber ?? 17}
+                      compact
+                      redirectNote={`Klik nog ${activePrompt.remaining} gezond(e) koraal op het bord aan om te beschadigen.`}
+                    />
+                  );
+                })()}
+              </div>
+            )}
 
           {/* Toggleable 0–60 Serpentine Scoreboard */}
           {showScoreTrack && (
@@ -1657,7 +1706,10 @@ export function RifrijkGame({ user, initialPlayers = 3, onBack }: RifrijkGamePro
                       onClick={() => {
                         const res = resolvePrompt(state, { kind: 'diep_peek', position: 'top' });
                         if (res.error) flashToast(res.error);
-                        else setState(res.state);
+                        else {
+                          if (res.state.pendingPrompt?.kind === 'hazard_draw') playHazardAlert();
+                          setState(res.state);
+                        }
                       }}
                       className="py-2.5 rounded-xl bg-cyan-500 text-slate-950 font-semibold text-sm cursor-pointer"
                     >
@@ -1668,7 +1720,10 @@ export function RifrijkGame({ user, initialPlayers = 3, onBack }: RifrijkGamePro
                       onClick={() => {
                         const res = resolvePrompt(state, { kind: 'diep_peek', position: 'bottom' });
                         if (res.error) flashToast(res.error);
-                        else setState(res.state);
+                        else {
+                          if (res.state.pendingPrompt?.kind === 'hazard_draw') playHazardAlert();
+                          setState(res.state);
+                        }
                       }}
                       className="py-2.5 rounded-xl bg-[#041F2E] border border-cyan-400/35 text-white font-semibold text-sm cursor-pointer"
                     >
@@ -1677,6 +1732,120 @@ export function RifrijkGame({ user, initialPlayers = 3, onBack }: RifrijkGamePro
                   </div>
                 </>
               )}
+
+              {activePrompt.kind === 'hazard_draw' && (() => {
+                const tile = state.tiles[activePrompt.tileKey];
+                const tileMeta = tile ? TILE_META[tile.type] : null;
+                return (
+                  <div className="space-y-4">
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center justify-center w-11 h-11 rounded-xl bg-rose-600/25 border border-rose-400/60 shrink-0">
+                        <AlertTriangle className="w-6 h-6 text-amber-300" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-rose-300">
+                          Gevaar op ontdekte tegel
+                        </div>
+                        <h3 className="font-display text-lg font-bold text-white leading-tight">
+                          Trek 1 gevaarkaart!
+                        </h3>
+                      </div>
+                    </div>
+
+                    {tile && tileMeta && (
+                      <div className="flex items-center gap-3 p-3 rounded-xl bg-[#041F2E] border border-rose-400/35">
+                        <TileThumb type={tile.type} width={54} height={46} />
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="text-sm font-bold text-white">
+                            {tileMeta.label}
+                            {tile.tileNumber !== null ? ` #${String(tile.tileNumber).padStart(2, '0')}` : ''}
+                          </div>
+                          <p className="text-[11px] text-cyan-100/80 leading-snug">
+                            De ontdekbonus is afgehandeld. Trek nu een gevaarkaart en koppel deze met de bijbehorende genummerde marker (01–20).
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between text-xs text-cyan-100/80 px-1">
+                      <span>Gevaarstapel: <strong className="text-white">{state.hazardDeck.length}</strong></span>
+                      <span>Afgelegd: <strong className="text-white">{state.hazardDiscard.length}</strong></span>
+                      <span>Actief op bord: <strong className="text-rose-200">{state.activeHazards.length}/20</strong></span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = resolvePrompt(state, { kind: 'draw_hazard' });
+                        if (res.error) flashToast(res.error);
+                        else {
+                          playHazardAlert();
+                          setState(res.state);
+                        }
+                      }}
+                      className="w-full py-3 rounded-xl bg-gradient-to-r from-rose-600 to-amber-600 hover:brightness-110 text-white font-display font-bold text-sm shadow-lg cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      <AlertTriangle className="w-4 h-4" />
+                      Trek gevaarkaart
+                    </button>
+                  </div>
+                );
+              })()}
+
+              {activePrompt.kind === 'hazard_reveal' && (() => {
+                const hz = activePrompt.hazard;
+                const placedTile = activePrompt.placedTileKey ? state.tiles[activePrompt.placedTileKey] : null;
+                const placedLabel = placedTile
+                  ? `${TILE_META[placedTile.type].label}${placedTile.tileNumber !== null ? ` #${String(placedTile.tileNumber).padStart(2, '0')}` : ''}`
+                  : undefined;
+                const sourceTile = state.tiles[activePrompt.sourceTileKey];
+                const sourceLabel = sourceTile ? TILE_META[sourceTile.type].label : 'ontdekte tegel';
+                const redirectNote =
+                  activePrompt.redirectedReason === 'mureen_cave'
+                    ? `Uitzondering Mureen: verschijnt op je aangrenzende eigen Grot / spleet in plaats van ${sourceLabel}.`
+                    : activePrompt.redirectedReason === 'visnet_target'
+                      ? `Uitzondering Visnet: zoekt een eigen tegel met ≥1 gezond koraal in plaats van ${sourceLabel}.`
+                      : undefined;
+                const causedBy = state.players.find((p) => p.id === activePrompt.playerId);
+
+                return (
+                  <div className="space-y-4">
+                    {hz ? (
+                      <HazardCardView
+                        type={hz.type}
+                        markerNumber={hz.markerNumber}
+                        causedByName={causedBy?.name}
+                        targetLabel={placedLabel}
+                        redirectNote={redirectNote}
+                      />
+                    ) : (
+                      <div className="rounded-2xl border border-amber-300/50 bg-[#041F2E] p-4 space-y-2 text-center">
+                        <h3 className="font-display text-lg font-bold text-white">
+                          Geen nieuw gevaar
+                        </h3>
+                        <p className="text-xs text-cyan-100/85">
+                          Alle 20 gevaren liggen al actief op het bord. Er wordt deze beurt geen nieuw gevaar geplaatst.
+                        </p>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const res = resolvePrompt(state, { kind: 'confirm_hazard_reveal' });
+                        if (res.error) flashToast(res.error);
+                        else {
+                          if (res.state.pendingPrompt?.kind === 'visnet_damage') playHazardAlert();
+                          setState(res.state);
+                        }
+                      }}
+                      className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-display font-bold text-sm cursor-pointer"
+                    >
+                      {hz?.type === 'visnet' ? 'Schade toepassen / Verder' : 'Begrepen, verder'}
+                    </button>
+                  </div>
+                );
+              })()}
 
               {activePrompt.kind === 'stromingsroute_bonus' && activePlayer && (
                 <>

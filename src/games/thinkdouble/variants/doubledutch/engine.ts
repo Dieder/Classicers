@@ -71,7 +71,15 @@ export interface C4Target {
   label: string;
 }
 
-export type C4Phase = 'readyToRoll' | 'selectDie' | 'freeBonus' | 'extraDie' | 'passiveOffer' | 'gameOver';
+export type C4Phase =
+  | 'readyToRoll'
+  | 'selectDie'
+  | 'postActive'
+  | 'freeBonus'
+  | 'extraDie'
+  | 'passiveOffer'
+  | 'postPassive'
+  | 'gameOver';
 
 export interface C4State {
   mode: CleverMode;
@@ -88,6 +96,7 @@ export interface C4State {
   rollsUsedThisTurn: number;
   usedDiceIdsThisTurn: number[];
   extraUsedDiceIdsThisRound: number[];
+  extraDeclinedPlayerIds?: string[];
   polishDelta: number; // -5..+5 temporary modifier for next move
   bonusQueue: C4BonusQueueItem[];
   lastMessage: string;
@@ -795,8 +804,27 @@ export function applyC4Polish(st: C4State, delta: 1 | -1): C4State {
   return next;
 }
 
+export function canC4PlayerUseExtraDie(st: C4State, pIdx: number): boolean {
+  const player = st.players[pIdx];
+  if (!player) return false;
+  const tr = player.sheet.actions.extraDie;
+  if (tr.unlocked - tr.used <= 0) return false;
+  if (st.extraDeclinedPlayerIds?.includes(player.id)) return false;
+  return st.dice
+    .filter((d) => !st.extraUsedDiceIdsThisRound.includes(d.id))
+    .some((d) => getC4ValidTargets(player.sheet, d, st.dice, st.polishDelta).length > 0);
+}
+
 export function startC4ExtraDie(st: C4State): C4State {
-  if (st.phase !== 'readyToRoll' && st.phase !== 'selectDie' && st.phase !== 'passiveOffer') return st;
+  if (
+    st.phase !== 'readyToRoll' &&
+    st.phase !== 'selectDie' &&
+    st.phase !== 'postActive' &&
+    st.phase !== 'passiveOffer' &&
+    st.phase !== 'postPassive'
+  ) {
+    return st;
+  }
   const pIdx = st.passivePlayerIndex ?? st.activePlayerIndex;
   const tr = st.players[pIdx].sheet.actions.extraDie;
   if (tr.unlocked - tr.used <= 0) return st;
@@ -821,7 +849,13 @@ export function cancelC4ExtraDie(st: C4State): C4State {
 }
 
 function advanceTurn(st: C4State): C4State {
-  const next: C4State = { ...st, polishDelta: 0, extraUsedDiceIdsThisRound: [], usedDiceIdsThisTurn: [] };
+  const next: C4State = {
+    ...st,
+    polishDelta: 0,
+    extraUsedDiceIdsThisRound: [],
+    extraDeclinedPlayerIds: [],
+    usedDiceIdsThisTurn: [],
+  };
   if (next.mode === 'solo') {
     if (!next.soloPassiveDoneThisRound) {
       let rng = next.rngState;
@@ -866,16 +900,65 @@ function advanceTurn(st: C4State): C4State {
   return next;
 }
 
-function finishActiveTurn(st: C4State): C4State {
+function finishActiveTurn(st: C4State, skipPostActive = false): C4State {
   const next = { ...st, dice: st.dice.map((d) => ({ ...d })), polishDelta: 0 };
   next.dice.forEach((d) => {
     if (d.location === 'active' || d.location === 'cup') d.location = 'tray';
   });
+  if (!skipPostActive && canC4PlayerUseExtraDie(next, next.activePlayerIndex)) {
+    const activePlayer = next.players[next.activePlayerIndex];
+    const tr = activePlayer.sheet.actions.extraDie;
+    next.phase = 'postActive';
+    next.lastMessage = `${activePlayer.name}: zet je extra steen (+1) in (${tr.unlocked - tr.used} over) of beëindig je beurt handmatig.`;
+    return next;
+  }
   if (next.mode === 'solo') return advanceTurn(next);
   const fp = (next.activePlayerIndex + 1) % next.players.length;
   next.passivePlayerIndex = fp;
   next.phase = 'passiveOffer';
   return next;
+}
+
+export function continueC4AfterActive(st: C4State): C4State {
+  if (st.phase !== 'postActive') return st;
+  const id = st.players[st.activePlayerIndex].id;
+  return finishActiveTurn(
+    { ...st, extraDeclinedPlayerIds: [...(st.extraDeclinedPlayerIds ?? []).filter((x) => x !== id), id] },
+    true,
+  );
+}
+
+export function continueC4AfterPassive(st: C4State): C4State {
+  if (st.phase !== 'postPassive') return st;
+  const pIdx = st.passivePlayerIndex ?? st.activePlayerIndex;
+  const id = st.players[pIdx].id;
+  const next: C4State = {
+    ...st,
+    extraDiePlayerIndex: null,
+    extraDeclinedPlayerIds: [...(st.extraDeclinedPlayerIds ?? []).filter((x) => x !== id), id],
+  };
+  if (next.mode === 'solo') return advanceTurn(next);
+  const nextP = (pIdx + 1) % next.players.length;
+  if (nextP === next.activePlayerIndex) return advanceTurn(next);
+  next.passivePlayerIndex = nextP;
+  next.phase = 'passiveOffer';
+  return next;
+}
+
+function enterC4PostPassiveOrAdvance(st: C4State, pIdx: number): C4State {
+  if (canC4PlayerUseExtraDie(st, pIdx)) {
+    const tr = st.players[pIdx].sheet.actions.extraDie;
+    return {
+      ...st,
+      phase: 'postPassive',
+      passivePlayerIndex: pIdx,
+      lastMessage: `${st.players[pIdx].name}: zet nog een extra steen (+1) in (${tr.unlocked - tr.used} over) of beëindig je beurt handmatig.`,
+    };
+  }
+  if (st.mode === 'solo') return advanceTurn(st);
+  const nextP = (pIdx + 1) % st.players.length;
+  if (nextP === st.activePlayerIndex) return advanceTurn(st);
+  return { ...st, passivePlayerIndex: nextP, phase: 'passiveOffer' };
 }
 
 function finishGame(st: C4State): C4State {
@@ -915,6 +998,15 @@ export function commitC4Move(st: C4State, dieId: number, target: C4Target): C4St
     }
     next.extraReturnPhase = null;
     next.extraDiePlayerIndex = null;
+    if (resumePhase === 'postActive') {
+      if (canC4PlayerUseExtraDie(next, next.activePlayerIndex)) {
+        next.phase = 'postActive';
+        next.lastMessage = 'Extra steen ingezet! Zet nog een extra steen in of beëindig je beurt.';
+        return next;
+      }
+      return finishActiveTurn(next, true);
+    }
+    if (resumePhase === 'postPassive') return enterC4PostPassiveOrAdvance(next, extraPIdx);
     next.phase = resumePhase;
     return next;
   }
@@ -928,11 +1020,7 @@ export function commitC4Move(st: C4State, dieId: number, target: C4Target): C4St
       next.phase = 'freeBonus';
       return next;
     }
-    if (next.mode === 'solo') return advanceTurn(next);
-    const nextP = (pIdx + 1) % next.players.length;
-    if (nextP === next.activePlayerIndex) return advanceTurn(next);
-    next.passivePlayerIndex = nextP;
-    return next;
+    return enterC4PostPassiveOrAdvance(next, pIdx);
   }
 
   const dObj = next.dice.find((d) => d.id === dieId)!;
@@ -964,18 +1052,22 @@ export function applyC4FreeBonus(st: C4State, target: C4Target): C4State {
   if (events.length > 0) next.latestEvent = events[events.length - 1];
   if (next.bonusQueue.length > 0) return next;
   if (next.extraReturnPhase) {
-    next.phase = next.extraReturnPhase;
+    const resume = next.extraReturnPhase;
     next.extraReturnPhase = null;
     next.extraDiePlayerIndex = null;
+    if (resume === 'postActive') {
+      if (canC4PlayerUseExtraDie(next, next.activePlayerIndex)) {
+        next.phase = 'postActive';
+        return next;
+      }
+      return finishActiveTurn(next, true);
+    }
+    if (resume === 'postPassive') return enterC4PostPassiveOrAdvance(next, pIdx);
+    next.phase = resume;
     return next;
   }
   if (next.passivePlayerIndex !== null) {
-    if (next.mode === 'solo') return advanceTurn(next);
-    const nextP = (next.passivePlayerIndex + 1) % next.players.length;
-    if (nextP === next.activePlayerIndex) return advanceTurn(next);
-    next.passivePlayerIndex = nextP;
-    next.phase = 'passiveOffer';
-    return next;
+    return enterC4PostPassiveOrAdvance(next, next.passivePlayerIndex);
   }
   const rem = next.dice.filter((d) => d.location === 'active').length;
   if (next.rollsLeft <= 0 || rem === 0) return finishActiveTurn(next);
