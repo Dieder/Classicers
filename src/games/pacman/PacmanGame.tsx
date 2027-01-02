@@ -274,7 +274,7 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
               );
             })
             .catch(() => {});
-        });
+        }).catch(() => {});
       },
     });
     engine.setExternalRenderer(true);

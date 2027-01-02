@@ -70,6 +70,55 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isOptionalBoundedInt(data, field, minVal, maxVal) {
+      return !(field in data) || isBoundedInt(data[field], minVal, maxVal);
+    }
+
+    function isValidCreateOptionalWin(field) {
+      return !(field in incoming()) || incoming()[field] <= 1;
+    }
+
+    function isValidWinDelta(field) {
+      return !(field in incoming()) || (
+        !(field in existing())
+          ? incoming()[field] <= 1
+          : (incoming()[field] >= existing()[field] && incoming()[field] <= existing()[field] + 1)
+      );
+    }
+
+    function isValidBestDelta(field) {
+      return !(field in existing()) || !(field in incoming()) || incoming()[field] >= existing()[field];
+    }
+
+    function isValidColorCipherEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['score', 'rounds', 'hintsUsed', 'guessesUsed', 'completedAtMs'])
+        && entry.keys().hasOnly(['score', 'rounds', 'hintsUsed', 'guessesUsed', 'completedAtMs'])
+        && isBoundedInt(entry.score, 0, 1000000)
+        && isBoundedInt(entry.rounds, 0, 1000)
+        && isBoundedInt(entry.hintsUsed, 0, 5000)
+        && isBoundedInt(entry.guessesUsed, 0, 12000)
+        && isBoundedInt(entry.completedAtMs, 0, 4102444800000);
+    }
+
+    function isOptionalColorCipherEntry(data, field) {
+      return !(field in data) || isValidColorCipherEntry(data[field]);
+    }
+
+    function isBetterColorCipherRun(inc, cur) {
+      return inc.score > cur.score
+        || (inc.score == cur.score && inc.rounds > cur.rounds)
+        || (inc.score == cur.score && inc.rounds == cur.rounds && inc.hintsUsed < cur.hintsUsed)
+        || (inc.score == cur.score && inc.rounds == cur.rounds && inc.hintsUsed == cur.hintsUsed && inc.guessesUsed < cur.guessesUsed)
+        || (inc.score == cur.score && inc.rounds == cur.rounds && inc.hintsUsed == cur.hintsUsed && inc.guessesUsed == cur.guessesUsed && inc.completedAtMs <= cur.completedAtMs);
+    }
+
+    function isValidColorCipherDelta(field) {
+      return !(field in incoming())
+        || !(field in existing())
+        || isBetterColorCipherRun(incoming()[field], existing()[field]);
+    }
+
     function isValidPlayerStats(data, expectedUid) {
       return data.keys().hasAll([
           'uid', 'displayName', 'photoURL', 'gamesPlayed', 'wins', 'draws', 'losses',
@@ -77,7 +126,18 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'uid', 'displayName', 'photoURL', 'gamesPlayed', 'wins', 'draws', 'losses',
-          'tttWins', 'chessWins', 'mastermindWins', 'yahtzeeBest', 'yahtzeeWins', 'breakoutBest', 'pacmanBest', 'sukoBest', 'spaceInvadersBest', 'galagaBest', 'petchBest', 'bookwormBest', 'blockDropBest', 'updatedAt'
+          'tttWins', 'chessWins', 'mastermindWins', 'yahtzeeBest', 'yahtzeeWins',
+          'encoreWins', 'encoreBest', 'catanWins', 'carcassonneWins',
+          'breakoutWins', 'breakoutBest', 'pacmanWins', 'pacmanBest',
+          'sukoWins', 'sukoBest', 'spaceInvadersWins', 'spaceInvadersBest',
+          'galagaWins', 'galagaBest', 'petchWins', 'petchBest',
+          'bookwormWins', 'bookwormBest', 'blockDropWins', 'blockDropBest',
+          'poolWins', 'heartsWins', 'oldmaidWins', 'paodekuaiWins', 'guandanWins',
+          'heatWins', 'chickenPanicWins', 'chickenPanicBest',
+          'typequestWins', 'camelDerbyWins', 'rifrijkWins', 'rifrijkBest',
+          'colorCipherBeginner', 'colorCipherEasy', 'colorCipherNormal',
+          'colorCipherHard', 'colorCipherExpert', 'colorCipherMaster',
+          'updatedAt'
         ])
         && isValidId(data.uid)
         && data.uid == expectedUid
@@ -93,14 +153,44 @@ service cloud.firestore {
         && isBoundedInt(data.mastermindWins, 0, 100000)
         && isBoundedInt(data.yahtzeeBest, 0, 1575)
         && isBoundedInt(data.yahtzeeWins, 0, 100000)
-        && (!('breakoutBest' in data) || isBoundedInt(data.breakoutBest, 0, 10000000))
-        && (!('pacmanBest' in data) || isBoundedInt(data.pacmanBest, 0, 10000000))
-        && (!('sukoBest' in data) || isBoundedInt(data.sukoBest, 0, 1000000))
-        && (!('spaceInvadersBest' in data) || isBoundedInt(data.spaceInvadersBest, 0, 10000000))
-        && (!('galagaBest' in data) || isBoundedInt(data.galagaBest, 0, 10000000))
-        && (!('petchBest' in data) || isBoundedInt(data.petchBest, 0, 10000000))
-        && (!('bookwormBest' in data) || isBoundedInt(data.bookwormBest, 0, 10000000))
-        && (!('blockDropBest' in data) || isBoundedInt(data.blockDropBest, 0, 10000000))
+        && isOptionalBoundedInt(data, 'encoreWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'encoreBest', 0, 10000)
+        && isOptionalBoundedInt(data, 'catanWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'carcassonneWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'breakoutWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'breakoutBest', 0, 10000000)
+        && isOptionalBoundedInt(data, 'pacmanWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'pacmanBest', 0, 10000000)
+        && isOptionalBoundedInt(data, 'sukoWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'sukoBest', 0, 1000000)
+        && isOptionalBoundedInt(data, 'spaceInvadersWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'spaceInvadersBest', 0, 10000000)
+        && isOptionalBoundedInt(data, 'galagaWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'galagaBest', 0, 10000000)
+        && isOptionalBoundedInt(data, 'petchWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'petchBest', 0, 10000000)
+        && isOptionalBoundedInt(data, 'bookwormWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'bookwormBest', 0, 10000000)
+        && isOptionalBoundedInt(data, 'blockDropWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'blockDropBest', 0, 10000000)
+        && isOptionalBoundedInt(data, 'poolWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'heartsWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'oldmaidWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'paodekuaiWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'guandanWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'heatWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'chickenPanicWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'chickenPanicBest', 0, 10000000)
+        && isOptionalBoundedInt(data, 'typequestWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'camelDerbyWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'rifrijkWins', 0, 100000)
+        && isOptionalBoundedInt(data, 'rifrijkBest', 0, 1000)
+        && isOptionalColorCipherEntry(data, 'colorCipherBeginner')
+        && isOptionalColorCipherEntry(data, 'colorCipherEasy')
+        && isOptionalColorCipherEntry(data, 'colorCipherNormal')
+        && isOptionalColorCipherEntry(data, 'colorCipherHard')
+        && isOptionalColorCipherEntry(data, 'colorCipherExpert')
+        && isOptionalColorCipherEntry(data, 'colorCipherMaster')
         && data.updatedAt is timestamp;
     }
 
@@ -208,6 +298,27 @@ service cloud.firestore {
         && incoming().chessWins <= 1
         && incoming().mastermindWins <= 1
         && incoming().yahtzeeWins <= 1
+        && isValidCreateOptionalWin('encoreWins')
+        && isValidCreateOptionalWin('catanWins')
+        && isValidCreateOptionalWin('carcassonneWins')
+        && isValidCreateOptionalWin('breakoutWins')
+        && isValidCreateOptionalWin('pacmanWins')
+        && isValidCreateOptionalWin('sukoWins')
+        && isValidCreateOptionalWin('spaceInvadersWins')
+        && isValidCreateOptionalWin('galagaWins')
+        && isValidCreateOptionalWin('petchWins')
+        && isValidCreateOptionalWin('bookwormWins')
+        && isValidCreateOptionalWin('blockDropWins')
+        && isValidCreateOptionalWin('poolWins')
+        && isValidCreateOptionalWin('heartsWins')
+        && isValidCreateOptionalWin('oldmaidWins')
+        && isValidCreateOptionalWin('paodekuaiWins')
+        && isValidCreateOptionalWin('guandanWins')
+        && isValidCreateOptionalWin('heatWins')
+        && isValidCreateOptionalWin('chickenPanicWins')
+        && isValidCreateOptionalWin('typequestWins')
+        && isValidCreateOptionalWin('camelDerbyWins')
+        && isValidCreateOptionalWin('rifrijkWins')
         && incoming().updatedAt == request.time;
       allow update: if isValidId(userId)
         && isVerified()
@@ -229,19 +340,60 @@ service cloud.firestore {
         && incoming().mastermindWins <= existing().mastermindWins + 1
         && incoming().yahtzeeWins >= existing().yahtzeeWins
         && incoming().yahtzeeWins <= existing().yahtzeeWins + 1
+        && isValidWinDelta('encoreWins')
+        && isValidWinDelta('catanWins')
+        && isValidWinDelta('carcassonneWins')
+        && isValidWinDelta('breakoutWins')
+        && isValidWinDelta('pacmanWins')
+        && isValidWinDelta('sukoWins')
+        && isValidWinDelta('spaceInvadersWins')
+        && isValidWinDelta('galagaWins')
+        && isValidWinDelta('petchWins')
+        && isValidWinDelta('bookwormWins')
+        && isValidWinDelta('blockDropWins')
+        && isValidWinDelta('poolWins')
+        && isValidWinDelta('heartsWins')
+        && isValidWinDelta('oldmaidWins')
+        && isValidWinDelta('paodekuaiWins')
+        && isValidWinDelta('guandanWins')
+        && isValidWinDelta('heatWins')
+        && isValidWinDelta('chickenPanicWins')
+        && isValidWinDelta('typequestWins')
+        && isValidWinDelta('camelDerbyWins')
+        && isValidWinDelta('rifrijkWins')
         && incoming().yahtzeeBest >= existing().yahtzeeBest
-        && (!('breakoutBest' in existing()) || !('breakoutBest' in incoming()) || incoming().breakoutBest >= existing().breakoutBest)
-        && (!('pacmanBest' in existing()) || !('pacmanBest' in incoming()) || incoming().pacmanBest >= existing().pacmanBest)
-        && (!('sukoBest' in existing()) || !('sukoBest' in incoming()) || incoming().sukoBest >= existing().sukoBest)
-        && (!('spaceInvadersBest' in existing()) || !('spaceInvadersBest' in incoming()) || incoming().spaceInvadersBest >= existing().spaceInvadersBest)
-        && (!('galagaBest' in existing()) || !('galagaBest' in incoming()) || incoming().galagaBest >= existing().galagaBest)
-        && (!('petchBest' in existing()) || !('petchBest' in incoming()) || incoming().petchBest >= existing().petchBest)
-        && (!('bookwormBest' in existing()) || !('bookwormBest' in incoming()) || incoming().bookwormBest >= existing().bookwormBest)
-        && (!('blockDropBest' in existing()) || !('blockDropBest' in incoming()) || incoming().blockDropBest >= existing().blockDropBest)
+        && isValidBestDelta('encoreBest')
+        && isValidBestDelta('breakoutBest')
+        && isValidBestDelta('pacmanBest')
+        && isValidBestDelta('sukoBest')
+        && isValidBestDelta('spaceInvadersBest')
+        && isValidBestDelta('galagaBest')
+        && isValidBestDelta('petchBest')
+        && isValidBestDelta('bookwormBest')
+        && isValidBestDelta('blockDropBest')
+        && isValidBestDelta('chickenPanicBest')
+        && isValidBestDelta('rifrijkBest')
+        && isValidColorCipherDelta('colorCipherBeginner')
+        && isValidColorCipherDelta('colorCipherEasy')
+        && isValidColorCipherDelta('colorCipherNormal')
+        && isValidColorCipherDelta('colorCipherHard')
+        && isValidColorCipherDelta('colorCipherExpert')
+        && isValidColorCipherDelta('colorCipherMaster')
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'displayName', 'photoURL', 'gamesPlayed', 'wins', 'draws', 'losses',
-          'tttWins', 'chessWins', 'mastermindWins', 'yahtzeeBest', 'yahtzeeWins', 'breakoutBest', 'pacmanBest', 'sukoBest', 'spaceInvadersBest', 'galagaBest', 'petchBest', 'bookwormBest', 'blockDropBest', 'updatedAt'
+          'tttWins', 'chessWins', 'mastermindWins', 'yahtzeeBest', 'yahtzeeWins',
+          'encoreWins', 'encoreBest', 'catanWins', 'carcassonneWins',
+          'breakoutWins', 'breakoutBest', 'pacmanWins', 'pacmanBest',
+          'sukoWins', 'sukoBest', 'spaceInvadersWins', 'spaceInvadersBest',
+          'galagaWins', 'galagaBest', 'petchWins', 'petchBest',
+          'bookwormWins', 'bookwormBest', 'blockDropWins', 'blockDropBest',
+          'poolWins', 'heartsWins', 'oldmaidWins', 'paodekuaiWins', 'guandanWins',
+          'heatWins', 'chickenPanicWins', 'chickenPanicBest',
+          'typequestWins', 'camelDerbyWins', 'rifrijkWins', 'rifrijkBest',
+          'colorCipherBeginner', 'colorCipherEasy', 'colorCipherNormal',
+          'colorCipherHard', 'colorCipherExpert', 'colorCipherMaster',
+          'updatedAt'
         ]);
       allow delete: if false;
     }

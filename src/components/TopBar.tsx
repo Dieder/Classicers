@@ -15,6 +15,7 @@ interface TopBarProps {
   onSignIn: () => void;
   onSignOut: () => void;
   onBrandClick: () => void;
+  hasAlternativeAuth?: boolean;
 }
 
 export function TopBar({
@@ -25,6 +26,7 @@ export function TopBar({
   onSignIn,
   onSignOut,
   onBrandClick,
+  hasAlternativeAuth = false,
 }: TopBarProps) {
   const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -161,7 +163,7 @@ export function TopBar({
                 disabled={signingIn}
                 className="px-3 py-1 text-xs font-medium rounded-lg bg-[#0F4C35] text-white hover:bg-[#0B3A28] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                {signingIn ? t.nav.signingIn : t.nav.signIn}
+                {signingIn ? t.nav.signingIn : hasAlternativeAuth ? 'Sign in' : t.nav.signIn}
               </button>
             )}
           </div>

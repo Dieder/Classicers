@@ -99,8 +99,18 @@ function isUnifiedLobbyGame(gameType: GameType): boolean {
 }
 
 function ParlorApp() {
-  const { user, authReady, signingIn, authError, signInWithGoogle, logout, clearAuthError } =
-    useAuth();
+  const {
+    user,
+    authReady,
+    providers,
+    signingIn,
+    signingInProvider,
+    authError,
+    signInWithGoogle,
+    signInWithOAuth,
+    logout,
+    clearAuthError,
+  } = useAuth();
   const { t, lang, format, getLocalizedGame } = useI18n();
 
   const [section, setSection] = useState<NavSection>('games');
@@ -128,6 +138,7 @@ function ParlorApp() {
   const [myRooms, setMyRooms] = useState<GameRoom[]>([]);
   const [leaderboard, setLeaderboard] = useState<PlayerStats[]>([]);
   const [leaderboardLoading, setLeaderboardLoading] = useState(false);
+  const [leaderboardInitialMetric, setLeaderboardInitialMetric] = useState<string | null>(null);
   const [history, setHistory] = useState<MatchRecord[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -312,8 +323,7 @@ function ParlorApp() {
     setSignInOpen(true);
   }
 
-  async function handleSignInClick() {
-    const signedIn = await signInWithGoogle();
+  async function finishSignIn(signedIn: typeof user) {
     if (!signedIn) return;
     setSignInOpen(false);
     setSignInReason(undefined);
@@ -328,6 +338,14 @@ function ParlorApp() {
       setPendingAction(null);
       fn();
     }
+  }
+
+  async function handleSignInGoogleClick() {
+    await finishSignIn(await signInWithGoogle());
+  }
+
+  async function handleSignInOAuthClick(provider: 'discord' | 'facebook') {
+    await finishSignIn(await signInWithOAuth(provider));
   }
 
   async function openAndJoinRoom(roomId: string, overrideUser = user) {
@@ -580,11 +598,12 @@ function ParlorApp() {
           onNavigate={handleNavigate}
           user={user}
           signingIn={signingIn}
+          hasAlternativeAuth={providers.discord || providers.facebook}
           onSignIn={() => {
             clearAuthError();
             setSignInReason(undefined);
             setPendingAction(null);
-            void signInWithGoogle();
+            setSignInOpen(true);
           }}
           onSignOut={() => {
             handleLeaveGame();
@@ -660,6 +679,11 @@ function ParlorApp() {
               room={session.kind === 'room' ? (liveRoom as GameRoom<MastermindState>) : null}
               onBack={handleLeaveGame}
               onOpenRoom={(id) => void openAndJoinRoom(id)}
+              onViewLeaderboard={(difficulty) => {
+                setLeaderboardInitialMetric(`colorcipher:${difficulty}`);
+                setSession(null);
+                setSection('leaderboard');
+              }}
             />
           ) : session.gameType === 'breakout' ? (
             <BreakoutGame user={user} onBack={handleLeaveGame} />
@@ -1102,6 +1126,7 @@ function ParlorApp() {
             loading={leaderboardLoading}
             currentUid={user?.uid ?? null}
             availability={gameAvailability}
+            initialMetric={leaderboardInitialMetric}
           />
         ) : section === 'admin' && isAdmin && user ? (
           <AdminGamesSection user={user} availability={gameAvailability} />
@@ -1255,8 +1280,11 @@ function ParlorApp() {
         open={signInOpen}
         reason={signInReason}
         signingIn={signingIn}
+        signingInProvider={signingInProvider}
+        providers={providers}
         authError={authError}
-        onSignIn={() => void handleSignInClick()}
+        onSignInGoogle={() => void handleSignInGoogleClick()}
+        onSignInOAuth={(provider) => void handleSignInOAuthClick(provider)}
         onClose={() => {
           setSignInOpen(false);
           setPendingAction(null);

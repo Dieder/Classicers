@@ -84,29 +84,125 @@
         "yahtzeeWins": {
           "type": "integer"
         },
+        "encoreWins": {
+          "type": "integer"
+        },
+        "encoreBest": {
+          "type": "integer"
+        },
+        "catanWins": {
+          "type": "integer"
+        },
+        "carcassonneWins": {
+          "type": "integer"
+        },
+        "breakoutWins": {
+          "type": "integer"
+        },
         "breakoutBest": {
+          "type": "integer"
+        },
+        "pacmanWins": {
           "type": "integer"
         },
         "pacmanBest": {
           "type": "integer"
         },
+        "sukoWins": {
+          "type": "integer"
+        },
         "sukoBest": {
+          "type": "integer"
+        },
+        "spaceInvadersWins": {
           "type": "integer"
         },
         "spaceInvadersBest": {
           "type": "integer"
         },
+        "galagaWins": {
+          "type": "integer"
+        },
         "galagaBest": {
+          "type": "integer"
+        },
+        "petchWins": {
           "type": "integer"
         },
         "petchBest": {
           "type": "integer"
         },
+        "bookwormWins": {
+          "type": "integer"
+        },
         "bookwormBest": {
+          "type": "integer"
+        },
+        "blockDropWins": {
           "type": "integer"
         },
         "blockDropBest": {
           "type": "integer"
+        },
+        "poolWins": {
+          "type": "integer"
+        },
+        "heartsWins": {
+          "type": "integer"
+        },
+        "oldmaidWins": {
+          "type": "integer"
+        },
+        "paodekuaiWins": {
+          "type": "integer"
+        },
+        "guandanWins": {
+          "type": "integer"
+        },
+        "heatWins": {
+          "type": "integer"
+        },
+        "chickenPanicWins": {
+          "type": "integer"
+        },
+        "chickenPanicBest": {
+          "type": "integer"
+        },
+        "typequestWins": {
+          "type": "integer"
+        },
+        "camelDerbyWins": {
+          "type": "integer"
+        },
+        "rifrijkWins": {
+          "type": "integer"
+        },
+        "rifrijkBest": {
+          "type": "integer"
+        },
+        "colorCipherBeginner": {
+          "type": "object",
+          "description": "Best ColorCipher survival run on Beginner (score, rounds, hintsUsed, guessesUsed, completedAtMs)."
+        },
+        "colorCipherEasy": {
+          "type": "object",
+          "description": "Best ColorCipher survival run on Easy (score, rounds, hintsUsed, guessesUsed, completedAtMs)."
+        },
+        "colorCipherNormal": {
+          "type": "object",
+          "description": "Best ColorCipher survival run on Normal (score, rounds, hintsUsed, guessesUsed, completedAtMs)."
+        },
+        "colorCipherHard": {
+          "type": "object",
+          "description": "Best ColorCipher survival run on Hard (score, rounds, hintsUsed, guessesUsed, completedAtMs)."
+        },
+        "colorCipherExpert": {
+          "type": "object",
+          "description": "Best ColorCipher survival run on Expert (score, rounds, hintsUsed, guessesUsed, completedAtMs)."
+        },
+        "colorCipherMaster": {
+          "type": "object",
+          "description": "Best ColorCipher survival run on Master (score, rounds, hintsUsed, guessesUsed, completedAtMs)."
         },
         "updatedAt": {
           "type": "string",

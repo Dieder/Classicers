@@ -78,15 +78,61 @@ export interface PlayerStats {
   mastermindWins: number;
   yahtzeeBest: number;
   yahtzeeWins: number;
+  encoreWins?: number;
+  encoreBest?: number;
+  catanWins?: number;
+  carcassonneWins?: number;
+  breakoutWins?: number;
   breakoutBest?: number;
+  pacmanWins?: number;
   pacmanBest?: number;
+  sukoWins?: number;
   sukoBest?: number;
+  spaceInvadersWins?: number;
   spaceInvadersBest?: number;
+  galagaWins?: number;
   galagaBest?: number;
+  petchWins?: number;
   petchBest?: number;
+  bookwormWins?: number;
   bookwormBest?: number;
+  blockDropWins?: number;
   blockDropBest?: number;
+  poolWins?: number;
+  heartsWins?: number;
+  oldmaidWins?: number;
+  paodekuaiWins?: number;
+  guandanWins?: number;
+  heatWins?: number;
+  chickenPanicWins?: number;
+  chickenPanicBest?: number;
+  typequestWins?: number;
+  camelDerbyWins?: number;
+  rifrijkWins?: number;
+  rifrijkBest?: number;
+  colorCipherBeginner?: ColorCipherLeaderboardEntry;
+  colorCipherEasy?: ColorCipherLeaderboardEntry;
+  colorCipherNormal?: ColorCipherLeaderboardEntry;
+  colorCipherHard?: ColorCipherLeaderboardEntry;
+  colorCipherExpert?: ColorCipherLeaderboardEntry;
+  colorCipherMaster?: ColorCipherLeaderboardEntry;
   updatedAt?: Timestamp | null;
+}
+
+export type ColorCipherDifficultyId =
+  | 'beginner'
+  | 'easy'
+  | 'normal'
+  | 'hard'
+  | 'expert'
+  | 'master';
+
+export interface ColorCipherLeaderboardEntry {
+  score: number;
+  rounds: number;
+  hintsUsed: number;
+  guessesUsed: number;
+  completedAtMs: number;
 }
 
 export interface MatchRecord {
@@ -115,7 +161,16 @@ export interface ChessState {
   drawOfferBy: string;
 }
 
-export type PegColor = 'ruby' | 'sapphire' | 'amber' | 'jade' | 'ivory' | 'plum';
+export type PegColor =
+  | 'ruby'
+  | 'sapphire'
+  | 'amber'
+  | 'jade'
+  | 'ivory'
+  | 'plum'
+  | 'coral'
+  | 'teal'
+  | 'slate';
 
 export interface MastermindGuess {
   pegs: PegColor[];

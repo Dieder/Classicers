@@ -175,7 +175,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
           gameType: 'breakout',
           mode: 'solo',
           difficulty: `Level ${summary.level}`,
-          opponentName: 'Breakout Extreme',
+          opponentName: 'SmashBricks',
           result: summary.won ? 'win' : 'loss',
           scoreLabel: `${summary.score.toLocaleString()} pts · Lv ${summary.level}`,
           breakoutScore: summary.score,
@@ -293,7 +293,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
           </button>
           <div className="min-w-0">
             <h1 className="font-display text-2xl font-semibold text-[#17201C] truncate">
-              Breakout Extreme
+              SmashBricks
             </h1>
             <p className="text-xs text-[#5C6963] truncate">
               {`${hud.worldName} · Level ${hud.level}/${hud.totalLevels} (${hud.levelName})`}
@@ -517,7 +517,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
               handleCanvasClick();
             }}
             className="w-full h-full block cursor-crosshair"
-            aria-label="Breakout arcade canvas"
+            aria-label="SmashBricks arcade canvas"
           />
 
           {/* Chain reaction banner */}
@@ -576,7 +576,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
                 <div className="max-w-md w-full text-center space-y-5">
                   <div>
                     <h2 className="font-display text-4xl sm:text-5xl font-semibold text-white tracking-tight">
-                      Breakout Extreme
+                      SmashBricks
                     </h2>
                     <p className="text-sm text-slate-300 mt-2">
                       {isReturning
@@ -977,7 +977,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
             {modal === 'highscores' && (
               <div className="space-y-5">
                 <h2 className="font-display text-2xl font-semibold text-[#17201C]">
-                  Breakout High Scores
+                  SmashBricks High Scores
                 </h2>
 
                 <div>
@@ -1211,7 +1211,7 @@ export function BreakoutGame({ user, onBack }: BreakoutGameProps) {
             {modal === 'howtoplay' && (
               <div className="space-y-4">
                 <h2 className="font-display text-2xl font-semibold text-[#17201C]">
-                  {t.quickGame.help} — Breakout Extreme
+                  {t.quickGame.help} — SmashBricks
                 </h2>
                 <ul className="text-sm text-[#2F3B35] space-y-1.5 list-disc pl-5">
                   <li><strong>14 levels in één campagne:</strong> Begin met 3 Classic levels (L1–3), gevolgd door Adventure Arena (L4–8) en Frozen World (L9–14).</li>

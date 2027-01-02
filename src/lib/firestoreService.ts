@@ -26,6 +26,8 @@ import type {
 import type {
   AnyRoomState,
   CamelDerbyRoomState,
+  ColorCipherDifficultyId,
+  ColorCipherLeaderboardEntry,
   GameAvailability,
   GameRoom,
   GameType,
@@ -37,6 +39,7 @@ import type {
   RoomInvite,
   RoomVisibility,
 } from '../types/game';
+import { isBetterColorCipherEntry } from '../games/mastermind/survival';
 
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -578,13 +581,50 @@ export async function fetchMyRooms(uid: string): Promise<GameRoom[]> {
   }
 }
 
+const GAME_WIN_FIELD: Record<GameType, keyof PlayerStats> = {
+  tictactoe: 'tttWins',
+  chess: 'chessWins',
+  mastermind: 'mastermindWins',
+  yahtzee: 'yahtzeeWins',
+  encore: 'encoreWins',
+  catan: 'catanWins',
+  carcassonne: 'carcassonneWins',
+  breakout: 'breakoutWins',
+  pacman: 'pacmanWins',
+  suko: 'sukoWins',
+  spaceinvaders: 'spaceInvadersWins',
+  galaga: 'galagaWins',
+  petch: 'petchWins',
+  bookworm: 'bookwormWins',
+  blockdrop: 'blockDropWins',
+  pool: 'poolWins',
+  hearts: 'heartsWins',
+  oldmaid: 'oldmaidWins',
+  paodekuai: 'paodekuaiWins',
+  guandan: 'guandanWins',
+  heat: 'heatWins',
+  chickenpanic: 'chickenPanicWins',
+  typequest: 'typequestWins',
+  camelderby: 'camelDerbyWins',
+  rifrijk: 'rifrijkWins',
+};
+
+function clampScore(value: number | undefined, max: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return Math.min(max, Math.max(0, Math.round(value)));
+}
+
+function isThirdPartyOAuthUser(user: User): boolean {
+  return user.providerId === 'discord.com' || user.providerId === 'facebook.com';
+}
+
 export async function fetchLeaderboard(): Promise<PlayerStats[]> {
   try {
     const q = query(
       collection(db, 'playerStats'),
       where('wins', '>=', 0),
       orderBy('wins', 'desc'),
-      limit(25),
+      limit(100),
     );
     const snap = await getDocs(q);
     return snap.docs.map((d) => d.data() as PlayerStats);
@@ -595,7 +635,7 @@ export async function fetchLeaderboard(): Promise<PlayerStats[]> {
 
 export async function fetchMatchHistory(uid: string): Promise<MatchRecord[]> {
   try {
-    const q = query(collection(db, 'matches'), where('ownerId', '==', uid), limit(40));
+    const q = query(collection(db, 'matches'), where('ownerId', '==', uid), limit(60));
     const snap = await getDocs(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...(d.data() as Omit<MatchRecord, 'id'>) }))
@@ -615,6 +655,7 @@ export async function recordMatchResult(params: {
   scoreLabel: string;
   roomId?: string;
   yahtzeeScore?: number;
+  encoreScore?: number;
   breakoutScore?: number;
   pacmanScore?: number;
   sukoScore?: number;
@@ -623,6 +664,12 @@ export async function recordMatchResult(params: {
   petchScore?: number;
   bookwormScore?: number;
   blockDropScore?: number;
+  chickenPanicScore?: number;
+  rifrijkScore?: number;
+  colorCipherRun?: {
+    difficulty: ColorCipherDifficultyId;
+    entry: ColorCipherLeaderboardEntry;
+  };
 }): Promise<void> {
   const {
     user,
@@ -634,6 +681,7 @@ export async function recordMatchResult(params: {
     scoreLabel,
     roomId = '',
     yahtzeeScore,
+    encoreScore,
     breakoutScore,
     pacmanScore,
     sukoScore,
@@ -642,10 +690,20 @@ export async function recordMatchResult(params: {
     petchScore,
     bookwormScore,
     blockDropScore,
+    chickenPanicScore,
+    rifrijkScore,
+    colorCipherRun,
   } = params;
+
+  // Third-party OAuth sessions do not carry a Firebase Auth token for Firestore writes.
+  if (!user?.uid || isThirdPartyOAuthUser(user)) return;
+
   const displayName = clampString(user.displayName, 80, 'Player');
   const photoURL = clampString(user.photoURL, 500, '');
 
+  // Keep match history creation independent from playerStats updates so a transient
+  // history error never drops a game or win from the leaderboard.
+  let matchWriteError: unknown = null;
   try {
     await addDoc(collection(db, 'matches'), {
       ownerId: user.uid,
@@ -659,7 +717,8 @@ export async function recordMatchResult(params: {
       createdAt: serverTimestamp(),
     });
   } catch (err) {
-    handleFirestoreError(err, OperationType.CREATE, 'matches');
+    matchWriteError = err;
+    console.warn('Match history write failed:', err);
   }
 
   const statsPath = `playerStats/${user.uid}`;
@@ -670,53 +729,67 @@ export async function recordMatchResult(params: {
     const won = result === 'win' ? 1 : 0;
     const drew = result === 'draw' ? 1 : 0;
     const lost = result === 'loss' ? 1 : 0;
-    const bestYahtzee = Math.max(
-      current.yahtzeeBest ?? 0,
-      Math.min(1575, Math.max(0, Math.round(yahtzeeScore ?? 0))),
-    );
 
-    const bestBreakout = Math.max(
-      current.breakoutBest ?? 0,
-      Math.min(10000000, Math.max(0, Math.round(breakoutScore ?? 0))),
-    );
+    const bestYahtzee = Math.max(current.yahtzeeBest ?? 0, clampScore(yahtzeeScore, 1575));
+    const winField = GAME_WIN_FIELD[gameType];
+    const currentGameWins =
+      typeof current[winField] === 'number' ? (current[winField] as number) : 0;
 
-    const bestPacman = Math.max(
-      current.pacmanBest ?? 0,
-      Math.min(10000000, Math.max(0, Math.round(pacmanScore ?? 0))),
-    );
+    const optionalUpdates: Record<string, number | ColorCipherLeaderboardEntry> = {};
+    if (
+      gameType !== 'tictactoe' &&
+      gameType !== 'chess' &&
+      gameType !== 'mastermind' &&
+      gameType !== 'yahtzee'
+    ) {
+      optionalUpdates[winField] = currentGameWins + won;
+    }
 
-    const bestSuko = Math.max(
-      current.sukoBest ?? 0,
-      Math.min(1000000, Math.max(0, Math.round(sukoScore ?? 0))),
-    );
+    const bestPairs: Array<[keyof PlayerStats, number | undefined, number]> = [
+      ['encoreBest', encoreScore, 10000],
+      ['breakoutBest', breakoutScore, 10000000],
+      ['pacmanBest', pacmanScore, 10000000],
+      ['sukoBest', sukoScore, 1000000],
+      ['spaceInvadersBest', spaceInvadersScore, 10000000],
+      ['galagaBest', galagaScore, 10000000],
+      ['petchBest', petchScore, 10000000],
+      ['bookwormBest', bookwormScore, 10000000],
+      ['blockDropBest', blockDropScore, 10000000],
+      ['chickenPanicBest', chickenPanicScore, 10000000],
+      ['rifrijkBest', rifrijkScore, 1000],
+    ];
 
-    const bestSpaceInvaders = Math.max(
-      current.spaceInvadersBest ?? 0,
-      Math.min(10000000, Math.max(0, Math.round(spaceInvadersScore ?? 0))),
-    );
+    for (const [field, incomingScore, maxVal] of bestPairs) {
+      if (incomingScore !== undefined) {
+        const prevBest = typeof current[field] === 'number' ? (current[field] as number) : 0;
+        optionalUpdates[field] = Math.max(prevBest, clampScore(incomingScore, maxVal));
+      }
+    }
 
-    const bestGalaga = Math.max(
-      current.galagaBest ?? 0,
-      Math.min(10000000, Math.max(0, Math.round(galagaScore ?? 0))),
-    );
+    if (colorCipherRun) {
+      const ccFieldMap: Record<ColorCipherDifficultyId, keyof PlayerStats> = {
+        beginner: 'colorCipherBeginner',
+        easy: 'colorCipherEasy',
+        normal: 'colorCipherNormal',
+        hard: 'colorCipherHard',
+        expert: 'colorCipherExpert',
+        master: 'colorCipherMaster',
+      };
+      const field = ccFieldMap[colorCipherRun.difficulty];
+      const clampedEntry: ColorCipherLeaderboardEntry = {
+        score: clampScore(colorCipherRun.entry.score, 1000000),
+        rounds: clampScore(colorCipherRun.entry.rounds, 1000),
+        hintsUsed: clampScore(colorCipherRun.entry.hintsUsed, 5000),
+        guessesUsed: clampScore(colorCipherRun.entry.guessesUsed, 12000),
+        completedAtMs: clampScore(colorCipherRun.entry.completedAtMs, 4102444800000),
+      };
+      const existingEntry = current[field] as ColorCipherLeaderboardEntry | undefined;
+      if (isBetterColorCipherEntry(clampedEntry, existingEntry)) {
+        optionalUpdates[field] = clampedEntry;
+      }
+    }
 
-    const bestPetch = Math.max(
-      current.petchBest ?? 0,
-      Math.min(10000000, Math.max(0, Math.round(petchScore ?? 0))),
-    );
-
-    const bestBookworm = Math.max(
-      current.bookwormBest ?? 0,
-      Math.min(10000000, Math.max(0, Math.round(bookwormScore ?? 0))),
-    );
-
-    const bestBlockDrop = Math.max(
-      current.blockDropBest ?? 0,
-      Math.min(10000000, Math.max(0, Math.round(blockDropScore ?? 0))),
-    );
-
-    const next = {
-      uid: user.uid,
+    const basePayload = {
       displayName,
       photoURL,
       gamesPlayed: (current.gamesPlayed ?? 0) + 1,
@@ -728,45 +801,24 @@ export async function recordMatchResult(params: {
       mastermindWins: (current.mastermindWins ?? 0) + (gameType === 'mastermind' ? won : 0),
       yahtzeeWins: (current.yahtzeeWins ?? 0) + (gameType === 'yahtzee' ? won : 0),
       yahtzeeBest: bestYahtzee,
-      breakoutBest: bestBreakout,
-      pacmanBest: bestPacman,
-      sukoBest: bestSuko,
-      spaceInvadersBest: bestSpaceInvaders,
-      galagaBest: bestGalaga,
-      petchBest: bestPetch,
-      bookwormBest: bestBookworm,
-      blockDropBest: bestBlockDrop,
+      ...optionalUpdates,
       updatedAt: serverTimestamp(),
     };
 
     if (snap.exists()) {
-      await updateDoc(statsRef, {
-        displayName: next.displayName,
-        photoURL: next.photoURL,
-        gamesPlayed: next.gamesPlayed,
-        wins: next.wins,
-        draws: next.draws,
-        losses: next.losses,
-        tttWins: next.tttWins,
-        chessWins: next.chessWins,
-        mastermindWins: next.mastermindWins,
-        yahtzeeWins: next.yahtzeeWins,
-        yahtzeeBest: next.yahtzeeBest,
-        breakoutBest: next.breakoutBest,
-        pacmanBest: next.pacmanBest,
-        sukoBest: next.sukoBest,
-        spaceInvadersBest: next.spaceInvadersBest,
-        galagaBest: next.galagaBest,
-        petchBest: next.petchBest,
-        bookwormBest: next.bookwormBest,
-        blockDropBest: next.blockDropBest,
-        updatedAt: serverTimestamp(),
-      });
+      await updateDoc(statsRef, basePayload);
     } else {
-      await setDoc(statsRef, next);
+      await setDoc(statsRef, {
+        uid: user.uid,
+        ...basePayload,
+      });
     }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, statsPath);
+  }
+
+  if (matchWriteError) {
+    handleFirestoreError(matchWriteError, OperationType.CREATE, 'matches');
   }
 }
 

@@ -223,6 +223,7 @@ export const DE: LocaleBundle = {
       aiNote: 'Angetrieben von Stockfish 19 (WASM) mit Live-Analyse.',
     },
     mastermind: {
+      title: 'ColorCipher',
       subtitle: 'Code-Deduktion',
       players: '1 Spieler',
       duration: '5–10 Min.',
@@ -264,6 +265,7 @@ export const DE: LocaleBundle = {
       aiNote: 'Solo oder gegen Bots mit Hinweisen, Rückgängig und zufälligen Spielbögen.',
     },
     breakout: {
+      title: 'SmashBricks',
       subtitle: 'Arcade-Steinbrecher',
       players: '1 Spieler',
       duration: '3–20 Min.',

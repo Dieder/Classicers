@@ -264,6 +264,7 @@ export function EncoreGame({
       scoreLabel: levelCfg.hasXTokens
         ? `CrossQuest L${state.levelId} · ${myScores.xTokensRemoved}/10 X`
         : `CrossQuest L${state.levelId} · ${myScores.total} pts`,
+      encoreScore: levelCfg.hasXTokens ? myScores.xTokensRemoved : myScores.total,
     }).catch(() => {});
   }, [hasStarted, state, user, progress]);
 

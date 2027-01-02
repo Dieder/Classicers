@@ -224,6 +224,7 @@ export const TR: LocaleBundle = {
       aiNote: 'Stockfish 19 (WASM) destekli.',
     },
     mastermind: {
+      title: 'ColorCipher',
       subtitle: 'Şifre çözme',
       players: '1 oyuncu',
       duration: '5–10 dk',
@@ -265,6 +266,7 @@ export const TR: LocaleBundle = {
       aiNote: 'İpuçları, geri alma ve rastgele skor kartlarıyla tek başına veya botlara karşı oyna.',
     },
     breakout: {
+      title: 'SmashBricks',
       subtitle: 'Arcade tuğla kırma',
       players: '1 oyuncu',
       duration: '3–20 dk',

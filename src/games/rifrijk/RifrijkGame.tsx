@@ -199,6 +199,7 @@ export function RifrijkGame({ user, initialPlayers = 3, onBack }: RifrijkGamePro
       opponentName: state.players.slice(1).map((p) => p.name).join(', ') || 'AI',
       result: isDraw ? 'draw' : isWin ? 'win' : 'loss',
       scoreLabel: `${myScore.total} pt`,
+      rifrijkScore: myScore.total,
     }).catch(() => {});
   }, [state, user]);
 

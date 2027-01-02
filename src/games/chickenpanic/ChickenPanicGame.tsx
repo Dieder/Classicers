@@ -82,6 +82,7 @@ export function ChickenPanicGame({ user, onBack }: ChickenPanicGameProps) {
       opponentName: `Level ${snap.levelId} · ${snap.levelName}`,
       result: snap.phase === 'victory' ? 'win' : 'loss',
       scoreLabel: `${snap.score.toLocaleString()} pts · ${snap.distance}m`,
+      chickenPanicScore: snap.score,
     }).catch(() => {});
   }, [snap.phase, snap.levelId, snap.levelName, snap.score, snap.distance, snap.difficulty, user]);
 

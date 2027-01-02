@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Award, ChevronDown, Crown, Medal, Star, Trophy } from 'lucide-react';
-import type { GameAvailability, GameType, PlayerStats } from '../types/game';
+import type { ColorCipherDifficultyId, GameAvailability, GameType, PlayerStats } from '../types/game';
+import {
+  COLORCIPHER_DIFFICULTY_LIST,
+  compareColorCipherEntries,
+} from '../games/mastermind/survival';
 import { useI18n } from '../i18n/LanguageContext';
 
 interface LeaderboardSectionProps {
@@ -8,24 +12,18 @@ interface LeaderboardSectionProps {
   loading: boolean;
   currentUid: string | null;
   availability?: Partial<Record<GameType, GameAvailability>>;
+  initialMetric?: string | null;
 }
 
 type PeriodId = 'today' | 'week' | 'month' | 'all';
 
+type ColorCipherMetricId = `colorcipher:${ColorCipherDifficultyId}`;
+
 type MetricId =
   | 'wins'
-  | 'yahtzee'
-  | 'tictactoe'
-  | 'chess'
-  | 'mastermind'
-  | 'breakout'
-  | 'pacman'
-  | 'suko'
-  | 'spaceinvaders'
-  | 'galaga'
-  | 'petch'
-  | 'bookworm'
-  | 'blockdrop';
+  | 'played'
+  | ColorCipherMetricId
+  | GameType;
 
 interface GameMetricConfig {
   id: MetricId;
@@ -39,6 +37,10 @@ interface GameMetricConfig {
   secondaryHeader: string;
   sortMode: 'desc' | 'asc';
   requirePositive?: boolean;
+  compareRows?: (a: PlayerStats, b: PlayerStats) => number;
+  getDetailLine?: (row: PlayerStats) => string | null;
+  getEntryTimestampMs?: (row: PlayerStats) => number;
+  colorCipherDifficulty?: ColorCipherDifficultyId;
 }
 
 const PERIOD_OPTIONS: { id: PeriodId; label: string; ms: number | null }[] = [
@@ -106,16 +108,24 @@ export function LeaderboardSection({
   loading,
   currentUid,
   availability = {},
+  initialMetric = null,
 }: LeaderboardSectionProps) {
   const { t, getGameText } = useI18n();
-  const [selectedMetric, setSelectedMetric] = useState<MetricId>('wins');
+  const [selectedMetric, setSelectedMetric] = useState<MetricId>(
+    (initialMetric as MetricId) || 'wins',
+  );
   const [selectedPeriod, setSelectedPeriod] = useState<PeriodId>('all');
   const [showAllRows, setShowAllRows] = useState(false);
 
+  useEffect(() => {
+    if (initialMetric) {
+      setSelectedMetric(initialMetric as MetricId);
+      setShowAllRows(false);
+    }
+  }, [initialMetric]);
+
   const metrics: GameMetricConfig[] = useMemo(() => {
-    const tttTitle = getGameText('tictactoe').title ?? 'Tic-Tac-Toe';
-    const chessTitle = getGameText('chess').title ?? 'Chess';
-    const thinkDoubleTitle = getGameText('yahtzee').title ?? 'Think Double';
+    const labelFor = (id: GameType, fallback: string) => getGameText(id).title ?? fallback;
 
     const allMetrics: GameMetricConfig[] = [
       {
@@ -130,22 +140,21 @@ export function LeaderboardSection({
         sortMode: 'desc',
       },
       {
-        id: 'yahtzee',
-        gameType: 'yahtzee',
-        label: `${thinkDoubleTitle} · Best Score`,
-        metricHeader: 'Score',
-        unitLabel: 'pts',
+        id: 'played',
+        label: `Overall (Most ${t.leaderboard.played || 'Played'})`,
+        metricHeader: t.leaderboard.played || 'Played',
+        unitLabel: 'games',
         formatValue: formatNumber,
-        getValue: (r) => r.yahtzeeBest ?? 0,
-        getSecondaryCount: (r) => r.yahtzeeWins ?? 0,
-        secondaryHeader: 'Wins',
+        getValue: (r) => r.gamesPlayed,
+        getSecondaryCount: (r) => r.wins,
+        secondaryHeader: t.leaderboard.wins || 'Wins',
         sortMode: 'desc',
         requirePositive: true,
       },
       {
         id: 'tictactoe',
         gameType: 'tictactoe',
-        label: `${tttTitle} · Victories`,
+        label: `${labelFor('tictactoe', 'Tic-Tac-Toe')} · Wins`,
         metricHeader: 'Wins',
         unitLabel: 'wins',
         formatValue: formatNumber,
@@ -158,7 +167,7 @@ export function LeaderboardSection({
       {
         id: 'chess',
         gameType: 'chess',
-        label: `${chessTitle} · Victories`,
+        label: `${labelFor('chess', 'Chess')} · Wins`,
         metricHeader: 'Wins',
         unitLabel: 'wins',
         formatValue: formatNumber,
@@ -168,14 +177,185 @@ export function LeaderboardSection({
         sortMode: 'desc',
         requirePositive: true,
       },
+      ...COLORCIPHER_DIFFICULTY_LIST.map((diff): GameMetricConfig => {
+        const entryOf = (r: PlayerStats) => r[diff.statsField];
+        return {
+          id: `colorcipher:${diff.id}`,
+          gameType: 'mastermind',
+          colorCipherDifficulty: diff.id,
+          label: `${labelFor('mastermind', 'ColorCipher')} - ${diff.label}`,
+          metricHeader: 'Score',
+          unitLabel: 'pts',
+          formatValue: formatNumber,
+          getValue: (r) => entryOf(r)?.score ?? 0,
+          getSecondaryCount: (r) => entryOf(r)?.rounds ?? 0,
+          secondaryHeader: 'Rounds',
+          sortMode: 'desc',
+          requirePositive: true,
+          compareRows: (a, b) => {
+            const ea = entryOf(a) ?? { score: 0, rounds: 0, hintsUsed: 9999, guessesUsed: 99999, completedAtMs: Number.MAX_SAFE_INTEGER };
+            const eb = entryOf(b) ?? { score: 0, rounds: 0, hintsUsed: 9999, guessesUsed: 99999, completedAtMs: Number.MAX_SAFE_INTEGER };
+            return compareColorCipherEntries(ea, eb);
+          },
+          getDetailLine: (r) => {
+            const e = entryOf(r);
+            if (!e) return null;
+            return `${e.rounds}r · ${e.hintsUsed}h · ${e.guessesUsed}g`;
+          },
+          getEntryTimestampMs: (r) => entryOf(r)?.completedAtMs ?? 0,
+        };
+      }),
       {
-        id: 'mastermind',
-        gameType: 'mastermind',
-        label: 'Mastermind · Victories',
+        id: 'yahtzee',
+        gameType: 'yahtzee',
+        label: `${labelFor('yahtzee', 'Think Double')} · Best Score`,
+        metricHeader: 'Score',
+        unitLabel: 'pts',
+        formatValue: formatNumber,
+        getValue: (r) => r.yahtzeeBest ?? 0,
+        getSecondaryCount: (r) => r.yahtzeeWins ?? 0,
+        secondaryHeader: 'Wins',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'encore',
+        gameType: 'encore',
+        label: `${labelFor('encore', 'CrossQuest')} · Best Score`,
+        metricHeader: 'Score',
+        unitLabel: 'pts',
+        formatValue: formatNumber,
+        getValue: (r) => r.encoreBest ?? 0,
+        getSecondaryCount: (r) => r.encoreWins ?? 0,
+        secondaryHeader: 'Wins',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'catan',
+        gameType: 'catan',
+        label: `${labelFor('catan', 'EarlyExplorers')} · Wins`,
         metricHeader: 'Wins',
         unitLabel: 'wins',
         formatValue: formatNumber,
-        getValue: (r) => r.mastermindWins ?? 0,
+        getValue: (r) => r.catanWins ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'carcassonne',
+        gameType: 'carcassonne',
+        label: `${labelFor('carcassonne', 'Medieval Roads')} · Wins`,
+        metricHeader: 'Wins',
+        unitLabel: 'wins',
+        formatValue: formatNumber,
+        getValue: (r) => r.carcassonneWins ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'rifrijk',
+        gameType: 'rifrijk',
+        label: `${labelFor('rifrijk', 'Rifrijk')} · Best Score`,
+        metricHeader: 'Score',
+        unitLabel: 'pts',
+        formatValue: formatNumber,
+        getValue: (r) => r.rifrijkBest ?? 0,
+        getSecondaryCount: (r) => r.rifrijkWins ?? 0,
+        secondaryHeader: 'Wins',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'pool',
+        gameType: 'pool',
+        label: `${labelFor('pool', '8-Ball Pool')} · Wins`,
+        metricHeader: 'Wins',
+        unitLabel: 'wins',
+        formatValue: formatNumber,
+        getValue: (r) => r.poolWins ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'camelderby',
+        gameType: 'camelderby',
+        label: `${labelFor('camelderby', 'Camel Derby')} · Wins`,
+        metricHeader: 'Wins',
+        unitLabel: 'wins',
+        formatValue: formatNumber,
+        getValue: (r) => r.camelDerbyWins ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'heat',
+        gameType: 'heat',
+        label: `${labelFor('heat', 'FCR')} · Wins`,
+        metricHeader: 'Wins',
+        unitLabel: 'wins',
+        formatValue: formatNumber,
+        getValue: (r) => r.heatWins ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'hearts',
+        gameType: 'hearts',
+        label: `${labelFor('hearts', 'Hearts')} · Wins`,
+        metricHeader: 'Wins',
+        unitLabel: 'wins',
+        formatValue: formatNumber,
+        getValue: (r) => r.heartsWins ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'oldmaid',
+        gameType: 'oldmaid',
+        label: `${labelFor('oldmaid', 'Old Maid')} · Wins`,
+        metricHeader: 'Wins',
+        unitLabel: 'wins',
+        formatValue: formatNumber,
+        getValue: (r) => r.oldmaidWins ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'paodekuai',
+        gameType: 'paodekuai',
+        label: `${labelFor('paodekuai', 'Pao De Kuai')} · Wins`,
+        metricHeader: 'Wins',
+        unitLabel: 'wins',
+        formatValue: formatNumber,
+        getValue: (r) => r.paodekuaiWins ?? 0,
+        getSecondaryCount: (r) => r.gamesPlayed,
+        secondaryHeader: 'Played',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'guandan',
+        gameType: 'guandan',
+        label: `${labelFor('guandan', 'Guan Dan')} · Wins`,
+        metricHeader: 'Wins',
+        unitLabel: 'wins',
+        formatValue: formatNumber,
+        getValue: (r) => r.guandanWins ?? 0,
         getSecondaryCount: (r) => r.gamesPlayed,
         secondaryHeader: 'Played',
         sortMode: 'desc',
@@ -184,102 +364,128 @@ export function LeaderboardSection({
       {
         id: 'breakout',
         gameType: 'breakout',
-        label: 'Breakout · High Score',
+        label: `${labelFor('breakout', 'SmashBricks')} · High Score`,
         metricHeader: 'Score',
         unitLabel: 'pts',
         formatValue: formatNumber,
         getValue: (r) => r.breakoutBest ?? 0,
-        getSecondaryCount: (r) => r.gamesPlayed,
-        secondaryHeader: 'Played',
+        getSecondaryCount: (r) => r.breakoutWins ?? 0,
+        secondaryHeader: 'Wins',
         sortMode: 'desc',
         requirePositive: true,
       },
       {
         id: 'pacman',
         gameType: 'pacman',
-        label: 'Cheese or Cat · High Score',
+        label: `${labelFor('pacman', 'Cheese or Cat')} · High Score`,
         metricHeader: 'Score',
         unitLabel: 'pts',
         formatValue: formatNumber,
         getValue: (r) => r.pacmanBest ?? 0,
-        getSecondaryCount: (r) => r.gamesPlayed,
-        secondaryHeader: 'Played',
+        getSecondaryCount: (r) => r.pacmanWins ?? 0,
+        secondaryHeader: 'Wins',
         sortMode: 'desc',
         requirePositive: true,
       },
       {
         id: 'suko',
         gameType: 'suko',
-        label: 'Suko · High Score',
+        label: `${labelFor('suko', 'Suko')} · High Score`,
         metricHeader: 'Score',
         unitLabel: 'pts',
         formatValue: formatNumber,
         getValue: (r) => r.sukoBest ?? 0,
-        getSecondaryCount: (r) => r.gamesPlayed,
-        secondaryHeader: 'Played',
+        getSecondaryCount: (r) => r.sukoWins ?? 0,
+        secondaryHeader: 'Wins',
         sortMode: 'desc',
         requirePositive: true,
       },
       {
         id: 'spaceinvaders',
         gameType: 'spaceinvaders',
-        label: 'Space Invaders · High Score',
+        label: `${labelFor('spaceinvaders', 'Space Invaders')} · High Score`,
         metricHeader: 'Score',
         unitLabel: 'pts',
         formatValue: formatNumber,
         getValue: (r) => r.spaceInvadersBest ?? 0,
-        getSecondaryCount: (r) => r.gamesPlayed,
-        secondaryHeader: 'Played',
+        getSecondaryCount: (r) => r.spaceInvadersWins ?? 0,
+        secondaryHeader: 'Wins',
         sortMode: 'desc',
         requirePositive: true,
       },
       {
         id: 'galaga',
         gameType: 'galaga',
-        label: 'Galaga · High Score',
+        label: `${labelFor('galaga', 'Galaga')} · High Score`,
         metricHeader: 'Score',
         unitLabel: 'pts',
         formatValue: formatNumber,
         getValue: (r) => r.galagaBest ?? 0,
-        getSecondaryCount: (r) => r.gamesPlayed,
-        secondaryHeader: 'Played',
+        getSecondaryCount: (r) => r.galagaWins ?? 0,
+        secondaryHeader: 'Wins',
         sortMode: 'desc',
         requirePositive: true,
       },
       {
         id: 'petch',
         gameType: 'petch',
-        label: 'Petch · High Score',
+        label: `${labelFor('petch', 'Petch')} · High Score`,
         metricHeader: 'Score',
         unitLabel: 'pts',
         formatValue: formatNumber,
         getValue: (r) => r.petchBest ?? 0,
-        getSecondaryCount: (r) => r.gamesPlayed,
-        secondaryHeader: 'Played',
+        getSecondaryCount: (r) => r.petchWins ?? 0,
+        secondaryHeader: 'Wins',
         sortMode: 'desc',
         requirePositive: true,
       },
       {
         id: 'bookworm',
         gameType: 'bookworm',
-        label: 'ChainLetters · High Score',
+        label: `${labelFor('bookworm', 'ChainLetters')} · High Score`,
         metricHeader: 'Score',
         unitLabel: 'pts',
         formatValue: formatNumber,
         getValue: (r) => r.bookwormBest ?? 0,
-        getSecondaryCount: (r) => r.gamesPlayed,
-        secondaryHeader: 'Played',
+        getSecondaryCount: (r) => r.bookwormWins ?? 0,
+        secondaryHeader: 'Wins',
         sortMode: 'desc',
         requirePositive: true,
       },
       {
         id: 'blockdrop',
         gameType: 'blockdrop',
-        label: 'Block Drop · High Score',
+        label: `${labelFor('blockdrop', 'Block Drop Extreme')} · High Score`,
         metricHeader: 'Score',
         unitLabel: 'pts',
         formatValue: formatNumber,
         getValue: (r) => r.blockDropBest ?? 0,
+        getSecondaryCount: (r) => r.blockDropWins ?? 0,
+        secondaryHeader: 'Wins',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'chickenpanic',
+        gameType: 'chickenpanic',
+        label: `${labelFor('chickenpanic', 'Chicken Panic!')} · High Score`,
+        metricHeader: 'Score',
+        unitLabel: 'pts',
+        formatValue: formatNumber,
+        getValue: (r) => r.chickenPanicBest ?? 0,
+        getSecondaryCount: (r) => r.chickenPanicWins ?? 0,
+        secondaryHeader: 'Wins',
+        sortMode: 'desc',
+        requirePositive: true,
+      },
+      {
+        id: 'typequest',
+        gameType: 'typequest',
+        label: `${labelFor('typequest', 'TypeQuest')} · Wins`,
+        metricHeader: 'Wins',
+        unitLabel: 'wins',
+        formatValue: formatNumber,
+        getValue: (r) => r.typequestWins ?? 0,
         getSecondaryCount: (r) => r.gamesPlayed,
         secondaryHeader: 'Played',
         sortMode: 'desc',
@@ -303,8 +509,10 @@ export function LeaderboardSection({
     const now = Date.now();
     const filtered = stats.filter((row) => {
       if (activePeriod.ms !== null) {
-        const updatedMs = row.updatedAt?.toMillis?.() ?? 0;
-        if (!updatedMs || now - updatedMs > activePeriod.ms) return false;
+        const entryMs = activeMetric.getEntryTimestampMs
+          ? activeMetric.getEntryTimestampMs(row)
+          : (row.updatedAt?.toMillis?.() ?? 0);
+        if (!entryMs || now - entryMs > activePeriod.ms) return false;
       }
       if (activeMetric.requirePositive && activeMetric.getValue(row) <= 0) {
         return false;
@@ -313,6 +521,9 @@ export function LeaderboardSection({
     });
 
     filtered.sort((a, b) => {
+      if (activeMetric.compareRows) {
+        return activeMetric.compareRows(a, b);
+      }
       const av = activeMetric.getValue(a);
       const bv = activeMetric.getValue(b);
       if (av !== bv) {
@@ -390,32 +601,71 @@ export function LeaderboardSection({
       </div>
 
       {/* Period Filters (2x2 on phones, single row on larger screens) */}
-      <div
-        className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5"
-        role="group"
-        aria-label="Filter leaderboard by period"
-      >
-        {PERIOD_OPTIONS.map((period) => {
-          const active = selectedPeriod === period.id;
-          return (
-            <button
-              key={period.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => {
-                setSelectedPeriod(period.id);
-                setShowAllRows(false);
-              }}
-              className={`px-3.5 sm:px-4.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#86bfff] focus-visible:outline-offset-2 ${
-                active
-                  ? 'bg-[#e6ad4b] text-[#172038] border-[#e6ad4b] font-bold shadow-sm'
-                  : 'bg-[#202e49] text-[#edf3ff] border-[#354866] font-medium hover:bg-[#2c3f61]'
-              }`}
-            >
-              {period.label}
-            </button>
-          );
-        })}
+      <div className="space-y-3">
+        <div
+          className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5"
+          role="group"
+          aria-label="Filter leaderboard by period"
+        >
+          {PERIOD_OPTIONS.map((period) => {
+            const active = selectedPeriod === period.id;
+            return (
+              <button
+                key={period.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setSelectedPeriod(period.id);
+                  setShowAllRows(false);
+                }}
+                className={`px-3.5 sm:px-4.5 py-2.5 rounded-xl border text-xs sm:text-sm transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#86bfff] focus-visible:outline-offset-2 ${
+                  active
+                    ? 'bg-[#e6ad4b] text-[#172038] border-[#e6ad4b] font-bold shadow-sm'
+                    : 'bg-[#202e49] text-[#edf3ff] border-[#354866] font-medium hover:bg-[#2c3f61]'
+                }`}
+              >
+                {period.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* ColorCipher quick difficulty selector when viewing any ColorCipher ranking */}
+        {activeMetric.colorCipherDifficulty && (
+          <div
+            className="flex flex-wrap items-center gap-2 pt-1"
+            role="group"
+            aria-label="ColorCipher difficulty leaderboard filter"
+          >
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#9aaac5] mr-1">
+              Difficulty:
+            </span>
+            {COLORCIPHER_DIFFICULTY_LIST.map((diff) => {
+              const active = activeMetric.colorCipherDifficulty === diff.id;
+              return (
+                <button
+                  key={diff.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setSelectedMetric(`colorcipher:${diff.id}`);
+                    setShowAllRows(false);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer ${
+                    active
+                      ? `${diff.badgeBgClass} ${diff.badgeTextClass} ${diff.badgeBorderClass} ring-1 ring-current`
+                      : 'bg-[#17253e] text-[#b8c6de] border-[#354866] hover:bg-[#223454]'
+                  }`}
+                >
+                  {diff.label}
+                </button>
+              );
+            })}
+            <span className="text-[11px] text-[#8e9fba] ml-1">
+              Ranked: score → rounds → fewest hints → fewest guesses → earliest
+            </span>
+          </div>
+        )}
       </div>
 
       {loading ? (
@@ -577,9 +827,15 @@ export function LeaderboardSection({
                               </span>
                             )}
                           </span>
-                          <span className="sm:hidden text-[10px] text-[#9aaac5]">
-                            {getWinRate(row)} win rate
-                          </span>
+                          {activeMetric.getDetailLine?.(row) ? (
+                            <span className="text-[10px] text-[#9aaac5] font-mono">
+                              {activeMetric.getDetailLine(row)}
+                            </span>
+                          ) : (
+                            <span className="sm:hidden text-[10px] text-[#9aaac5]">
+                              {getWinRate(row)} win rate
+                            </span>
+                          )}
                         </div>
                       </div>
 
