@@ -4,24 +4,28 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  Cherry,
+  Camera,
+  ChevronLeft,
+  Cookie,
   Crown,
   Gamepad2,
+  HelpCircle,
   Lock,
   Maximize2,
   Minimize2,
+  Moon,
   Pause,
   Play,
   RotateCcw,
   Settings,
   Star,
+  Sunset,
   Trophy,
   Volume2,
   VolumeX,
   X,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
-import { useI18n } from '../../i18n/LanguageContext';
 import { PacmanEngine } from './engine';
 import {
   ADVENTURE_LEVELS,
@@ -42,15 +46,14 @@ import {
   updatePacmanLocalStats,
 } from './storage';
 import {
-  FRUIT_CATALOG,
-  FRUIT_COMBO_WINDOW_SECONDS,
-  FRUIT_MAP,
-  GHOST_META,
+  BONUS_FOOD_CATALOG,
+  CAT_META,
+  DEFAULT_CHEESE_CAMERA_SETTINGS,
+  getCheeseLevelDisplayName,
   GHOST_ORDER,
-  LOGICAL_HEIGHT,
-  LOGICAL_WIDTH,
   STARTING_LIVES,
   type CardinalDirection,
+  type CheeseCameraSettings,
   type PacmanAdventureProgress,
   type PacmanHighScore,
   type PacmanHudSnapshot,
@@ -58,6 +61,11 @@ import {
   type PacmanSettings,
   type WorldId,
 } from './types';
+import {
+  CheeseOrCatScene,
+  type CheeseOverlayFrame,
+} from './three/CheeseOrCatScene';
+import { getLevelTheme3D } from './three/themes3d';
 import { fetchLeaderboard, recordMatchResult } from '../../lib/firestoreService';
 import type { PlayerStats } from '../../types/game';
 
@@ -68,11 +76,56 @@ interface PacmanGameProps {
 
 type ModalPanel = null | 'levels' | 'settings' | 'highscores' | 'howtoplay';
 
+function CheeseIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <path
+        d="M3 16.5L12.5 5L21 10.5V18.5C21 19.3 20.3 20 19.5 20H4.5C3.7 20 3 19.3 3 18.5V16.5Z"
+        fill="#FACC15"
+        stroke="#B45309"
+        strokeWidth="1.4"
+        strokeLinejoin="round"
+      />
+      <circle cx="8.5" cy="16" r="1.6" fill="#D97706" />
+      <circle cx="14.2" cy="13.8" r="2.1" fill="#D97706" />
+      <circle cx="18" cy="16.5" r="1.2" fill="#D97706" />
+      <path d="M4.2 15.6L12.2 6.5L19.4 10.9" stroke="#FEF08A" strokeWidth="1.1" fill="none" />
+    </svg>
+  );
+}
+
+function MouseLifeIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <circle cx="7" cy="7.5" r="4.2" fill="#9CA3AF" stroke="#374151" strokeWidth="1" />
+      <circle cx="7" cy="7.5" r="2.3" fill="#F9A8D4" />
+      <circle cx="17" cy="7.5" r="4.2" fill="#9CA3AF" stroke="#374151" strokeWidth="1" />
+      <circle cx="17" cy="7.5" r="2.3" fill="#F9A8D4" />
+      <ellipse cx="12" cy="13.5" rx="6.2" ry="5.6" fill="#A8A29E" stroke="#374151" strokeWidth="1" />
+      <circle cx="9.8" cy="12.2" r="1.1" fill="#111827" />
+      <circle cx="14.2" cy="12.2" r="1.1" fill="#111827" />
+      <circle cx="12" cy="15.3" r="1.5" fill="#F472B6" />
+    </svg>
+  );
+}
+
+function SourCandyIcon({ className = 'w-5 h-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+      <polygon points="2,8 7,12 2,16" fill="#22D3EE" />
+      <polygon points="22,8 17,12 22,16" fill="#22D3EE" />
+      <circle cx="12" cy="12" r="6.2" fill="#A3E635" stroke="#365314" strokeWidth="1.2" />
+      <circle cx="10.2" cy="10.2" r="1.6" fill="#ECFCCB" opacity="0.9" />
+    </svg>
+  );
+}
+
 export function PacmanGame({ user, onBack }: PacmanGameProps) {
-  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const sceneMountRef = useRef<HTMLDivElement>(null);
+  const hiddenCanvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<PacmanEngine | null>(null);
+  const sceneRef = useRef<CheeseOrCatScene | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const [settings, setSettings] = useState<PacmanSettings>(() => loadPacmanSettings());
@@ -87,6 +140,16 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
   const [modal, setModal] = useState<ModalPanel>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
 
+  const [overlay, setOverlay] = useState<CheeseOverlayFrame>({
+    popups: [],
+    catWarnings: [],
+    nearestCatDanger: 0,
+    powerPulse: 0,
+    themeMood: 'bright',
+    styleName: 'Cheese Castle',
+    highContrastHud: false,
+  });
+
   const initialLevelDef = useMemo(
     () => getAdventureLevel(adventure.unlockedLevel),
     [adventure.unlockedLevel],
@@ -98,14 +161,14 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
     score: 0,
     highScore: loadPacmanLocalStats().highestScore,
     level: initialLevelDef.id,
-    levelName: initialLevelDef.name,
+    levelName: getCheeseLevelDisplayName(initialLevelDef.id, initialLevelDef.name),
     worldId: initialLevelDef.worldId,
     worldName: WORLD_THEMES[initialLevelDef.worldId].name,
     mechanic: initialLevelDef.mechanic,
     lives: STARTING_LIVES,
     pelletsRemaining: 0,
     totalPellets: 0,
-    mazeName: initialLevelDef.name,
+    mazeName: getCheeseLevelDisplayName(initialLevelDef.id, initialLevelDef.name),
     frightenedRemaining: 0,
     frightenedDuration: 8,
     ghostMode: 'SCATTER',
@@ -118,9 +181,9 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
     comboCount: 0,
     comboMultiplier: 1,
     comboRemaining: 0,
-    challengeKind: initialLevelDef.challengeKind,
+    challengeKind: 'NONE',
     challengeFruitsCollected: 0,
-    challengeFruitsTarget: initialLevelDef.challengeFruitTarget,
+    challengeFruitsTarget: 0,
     challengeTimerRemaining: null,
     challengePhase: 'NONE',
     activePowerUps: [],
@@ -128,55 +191,52 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
     movingWallsPhase: 'NONE',
   });
 
-  // Load synced Tablehouse Pac-Man leaderboard on mount
   useEffect(() => {
     fetchLeaderboard()
       .then((rows) => {
-        const sorted = [...rows]
-          .filter((r) => (r.pacmanBest ?? 0) > 0)
-          .sort((a, b) => (b.pacmanBest ?? 0) - (a.pacmanBest ?? 0))
-          .slice(0, 10);
-        setCloudLeaders(sorted);
-        const topCloud = sorted[0]?.pacmanBest ?? 0;
-        if (topCloud > 0) {
-          engineRef.current?.setHighScore(topCloud);
-        }
+        setCloudLeaders(
+          [...rows]
+            .filter((r) => (r.pacmanBest ?? 0) > 0)
+            .sort((a, b) => (b.pacmanBest ?? 0) - (a.pacmanBest ?? 0))
+            .slice(0, 10),
+        );
       })
       .catch(() => {});
   }, []);
 
-  // Boot PacmanEngine once
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+    const canvas = hiddenCanvasRef.current;
+    const mount = sceneMountRef.current;
+    if (!canvas || !mount) return;
 
-    const initialBest = Math.max(
-      loadPacmanLocalStats().highestScore,
-      loadPacmanHighScores()[0]?.score ?? 0,
-    );
+    const initialSettings = loadPacmanSettings();
+    const initialStats = loadPacmanLocalStats();
     const initialAdv = loadAdventureProgress();
 
-    const engine = new PacmanEngine(canvas, settings, initialBest, {
-      onHudUpdate: (snap) => setHud(snap),
+    const engine = new PacmanEngine(canvas, initialSettings, initialStats.highestScore, {
+      onHudUpdate: (snapshot) => {
+        setHud(snapshot);
+      },
       onAdventureLevelClear: (summary) => {
-        const updated = recordAdventureLevelClear(
+        const updatedAdv = recordAdventureLevelClear(
           summary.level,
           summary.score,
           summary.stars,
           summary.fruitsCollected,
         );
-        setAdventure(updated);
+        setAdventure(updatedAdv);
+        if (summary.score > 0) {
+          setHighScores(
+            savePacmanHighScore({
+              playerName: user.displayName || 'Player',
+              score: summary.score,
+              level: summary.level,
+              mode: 'ADVENTURE',
+            }),
+          );
+        }
       },
       onGameOver: (summary) => {
-        const playerName = user.displayName || 'Player';
-        const nextScores = savePacmanHighScore({
-          playerName,
-          score: summary.score,
-          level: summary.level,
-          mode: summary.mode,
-        });
-        setHighScores(nextScores);
-
         const nextStats = updatePacmanLocalStats({
           score: summary.score,
           level: summary.level,
@@ -185,18 +245,23 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
           fruitsCollected: summary.fruitsCollected,
         });
         setLocalStats(nextStats);
-
-        void recordMatchResult({
+        if (summary.score > 0) {
+          const nextScores = savePacmanHighScore({
+            playerName: user.displayName || 'Player',
+            score: summary.score,
+            level: summary.level,
+            mode: summary.mode,
+          });
+          setHighScores(nextScores);
+        }
+        recordMatchResult({
           user,
           gameType: 'pacman',
           mode: 'solo',
-          difficulty:
-            summary.mode === 'ADVENTURE'
-              ? `Adventure Lv ${summary.level}`
-              : `Classic Lv ${summary.level}`,
-          opponentName: 'Arcade Cabinet',
-          result: summary.level >= 3 ? 'win' : 'loss',
-          scoreLabel: `${summary.score.toLocaleString()} pts · Lv ${summary.level}`,
+          difficulty: `Level ${summary.level}`,
+          opponentName: summary.mode === 'CLASSIC' ? 'Classic Cats' : 'Adventure Cats',
+          result: summary.score > 0 ? 'win' : 'draw',
+          scoreLabel: `${summary.score.toLocaleString()} pts`,
           pacmanScore: summary.score,
         }).then(() => {
           fetchLeaderboard()
@@ -212,20 +277,31 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
         });
       },
     });
+    engine.setExternalRenderer(true);
     engineRef.current = engine;
     engine.previewMenuLevel(initialAdv.unlockedLevel);
     engine.startLoop();
+
+    const scene3d = new CheeseOrCatScene(
+      mount,
+      () => engine.getRenderSnapshot(),
+      (frame) => setOverlay(frame),
+    );
+    sceneRef.current = scene3d;
+
+    const sendScreenDir = (dir: CardinalDirection) => {
+      const mapped = scene3d.mapScreenDirectionToMaze(dir);
+      engine.setDirectionInput(mapped);
+    };
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         e.preventDefault();
       }
-
       if (e.code === 'KeyP' || e.code === 'Escape') {
         engine.togglePause();
         return;
       }
-
       if (e.code === 'Enter') {
         const cur = engine.getState();
         if (cur === 'MAIN_MENU') {
@@ -249,10 +325,7 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
       else if (e.code === 'ArrowDown' || e.code === 'KeyS') dir = 'DOWN';
       else if (e.code === 'ArrowLeft' || e.code === 'KeyA') dir = 'LEFT';
       else if (e.code === 'ArrowRight' || e.code === 'KeyD') dir = 'RIGHT';
-
-      if (dir) {
-        engine.setDirectionInput(dir);
-      }
+      if (dir) sendScreenDir(dir);
     };
 
     const onBlur = () => engine.pauseIfActive();
@@ -260,20 +333,19 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
       if (document.hidden) engine.pauseIfActive();
     };
     const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
-    const onResize = () => engine.setupCanvasResolution();
 
     window.addEventListener('keydown', onKeyDown, { passive: false });
     window.addEventListener('blur', onBlur);
-    window.addEventListener('resize', onResize);
     document.addEventListener('visibilitychange', onVisibility);
     document.addEventListener('fullscreenchange', onFsChange);
 
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('blur', onBlur);
-      window.removeEventListener('resize', onResize);
       document.removeEventListener('visibilitychange', onVisibility);
       document.removeEventListener('fullscreenchange', onFsChange);
+      scene3d.dispose();
+      sceneRef.current = null;
       engine.dispose();
       engineRef.current = null;
     };
@@ -285,8 +357,29 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
     engineRef.current?.updateSettings(settings);
   }, [settings]);
 
+  const cameraSettings: CheeseCameraSettings = settings.camera ?? DEFAULT_CHEESE_CAMERA_SETTINGS;
+
   function updateSetting<K extends keyof PacmanSettings>(key: K, value: PacmanSettings[K]) {
     setSettings((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function updateCameraSetting<K extends keyof CheeseCameraSettings>(
+    key: K,
+    value: CheeseCameraSettings[K],
+  ) {
+    setSettings((prev) => ({
+      ...prev,
+      camera: {
+        ...DEFAULT_CHEESE_CAMERA_SETTINGS,
+        ...(prev.camera ?? {}),
+        [key]: value,
+      },
+    }));
+  }
+
+  function sendDirection(dir: CardinalDirection) {
+    const mapped = sceneRef.current?.mapScreenDirectionToMaze(dir) ?? dir;
+    engineRef.current?.setDirectionInput(mapped);
   }
 
   function handlePlayAdventure(levelId?: number) {
@@ -302,977 +395,914 @@ export function PacmanGame({ user, onBack }: PacmanGameProps) {
     engineRef.current?.startClassicGame();
   }
 
-  function handleTouchStart(e: React.TouchEvent<HTMLCanvasElement>) {
+  function handleTouchStart(e: React.TouchEvent<HTMLDivElement>) {
     const touch = e.touches[0];
     if (!touch) return;
     touchStartRef.current = { x: touch.clientX, y: touch.clientY };
   }
 
-  function handleTouchEnd(e: React.TouchEvent<HTMLCanvasElement>) {
+  function handleTouchEnd(e: React.TouchEvent<HTMLDivElement>) {
     const start = touchStartRef.current;
-    touchStartRef.current = null;
     const touch = e.changedTouches[0];
+    touchStartRef.current = null;
     if (!start || !touch) return;
     const dx = touch.clientX - start.x;
     const dy = touch.clientY - start.y;
-    const minSwipe = 22;
-    if (Math.abs(dx) < minSwipe && Math.abs(dy) < minSwipe) return;
-
+    if (Math.hypot(dx, dy) < 22) return;
     if (Math.abs(dx) > Math.abs(dy)) {
-      engineRef.current?.setDirectionInput(dx > 0 ? 'RIGHT' : 'LEFT');
+      sendDirection(dx > 0 ? 'RIGHT' : 'LEFT');
     } else {
-      engineRef.current?.setDirectionInput(dy > 0 ? 'DOWN' : 'UP');
+      sendDirection(dy > 0 ? 'DOWN' : 'UP');
     }
   }
 
-  async function toggleFullscreen() {
+  function toggleFullscreen() {
     const el = containerRef.current;
     if (!el) return;
-    try {
-      if (!document.fullscreenElement) await el.requestFullscreen();
-      else await document.exitFullscreen();
-    } catch {
-      // Ignore fullscreen denial in restricted iframe contexts
+    if (!document.fullscreenElement) {
+      el.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
     }
   }
 
-  const maxScoreDisplay = Math.max(
-    hud.highScore,
-    localStats.highestScore,
-    highScores[0]?.score ?? 0,
-    cloudLeaders[0]?.pacmanBest ?? 0,
-  );
+  const collectedCount = Math.max(0, hud.totalPellets - hud.pelletsRemaining);
+  const progressPct =
+    hud.totalPellets > 0 ? Math.round((collectedCount / hud.totalPellets) * 100) : 0;
 
-  const worldTheme = WORLD_THEMES[hud.worldId];
-  const worldLevels = useMemo(() => getLevelsForWorld(selectedWorld), [selectedWorld]);
-  const totalStars = useMemo(
-    () =>
-      Object.values(adventure.levels).reduce((sum, entry) => sum + (entry.stars || 0), 0),
-    [adventure.levels],
-  );
-  const resumeLevelDef = getAdventureLevel(adventure.unlockedLevel);
+  // High-contrast solid HUD palette for Levels 9 & 10 (NO backdrop-blur over WebGL!)
+  const hudPanelClass = overlay.highContrastHud
+    ? 'bg-[#070B18]/94 border-amber-300/60 text-amber-50 shadow-xl'
+    : 'bg-[#1F1610]/88 border-amber-400/45 text-amber-50 shadow-lg';
+
+  const isPlaying = hud.state === 'PLAYING' || hud.state === 'READY' || hud.state === 'DYING';
+  const powerPct =
+    hud.frightenedDuration > 0
+      ? Math.max(0, Math.min(100, (hud.frightenedRemaining / hud.frightenedDuration) * 100))
+      : 0;
 
   return (
-    <div className="max-w-4xl mx-auto space-y-4">
-      {/* Top control strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DED9CD] pb-4">
-        <div className="flex items-center gap-3 min-w-0">
+    <div
+      ref={containerRef}
+      className="relative w-full h-[calc(100vh-4.5rem)] min-h-[560px] max-h-[920px] overflow-hidden bg-[#121622] select-none"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
+      {/* Hidden 2D canvas feeding existing PacmanEngine untouched */}
+      <canvas ref={hiddenCanvasRef} className="hidden" aria-hidden="true" />
+
+      {/* Full-bleed Three.js 3D Viewport */}
+      <div ref={sceneMountRef} className="absolute inset-0 w-full h-full" />
+
+      {/* Brief lime energy pulse vignette when collecting Super Sour candy */}
+      {overlay.powerPulse > 0.02 && (
+        <div
+          className="pointer-events-none absolute inset-0 border-8 border-lime-300/80"
+          style={{
+            opacity: overlay.powerPulse * 0.75,
+            boxShadow: 'inset 0 0 80px rgba(163, 230, 53, 0.55)',
+          }}
+        />
+      )}
+
+      {/* Subtle off-light Cat Warning Indicators (Levels 9 & 10) */}
+      {overlay.catWarnings.map((w) => (
+        <div
+          key={w.id}
+          className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-10 flex items-center gap-1 rounded-full bg-rose-950/90 border border-rose-400/80 px-2 py-0.5 text-[10px] font-bold text-rose-100"
+          style={{ left: w.x, top: w.y, opacity: Math.min(1, w.intensity + 0.15) }}
+        >
+          <span
+            className="inline-block w-2 h-2 rounded-full"
+            style={{ backgroundColor: CAT_META[w.id].eyeColor }}
+          />
+          {CAT_META[w.id].name}
+        </div>
+      ))}
+
+      {/* Projected 3D-to-screen Score Popups */}
+      <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+        {overlay.popups.map((p) => (
+          <div
+            key={p.id}
+            className="absolute -translate-x-1/2 -translate-y-1/2 font-extrabold tracking-wide whitespace-nowrap"
+            style={{
+              left: p.x,
+              top: p.y,
+              color: p.color,
+              opacity: p.alpha,
+              transform: `translate(-50%, -50%) scale(${p.scale})`,
+              textShadow: '0 2px 6px rgba(0,0,0,0.92), 0 0 2px #000',
+              fontSize: p.isGhostBonus ? '1.1rem' : '0.9rem',
+            }}
+          >
+            {p.text}
+          </div>
+        ))}
+      </div>
+
+      {/* ==================== TOP FLOATING HUD ==================== */}
+      <div className="absolute top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+        {/* TOP LEFT: Score + Cheese Icon */}
+        <div
+          className={`pointer-events-auto flex items-center gap-3 rounded-2xl border px-3.5 py-2 ${hudPanelClass}`}
+        >
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-[#2F3B35] bg-white border border-[#D4CEC1] rounded-lg hover:border-[#0F4C35] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 transition cursor-pointer"
+            title="Back to Classicers"
           >
-            <ArrowLeft className="w-4 h-4" />
-            {t.quickGame.back}
+            <ChevronLeft className="w-4 h-4" />
           </button>
-          <div className="min-w-0">
-            <h1 className="font-display text-2xl font-semibold text-[#17201C] truncate">
-              Pac-Man
-            </h1>
-            <p className="text-xs text-[#5C6963] truncate">
-              {hud.mode === 'ADVENTURE'
-                ? `${hud.worldName} · Lv ${hud.level} ${hud.levelName}`
-                : `${t.quickGame.classic} · Level ${hud.level}`}
-            </p>
+          <CheeseIcon className="w-7 h-7 shrink-0" />
+          <div>
+            <div className="text-[10px] uppercase tracking-widest text-amber-300/90 font-semibold">
+              Score
+            </div>
+            <div className="text-xl font-black tabular-nums leading-none text-amber-50">
+              {hud.score.toLocaleString()}
+            </div>
+            <div className="text-[10px] text-amber-200/75 tabular-nums mt-0.5">
+              Best: {hud.highScore.toLocaleString()}
+            </div>
           </div>
+          {hud.comboMultiplier > 1 && (
+            <div className="ml-1 rounded-lg bg-amber-400 text-[#1F1610] px-2 py-0.5 text-xs font-black tabular-nums">
+              {hud.comboMultiplier}×
+            </div>
+          )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        {/* TOP CENTER: Level Name, # & Cheese Progress */}
+        <div
+          className={`pointer-events-auto flex flex-col items-center rounded-2xl border px-4 py-1.5 min-w-[200px] ${hudPanelClass}`}
+        >
+          <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.18em] text-amber-300 font-bold">
+            {overlay.themeMood === 'twilight' && <Sunset className="w-3.5 h-3.5 text-orange-400" />}
+            {overlay.themeMood === 'night' && <Moon className="w-3.5 h-3.5 text-sky-300" />}
+            <span>
+              Level {hud.level} · {overlay.styleName}
+            </span>
+          </div>
+          <div className="text-sm sm:text-base font-black text-white leading-tight mt-0.5">
+            {hud.levelName}
+          </div>
+          {hud.totalPellets > 0 && (
+            <div className="w-full mt-1.5 flex items-center gap-2">
+              <div className="h-1.5 flex-1 rounded-full bg-white/15 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-amber-400 transition-all duration-150"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-bold tabular-nums text-amber-200">
+                {collectedCount}/{hud.totalPellets}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* TOP RIGHT: Mouse Lives + Controls */}
+        <div
+          className={`pointer-events-auto flex items-center gap-2 rounded-2xl border px-3 py-2 ${hudPanelClass}`}
+        >
+          <div className="flex items-center gap-0.5 pr-1.5 border-r border-white/15" aria-label="Lives">
+            {Array.from({ length: Math.max(0, hud.lives) }).map((_, i) => (
+              <MouseLifeIcon key={i} className="w-6 h-6" />
+            ))}
+          </div>
           <button
             type="button"
-            onClick={() => updateSetting('showDPad', !settings.showDPad)}
-            aria-label={settings.showDPad ? 'Hide on-screen D-pad' : 'Show on-screen D-pad'}
-            title="Toggle on-screen D-pad"
-            className={`p-2 rounded-lg border transition-colors cursor-pointer ${
-              settings.showDPad
-                ? 'bg-[#0F4C35] border-[#0F4C35] text-white'
-                : 'bg-white border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35]'
-            }`}
+            onClick={() =>
+              updateCameraSetting(
+                'viewMode',
+                cameraSettings.viewMode === 'chase' ? 'overview' : 'chase',
+              )
+            }
+            className="flex h-8 px-2 items-center gap-1 rounded-xl bg-white/10 hover:bg-white/20 text-[11px] font-bold text-amber-100 transition cursor-pointer"
+            title="Toggle Camera View"
           >
-            <Gamepad2 className="w-4 h-4" />
+            <Camera className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">
+              {cameraSettings.viewMode === 'chase' ? 'Chase' : 'Top'}
+            </span>
           </button>
           <button
             type="button"
             onClick={() => updateSetting('muted', !settings.muted)}
-            aria-label={settings.muted ? 'Unmute audio' : 'Mute audio'}
-            className="p-2 rounded-lg bg-white border border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35] transition-colors cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 transition cursor-pointer"
+            title={settings.muted ? 'Unmute' : 'Mute'}
           >
             {settings.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
           <button
             type="button"
-            onClick={() => {
-              engineRef.current?.pauseIfActive();
-              setModal('highscores');
-            }}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium bg-white border border-[#D4CEC1] text-[#17201C] rounded-lg hover:border-[#0F4C35] transition-colors whitespace-nowrap cursor-pointer"
-          >
-            <Trophy className="w-4 h-4 text-[#B58A44]" />
-            {t.quickGame.scores}
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              engineRef.current?.pauseIfActive();
-              setModal('settings');
-            }}
-            aria-label={t.quickGame.settings}
-            className="p-2 rounded-lg bg-white border border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35] transition-colors cursor-pointer"
+            onClick={() => setModal('settings')}
+            className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 transition cursor-pointer"
+            title="Settings"
           >
             <Settings className="w-4 h-4" />
           </button>
+          {isPlaying && (
+            <button
+              type="button"
+              onClick={() => engineRef.current?.togglePause()}
+              className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1F1610] transition cursor-pointer"
+              title="Pause"
+            >
+              <Pause className="w-4 h-4" />
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => void toggleFullscreen()}
-            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-            className="p-2 rounded-lg bg-white border border-[#D4CEC1] text-[#2F3B35] hover:border-[#0F4C35] transition-colors cursor-pointer"
+            onClick={toggleFullscreen}
+            className="hidden sm:flex h-8 w-8 items-center justify-center rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 transition cursor-pointer"
+            title="Fullscreen"
           >
             {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
           </button>
         </div>
       </div>
 
-      {/* Walnut Arcade Cabinet */}
-      <div
-        ref={containerRef}
-        className="walnut-frame max-w-[580px] mx-auto p-2.5 sm:p-4 rounded-2xl shadow-2xl flex flex-col gap-2"
-      >
-        {/* In-game HUD header */}
-        <div className="bg-[#050811] border border-white/10 rounded-lg px-3.5 py-2 flex items-center justify-between gap-2 text-slate-100">
-          <div className="flex items-center gap-3 sm:gap-4 text-sm font-mono tabular-nums min-w-0">
-            <div>
-              <span className="block text-[9px] uppercase tracking-wider text-slate-400 font-sans">
-                {t.quickGame.score}
-              </span>
-              <span className="font-semibold text-white">{hud.score.toLocaleString()}</span>
-            </div>
-            <div>
-              <span className="block text-[9px] uppercase tracking-wider text-slate-400 font-sans">
-                {t.quickGame.best}
-              </span>
-              <span className="font-semibold text-[#E9C982]">
-                {maxScoreDisplay.toLocaleString()}
-              </span>
-            </div>
-            <div>
-              <span className="block text-[9px] uppercase tracking-wider text-slate-400 font-sans">
-                Lv
-              </span>
-              <span className="font-semibold text-yellow-300">
-                {hud.level}
-                {hud.mode === 'ADVENTURE' && <span className="text-slate-500 text-xs">/30</span>}
-              </span>
-            </div>
-            {hud.comboMultiplier > 1 && hud.comboRemaining > 0 && (
-              <div>
-                <span className="block text-[9px] uppercase tracking-wider text-emerald-400 font-sans">
-                  Combo
-                </span>
-                <span className="font-semibold text-emerald-300">
-                  {hud.comboMultiplier}×
-                </span>
+      {/* ==================== BOTTOM POWER-UP & STATUS BAR ==================== */}
+      <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2">
+        {hud.frightenedRemaining > 0 && (
+          <div
+            className={`flex items-center gap-2.5 rounded-2xl border border-lime-400/80 px-4 py-2 ${hudPanelClass}`}
+          >
+            <SourCandyIcon className="w-6 h-6 shrink-0" />
+            <div className="min-w-[140px]">
+              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-lime-300">
+                <span>SUPER SOUR!</span>
+                <span className="tabular-nums">{hud.frightenedRemaining.toFixed(1)}s</span>
               </div>
-            )}
-            {hud.frightenedRemaining > 0 && (
-              <div className="hidden sm:block">
-                <span className="block text-[9px] uppercase tracking-wider text-sky-400 font-sans">
-                  Power
-                </span>
-                <span className="font-semibold text-sky-300">
-                  {hud.frightenedRemaining.toFixed(1)}s
-                </span>
+              <div className="h-2 mt-1 rounded-full bg-white/15 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-100 ${
+                    hud.frightenedRemaining < 2.2 ? 'bg-rose-400' : 'bg-lime-400'
+                  }`}
+                  style={{ width: `${powerPct}%` }}
+                />
               </div>
-            )}
+            </div>
           </div>
+        )}
 
-          <div className="flex items-center gap-2 shrink-0">
-            {(hud.state === 'PLAYING' || hud.state === 'READY' || hud.state === 'PAUSED') && (
-              <button
-                type="button"
-                onClick={() => engineRef.current?.togglePause()}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-white/10 hover:bg-white/20 text-xs font-medium text-white cursor-pointer"
+        {hud.activePowerUps.length > 0 && (
+          <div className="flex items-center gap-1.5">
+            {hud.activePowerUps.map((p) => (
+              <div
+                key={p.type}
+                className="rounded-xl border border-white/25 bg-[#121622]/90 px-2.5 py-1 text-[11px] font-bold text-white tabular-nums"
               >
-                {hud.state === 'PAUSED' ? <Play className="w-3.5 h-3.5" /> : <Pause className="w-3.5 h-3.5" />}
-                {hud.state === 'PAUSED' ? t.quickGame.resume : t.quickGame.pause}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Dynamic challenge / power-up strip (only shown when active during play) */}
-        {(hud.state === 'PLAYING' || hud.state === 'READY') &&
-          (hud.challengePhase !== 'NONE' ||
-            hud.activePowerUps.length > 0 ||
-            (hud.comboMultiplier > 1 && hud.comboRemaining > 0) ||
-            hud.hintMessage) && (
-            <div className="bg-[#090F1E] border border-white/10 rounded-lg px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono">
-              <div className="flex items-center gap-2 flex-wrap">
-                {hud.challengePhase === 'FRENZY' && (
-                  <span className="text-amber-300 font-semibold">
-                    <Cherry className="w-3 h-3 inline mr-1 -mt-0.5" />
-                    {hud.challengeFruitsCollected}/{hud.challengeFruitsTarget} ·{' '}
-                    {Math.ceil(hud.challengeTimerRemaining ?? 0)}s
-                  </span>
-                )}
-                {hud.challengePhase === 'PELLETS' && (
-                  <span className="text-sky-300 font-semibold">
-                    <Crown className="w-3 h-3 inline mr-1 -mt-0.5" />
-                    Pellets → King
-                  </span>
-                )}
-                {hud.challengePhase === 'CATCH_KING' && (
-                  <span className="text-yellow-300 font-semibold animate-pulse">
-                    <Crown className="w-3 h-3 inline mr-1 -mt-0.5" />
-                    {Math.ceil(hud.challengeTimerRemaining ?? 0)}s
-                  </span>
-                )}
-                {hud.activePowerUps.map((pu) => (
-                  <span
-                    key={pu.type}
-                    className="px-1.5 py-0.5 rounded bg-white/10 font-semibold"
-                    style={{ color: pu.color }}
-                  >
-                    {pu.shortLabel} {Math.ceil(pu.remaining)}s
-                  </span>
-                ))}
-                {hud.comboMultiplier > 1 && hud.comboRemaining > 0 && (
-                  <span className="inline-flex items-center gap-1 text-emerald-300">
-                    {hud.comboMultiplier}×
-                    <span className="inline-block w-10 h-1 bg-white/15 rounded overflow-hidden">
-                      <span
-                        className="block h-full bg-emerald-400"
-                        style={{
-                          width: `${Math.min(100, (hud.comboRemaining / FRUIT_COMBO_WINDOW_SECONDS) * 100)}%`,
-                        }}
-                      />
-                    </span>
-                  </span>
-                )}
+                <span style={{ color: p.color }}>{p.shortLabel}</span> {Math.ceil(p.remaining)}s
               </div>
-              {hud.hintMessage && (
-                <span className="text-amber-200/90 truncate max-w-[230px]">{hud.hintMessage}</span>
-              )}
-            </div>
-          )}
-
-        {/* Playfield */}
-        <div
-          className="relative w-full bg-[#050811] rounded-lg overflow-hidden select-none touch-none"
-          style={{ aspectRatio: `${LOGICAL_WIDTH} / ${LOGICAL_HEIGHT}` }}
-        >
-          <canvas
-            ref={canvasRef}
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-            className="w-full h-full block"
-            aria-label="Pac-Man arcade maze"
-          />
-
-          {/* READY banner positioned beneath the ghost house */}
-          {hud.state === 'READY' && (
-            <div className="pointer-events-none absolute inset-x-0 top-[56%] flex justify-center">
-              <span className="font-mono text-base sm:text-lg font-bold tracking-[0.22em] text-yellow-300 bg-[#050811]/85 px-3 py-0.5 rounded">
-                READY!
-              </span>
-            </div>
-          )}
-
-          {/* MAIN MENU overlay — clean & direct: 1 big PLAY button + Classic / Levels / Settings */}
-          {hud.state === 'MAIN_MENU' && (
-            <div className="absolute inset-0 bg-[#050811]/78 backdrop-blur-[2px] flex items-center justify-center p-4">
-              <div className="max-w-sm w-full text-center space-y-5">
-                <div>
-                  <h2 className="font-display text-4xl sm:text-5xl font-semibold text-yellow-300 tracking-tight">
-                    Pac-Man
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-300 mt-1.5">
-                    30 Levels · 6 Worlds · Wandering Fruit
-                  </p>
-                </div>
-
-                <div className="bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-left flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <span
-                      className="block text-[10px] font-mono uppercase tracking-wider"
-                      style={{ color: WORLD_THEMES[resumeLevelDef.worldId].accent }}
-                    >
-                      {WORLD_THEMES[resumeLevelDef.worldId].name}
-                    </span>
-                    <span className="block text-sm font-semibold text-white truncate">
-                      Level {resumeLevelDef.id} · {resumeLevelDef.name}
-                    </span>
-                  </div>
-                  <div className="text-right shrink-0 font-mono text-xs text-amber-300">
-                    <Star className="w-3.5 h-3.5 inline -mt-0.5 mr-0.5 fill-amber-300" />
-                    {totalStars}/{ADVENTURE_LEVELS.length * 3}
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2.5 max-w-[270px] mx-auto">
-                  <button
-                    type="button"
-                    onClick={() => handlePlayAdventure()}
-                    className="w-full py-3.5 px-5 rounded-xl bg-yellow-400 text-[#050811] text-base font-extrabold tracking-wide hover:bg-yellow-300 transition-colors cursor-pointer inline-flex items-center justify-center gap-2 shadow-lg"
-                  >
-                    <Play className="w-5 h-5 fill-current" />
-                    {t.quickGame.play}
-                  </button>
-                  <div className="grid grid-cols-3 gap-2">
-                    <button
-                      type="button"
-                      onClick={handlePlayClassic}
-                      className="py-2.5 px-1.5 rounded-lg bg-white/10 text-slate-100 text-xs font-medium hover:bg-white/20 cursor-pointer"
-                    >
-                      {t.quickGame.classic}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedWorld(resumeLevelDef.worldId);
-                        setModal('levels');
-                      }}
-                      className="py-2.5 px-1.5 rounded-lg bg-white/10 text-slate-100 text-xs font-medium hover:bg-white/20 cursor-pointer"
-                    >
-                      {t.quickGame.levels}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setModal('settings')}
-                      className="py-2.5 px-1.5 rounded-lg bg-white/10 text-slate-100 text-xs font-medium hover:bg-white/20 cursor-pointer"
-                    >
-                      {t.quickGame.settings}
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setModal('howtoplay')}
-                    className="text-xs text-slate-400 hover:text-slate-200 underline-offset-4 hover:underline cursor-pointer pt-1"
-                  >
-                    {t.quickGame.help}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* PAUSED overlay */}
-          {hud.state === 'PAUSED' && !modal && (
-            <div className="absolute inset-0 bg-[#050811]/78 backdrop-blur-[2px] flex items-center justify-center p-4">
-              <div className="max-w-xs w-full bg-[#0F172A] border border-white/15 rounded-2xl p-6 text-center space-y-3">
-                <h2 className="font-display text-2xl font-semibold text-white">
-                  {t.quickGame.pause}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => engineRef.current?.togglePause()}
-                  className="w-full py-2.5 rounded-lg bg-yellow-400 text-[#050811] text-sm font-bold hover:bg-yellow-300 cursor-pointer"
-                >
-                  {t.quickGame.resume}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => engineRef.current?.startNewGame()}
-                  className="w-full py-2.5 rounded-lg bg-white/10 text-white text-sm font-medium hover:bg-white/20 cursor-pointer"
-                >
-                  {t.quickGame.restart}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setModal('settings')}
-                  className="w-full py-2.5 rounded-lg bg-white/10 text-white text-sm font-medium hover:bg-white/20 cursor-pointer"
-                >
-                  {t.quickGame.settings}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => engineRef.current?.returnToMenu(adventure.unlockedLevel)}
-                  className="w-full py-2.5 rounded-lg border border-white/15 text-slate-300 text-sm font-medium hover:text-white cursor-pointer"
-                >
-                  {t.quickGame.mainMenu}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* LEVEL COMPLETE overlay */}
-          {hud.state === 'LEVEL_COMPLETE' && (
-            <div className="absolute inset-0 bg-[#050811]/72 backdrop-blur-[2px] flex items-center justify-center p-4">
-              <div className="max-w-xs w-full bg-[#0F172A] border border-yellow-400/50 rounded-2xl p-6 text-center space-y-3.5">
-                <p
-                  className="text-[11px] font-mono uppercase tracking-wider"
-                  style={{ color: worldTheme.accent }}
-                >
-                  {hud.worldName}
-                </p>
-                <h2 className="font-display text-2xl font-semibold text-yellow-300">
-                  {t.quickGame.levelComplete.replace('{n}', String(hud.level))}
-                </h2>
-
-                {hud.mode === 'ADVENTURE' && hud.levelClear ? (
-                  <>
-                    <div className="flex justify-center gap-1.5 py-1">
-                      {[1, 2, 3].map((n) => (
-                        <Star
-                          key={n}
-                          className={`w-7 h-7 ${
-                            n <= hud.levelClear!.stars
-                              ? 'text-yellow-400 fill-yellow-400'
-                              : 'text-slate-600'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    <div className="text-xs font-mono text-slate-300 space-y-1">
-                      <p className="text-lg font-semibold text-white">
-                        {hud.score.toLocaleString()} pts
-                      </p>
-                      <p>Fruits collected: {hud.levelClear.fruitsCollected}</p>
-                      {hud.levelClear.challengeBonus > 0 && (
-                        <p className="text-amber-300">
-                          Challenge bonus: +{hud.levelClear.challengeBonus.toLocaleString()}
-                        </p>
-                      )}
-                    </div>
-                    <div className="flex flex-col gap-2 pt-1">
-                      {hud.levelClear.hasNextLevel ? (
-                        <button
-                          type="button"
-                          onClick={() => engineRef.current?.startNextAdventureLevel()}
-                          className="w-full py-2.5 rounded-lg bg-yellow-400 text-[#050811] text-sm font-bold hover:bg-yellow-300 cursor-pointer"
-                        >
-                          {t.quickGame.nextLevel} ({hud.level + 1})
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setModal('levels');
-                            engineRef.current?.returnToMenu(1);
-                          }}
-                          className="w-full py-2.5 rounded-lg bg-yellow-400 text-[#050811] text-sm font-bold hover:bg-yellow-300 cursor-pointer"
-                        >
-                          Campaign Complete!
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => engineRef.current?.returnToMenu(adventure.unlockedLevel)}
-                        className="w-full py-2 rounded-lg bg-white/10 text-slate-200 text-xs font-medium hover:bg-white/20 cursor-pointer"
-                      >
-                        {t.quickGame.mainMenu}
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <p className="text-xs font-mono text-slate-200">Loading next maze...</p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* GAME OVER overlay */}
-          {hud.state === 'GAME_OVER' && (
-            <div className="absolute inset-0 bg-[#050811]/82 backdrop-blur-[2px] flex items-center justify-center p-4">
-              <div className="max-w-sm w-full bg-[#0F172A] border border-rose-400/35 rounded-2xl p-6 text-center space-y-4">
-                <h2 className="font-display text-3xl font-semibold text-rose-300">
-                  {hud.summary?.reason === 'timeout' ? 'Time Up!' : t.quickGame.gameOver}
-                </h2>
-                {hud.summary?.isNewBest && (
-                  <p className="text-xs font-semibold text-[#E9C982]">
-                    New personal high score!
-                  </p>
-                )}
-                <div className="space-y-1 text-sm font-mono tabular-nums text-slate-300">
-                  <p className="text-2xl font-semibold text-white">
-                    {hud.score.toLocaleString()} pts
-                  </p>
-                  <p>
-                    {hud.worldName} · Lv {hud.summary?.level ?? hud.level}
-                  </p>
-                  <p className="text-xs text-slate-400">
-                    Pellets: {hud.summary?.pelletsCollected ?? 0} · Ghosts:{' '}
-                    {hud.summary?.ghostsEaten ?? 0} · Fruits: {hud.summary?.fruitsCollected ?? 0}
-                  </p>
-                </div>
-                <div className="flex flex-col gap-2 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => engineRef.current?.startNewGame()}
-                    className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-lg bg-yellow-400 text-[#050811] text-sm font-bold hover:bg-yellow-300 cursor-pointer"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    {t.quickGame.retry}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => engineRef.current?.returnToMenu(adventure.unlockedLevel)}
-                    className="w-full py-2.5 rounded-lg bg-white/10 text-white text-sm font-medium hover:bg-white/20 cursor-pointer"
-                  >
-                    {t.quickGame.mainMenu}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Cabinet Footer: Lives + Active/Collected Fruits */}
-        <div className="bg-[#050811] border border-white/10 rounded-lg px-3.5 py-2 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5" aria-label={`${hud.lives} lives remaining`}>
-            <span className="text-[10px] uppercase tracking-wider text-slate-400 mr-1">Lives</span>
-            {Array.from({ length: Math.max(0, hud.lives) }).map((_, i) => (
-              <svg
-                key={i}
-                viewBox="0 0 24 24"
-                className="w-4 h-4 text-yellow-400 fill-current"
-                aria-hidden="true"
-              >
-                <path d="M12 2a10 10 0 1 0 9.16 14L12 12l9.16-4A10 10 0 0 0 12 2z" />
-              </svg>
             ))}
           </div>
-
-          <div className="flex items-center gap-2 text-[11px] font-mono text-slate-300 min-w-0">
-            {hud.activeFruits.length > 0 && (
-              <span className="text-yellow-300 truncate">
-                {hud.activeFruits[0].isKing
-                  ? 'KING'
-                  : hud.activeFruits[0].isGolden
-                  ? 'GOLD'
-                  : hud.activeFruits[0].label}{' '}
-                {hud.activeFruits[0].shielded
-                  ? ''
-                  : `${Math.ceil(hud.activeFruits[0].remaining)}s`}
-              </span>
-            )}
-            <div className="flex items-center gap-1" aria-label="Collected bonus fruits">
-              {hud.collectedFruits.slice(-6).map((ft, idx) => {
-                const info = FRUIT_MAP[ft] ?? FRUIT_CATALOG[0];
-                return (
-                  <span
-                    key={`${ft}-${idx}`}
-                    title={info.label}
-                    className="w-3 h-3 rounded-full inline-block border border-white/30"
-                    style={{ backgroundColor: info.color }}
-                  />
-                );
-              })}
-            </div>
-            <span className="text-slate-400 tabular-nums shrink-0">
-              {hud.pelletsRemaining} left
-            </span>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Optional On-Screen D-Pad */}
-      {settings.showDPad && (
-        <div className="max-w-[200px] mx-auto grid grid-cols-3 gap-2 pt-1 select-none">
+      {settings.showDPad && hud.state === 'PLAYING' && (
+        <div className="absolute bottom-5 right-5 z-20 grid grid-cols-3 gap-1.5">
           <div />
           <button
             type="button"
-            onPointerDown={() => engineRef.current?.setDirectionInput('UP')}
-            aria-label="Move up"
-            className="h-12 rounded-xl bg-white border border-[#D4CEC1] active:bg-[#0F4C35] active:text-white flex items-center justify-center shadow-sm cursor-pointer"
+            onClick={() => sendDirection('UP')}
+            className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1F1610]/85 border border-amber-400/50 text-amber-100 active:scale-95 cursor-pointer"
           >
             <ArrowUp className="w-5 h-5" />
           </button>
           <div />
           <button
             type="button"
-            onPointerDown={() => engineRef.current?.setDirectionInput('LEFT')}
-            aria-label="Move left"
-            className="h-12 rounded-xl bg-white border border-[#D4CEC1] active:bg-[#0F4C35] active:text-white flex items-center justify-center shadow-sm cursor-pointer"
+            onClick={() => sendDirection('LEFT')}
+            className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1F1610]/85 border border-amber-400/50 text-amber-100 active:scale-95 cursor-pointer"
           >
             <ArrowLeft className="w-5 h-5" />
           </button>
           <button
             type="button"
-            onPointerDown={() => engineRef.current?.setDirectionInput('DOWN')}
-            aria-label="Move down"
-            className="h-12 rounded-xl bg-white border border-[#D4CEC1] active:bg-[#0F4C35] active:text-white flex items-center justify-center shadow-sm cursor-pointer"
+            onClick={() => sendDirection('DOWN')}
+            className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1F1610]/85 border border-amber-400/50 text-amber-100 active:scale-95 cursor-pointer"
           >
             <ArrowDown className="w-5 h-5" />
           </button>
           <button
             type="button"
-            onPointerDown={() => engineRef.current?.setDirectionInput('RIGHT')}
-            aria-label="Move right"
-            className="h-12 rounded-xl bg-white border border-[#D4CEC1] active:bg-[#0F4C35] active:text-white flex items-center justify-center shadow-sm cursor-pointer"
+            onClick={() => sendDirection('RIGHT')}
+            className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#1F1610]/85 border border-amber-400/50 text-amber-100 active:scale-95 cursor-pointer"
           >
             <ArrowRight className="w-5 h-5" />
           </button>
         </div>
       )}
 
-      {/* Compact controls hint */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#5C6963] px-1 max-w-[580px] mx-auto">
-        <span>Arrows / WASD or swipe · P / Esc pauses · Enter plays</span>
-        <span className="font-mono tabular-nums">1UP at 10,000 pts</span>
-      </div>
+      {/* ==================== READY BANNER ==================== */}
+      {hud.state === 'READY' && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+          <div className="rounded-3xl border-2 border-amber-400 bg-[#1B130D]/92 px-8 py-4 text-center shadow-2xl">
+            <div className="text-xs uppercase tracking-[0.25em] text-amber-300 font-bold">
+              Level {hud.level} · {hud.levelName}
+            </div>
+            <div className="text-3xl font-black text-amber-50 mt-1">READY!</div>
+          </div>
+        </div>
+      )}
 
-      {/* Modals: Levels, High Scores, Settings, How to Play */}
-      {modal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setModal(null)}
-        >
-          <div
-            className="w-full max-w-2xl bg-[#F9F7F2] border border-[#D4CEC1] rounded-2xl p-6 relative shadow-xl max-h-[86vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setModal(null)}
-              aria-label={t.quickGame.close}
-              className="absolute top-4 right-4 p-2 rounded-lg text-[#5C6963] hover:bg-[#ECE8DF] cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
+      {/* ==================== MAIN MENU OVERLAY ==================== */}
+      {hud.state === 'MAIN_MENU' && modal === null && (
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center px-4 pointer-events-none">
+          <div className="pointer-events-auto max-w-md w-full rounded-3xl border-2 border-amber-400/70 bg-[#1B130D]/90 px-6 py-7 text-center shadow-2xl">
+            <div className="flex items-center justify-center gap-2 mb-2">
+              <CheeseIcon className="w-9 h-9" />
+              <SourCandyIcon className="w-8 h-8" />
+            </div>
+            <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-amber-300 drop-shadow">
+              CHEESE OR CAT
+            </h1>
+            <p className="text-sm sm:text-base font-medium text-amber-100/90 mt-1.5">
+              Grab the cheese. Dodge the cats. Own the maze!
+            </p>
 
-            {modal === 'levels' && (
-              <div className="space-y-4">
-                <div>
-                  <h2 className="font-display text-2xl font-semibold text-[#17201C]">
-                    Adventure Levels
-                  </h2>
-                  <p className="text-xs text-[#5C6963] mt-0.5">
-                    6 worlds · 30 levels · {totalStars}/{ADVENTURE_LEVELS.length * 3} stars earned
-                  </p>
-                </div>
+            <div className="mt-6 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => handlePlayAdventure(adventure.unlockedLevel)}
+                className="flex items-center justify-center gap-2 rounded-2xl bg-amber-400 hover:bg-amber-300 text-[#1F1610] font-black text-lg py-3 shadow-lg transition cursor-pointer"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                Play Level {adventure.unlockedLevel}
+              </button>
+              <button
+                type="button"
+                onClick={handlePlayClassic}
+                className="flex items-center justify-center gap-2 rounded-2xl bg-white/10 hover:bg-white/20 text-amber-100 font-bold py-2.5 border border-amber-300/30 transition cursor-pointer"
+              >
+                <Gamepad2 className="w-4 h-4" />
+                Classic Run (Lv 1)
+              </button>
+            </div>
 
-                {/* 6 World selector tabs */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  {WORLD_ORDER.map((wId) => {
-                    const wt = WORLD_THEMES[wId];
-                    const isSelected = selectedWorld === wId;
-                    const firstLevelId = (wId - 1) * 5 + 1;
-                    const unlocked = adventure.unlockedLevel >= firstLevelId;
-                    return (
-                      <button
-                        key={wId}
-                        type="button"
-                        onClick={() => setSelectedWorld(wId)}
-                        className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#0F172A] text-white border-[#0F172A]'
-                            : 'bg-white text-[#17201C] border-[#DED9CD] hover:border-[#0F4C35]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-semibold truncate">{wt.name}</span>
-                          {!unlocked && <Lock className="w-3 h-3 opacity-60 shrink-0" />}
-                        </div>
-                        <span
-                          className={`block text-[10px] truncate ${
-                            isSelected ? 'text-slate-300' : 'text-[#5C6963]'
-                          }`}
-                        >
-                          Lv {firstLevelId}–{firstLevelId + 4} · {wt.mechanicLabel}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+            <div className="mt-4 grid grid-cols-4 gap-2">
+              <button
+                type="button"
+                onClick={() => setModal('levels')}
+                className="flex flex-col items-center gap-1 rounded-xl bg-white/8 hover:bg-white/18 py-2 text-[11px] font-bold text-amber-100 transition cursor-pointer"
+              >
+                <Crown className="w-4 h-4 text-amber-300" />
+                Levels
+              </button>
+              <button
+                type="button"
+                onClick={() => setModal('highscores')}
+                className="flex flex-col items-center gap-1 rounded-xl bg-white/8 hover:bg-white/18 py-2 text-[11px] font-bold text-amber-100 transition cursor-pointer"
+              >
+                <Trophy className="w-4 h-4 text-amber-300" />
+                Scores
+              </button>
+              <button
+                type="button"
+                onClick={() => setModal('howtoplay')}
+                className="flex flex-col items-center gap-1 rounded-xl bg-white/8 hover:bg-white/18 py-2 text-[11px] font-bold text-amber-100 transition cursor-pointer"
+              >
+                <HelpCircle className="w-4 h-4 text-amber-300" />
+                Guide
+              </button>
+              <button
+                type="button"
+                onClick={() => setModal('settings')}
+                className="flex flex-col items-center gap-1 rounded-xl bg-white/8 hover:bg-white/18 py-2 text-[11px] font-bold text-amber-100 transition cursor-pointer"
+              >
+                <Settings className="w-4 h-4 text-amber-300" />
+                Options
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
-                {/* 5 Levels inside selected world */}
-                <div className="grid grid-cols-1 gap-2.5">
-                  {worldLevels.map((lvl) => {
-                    const prog = adventure.levels[lvl.id];
-                    const isUnlocked = lvl.id <= adventure.unlockedLevel;
-                    const fruitInfo = FRUIT_MAP[lvl.fruitType] ?? FRUIT_CATALOG[0];
-                    const wt = WORLD_THEMES[lvl.worldId];
+      {/* ==================== PAUSED OVERLAY ==================== */}
+      {hud.state === 'PAUSED' && modal === null && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/50 px-4">
+          <div className="w-full max-w-sm rounded-3xl border-2 border-amber-400/70 bg-[#1B130D]/95 p-6 text-center shadow-2xl">
+            <h2 className="text-2xl font-black text-amber-300">Paused</h2>
+            <div className="mt-5 flex flex-col gap-2.5">
+              <button
+                type="button"
+                onClick={() => engineRef.current?.togglePause()}
+                className="rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1F1610] font-black py-2.5 cursor-pointer"
+              >
+                Resume
+              </button>
+              <button
+                type="button"
+                onClick={() => engineRef.current?.startNewGame()}
+                className="rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 font-bold py-2.5 cursor-pointer"
+              >
+                Restart Level
+              </button>
+              <button
+                type="button"
+                onClick={() => setModal('settings')}
+                className="rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 font-bold py-2.5 cursor-pointer"
+              >
+                Camera & Settings
+              </button>
+              <button
+                type="button"
+                onClick={() => engineRef.current?.returnToMenu()}
+                className="rounded-xl bg-white/5 hover:bg-white/15 text-amber-200/85 font-semibold py-2 cursor-pointer"
+              >
+                Main Menu
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
-                    return (
-                      <button
-                        key={lvl.id}
-                        type="button"
-                        disabled={!isUnlocked}
-                        onClick={() => handlePlayAdventure(lvl.id)}
-                        className={`w-full text-left p-3.5 rounded-xl border flex items-center justify-between gap-3 transition-all ${
-                          isUnlocked
-                            ? 'bg-white border-[#DED9CD] hover:border-[#0F4C35] hover:shadow-sm cursor-pointer'
-                            : 'bg-[#EFECE4] border-[#DED9CD] opacity-65 cursor-not-allowed'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            className="w-10 h-10 rounded-lg font-mono font-bold text-sm flex items-center justify-center shrink-0 text-white"
-                            style={{ backgroundColor: isUnlocked ? wt.wallColor : '#94A3B8' }}
-                          >
-                            {isUnlocked ? lvl.id : <Lock className="w-4 h-4" />}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="font-semibold text-sm text-[#17201C] truncate">
-                                {lvl.name}
-                              </span>
-                              {lvl.challengeKind !== 'NONE' && (
-                                <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" />
-                              )}
-                            </div>
-                            <p className="text-xs text-[#5C6963] truncate">{lvl.description}</p>
-                            <div className="flex items-center gap-2 mt-1 text-[10px] font-mono text-[#5C6963]">
-                              <span className="inline-flex items-center gap-1">
-                                <span
-                                  className="w-2.5 h-2.5 rounded-full inline-block"
-                                  style={{ backgroundColor: fruitInfo.color }}
-                                />
-                                {fruitInfo.label}
-                              </span>
-                              <span>· {lvl.fruitBehavior.replace('_', ' ')}</span>
-                              {prog?.bestScore ? (
-                                <span>· {prog.bestScore.toLocaleString()} pts</span>
-                              ) : null}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-0.5 shrink-0">
-                          {[1, 2, 3].map((n) => (
-                            <Star
-                              key={n}
-                              className={`w-4 h-4 ${
-                                (prog?.stars ?? 0) >= n
-                                  ? 'text-amber-400 fill-amber-400'
-                                  : 'text-[#D4CEC1]'
-                              }`}
-                            />
-                          ))}
-                        </div>
-                      </button>
-                    );
-                  })}
+      {/* ==================== LEVEL COMPLETE OVERLAY ==================== */}
+      {hud.state === 'LEVEL_COMPLETE' && hud.levelClear && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/50 px-4">
+          <div className="w-full max-w-md rounded-3xl border-2 border-amber-400 bg-[#1B130D]/96 p-6 text-center shadow-2xl">
+            <div className="text-xs uppercase tracking-[0.22em] text-amber-300 font-bold">
+              Level {hud.levelClear.level} Cleared!
+            </div>
+            <h2 className="text-3xl font-black text-white mt-1">{hud.levelClear.levelName}</h2>
+            <div className="flex items-center justify-center gap-2 mt-3">
+              {[1, 2, 3].map((s) => (
+                <Star
+                  key={s}
+                  className={`w-8 h-8 ${
+                    s <= hud.levelClear!.stars
+                      ? 'text-amber-400 fill-amber-400'
+                      : 'text-white/20'
+                  }`}
+                />
+              ))}
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
+              <div className="rounded-xl bg-white/8 p-2.5">
+                <div className="text-[10px] uppercase text-amber-200/70">Score</div>
+                <div className="font-black text-amber-300 tabular-nums">
+                  {hud.levelClear.score.toLocaleString()}
                 </div>
               </div>
+              <div className="rounded-xl bg-white/8 p-2.5">
+                <div className="text-[10px] uppercase text-amber-200/70">Bonus Foods</div>
+                <div className="font-black text-white tabular-nums">
+                  {hud.levelClear.fruitsCollected}
+                </div>
+              </div>
+            </div>
+            <div className="mt-5 flex gap-2.5">
+              {hud.levelClear.hasNextLevel && (
+                <button
+                  type="button"
+                  onClick={() => engineRef.current?.startNextAdventureLevel()}
+                  className="flex-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1F1610] font-black py-3 cursor-pointer"
+                >
+                  Next Level
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => engineRef.current?.returnToMenu()}
+                className="rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 font-bold px-4 py-3 cursor-pointer"
+              >
+                Menu
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== GAME OVER OVERLAY ==================== */}
+      {hud.state === 'GAME_OVER' && hud.summary && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 px-4">
+          <div className="w-full max-w-md rounded-3xl border-2 border-rose-400/70 bg-[#1B130D]/96 p-6 text-center shadow-2xl">
+            <h2 className="text-3xl font-black text-amber-200">Caught by the Cats!</h2>
+            {hud.summary.isNewBest && (
+              <div className="mt-1.5 text-xs font-extrabold uppercase tracking-wider text-lime-300">
+                New High Score!
+              </div>
             )}
+            <div className="mt-4 grid grid-cols-3 gap-2 text-sm">
+              <div className="rounded-xl bg-white/8 p-2.5">
+                <div className="text-[10px] uppercase text-amber-200/70">Score</div>
+                <div className="font-black text-amber-300 tabular-nums">
+                  {hud.summary.score.toLocaleString()}
+                </div>
+              </div>
+              <div className="rounded-xl bg-white/8 p-2.5">
+                <div className="text-[10px] uppercase text-amber-200/70">Cheese</div>
+                <div className="font-black text-white tabular-nums">
+                  {hud.summary.pelletsCollected}
+                </div>
+              </div>
+              <div className="rounded-xl bg-white/8 p-2.5">
+                <div className="text-[10px] uppercase text-amber-200/70">Cats</div>
+                <div className="font-black text-lime-300 tabular-nums">
+                  {hud.summary.ghostsEaten}
+                </div>
+              </div>
+            </div>
+            <div className="mt-5 flex gap-2.5">
+              <button
+                type="button"
+                onClick={() => engineRef.current?.startNewGame()}
+                className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1F1610] font-black py-3 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Try Again
+              </button>
+              <button
+                type="button"
+                onClick={() => engineRef.current?.returnToMenu()}
+                className="rounded-xl bg-white/10 hover:bg-white/20 text-amber-100 font-bold px-4 py-3 cursor-pointer"
+              >
+                Menu
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
-            {modal === 'highscores' && (
-              <div className="space-y-5">
-                <h2 className="font-display text-2xl font-semibold text-[#17201C]">
-                  Pac-Man High Scores
-                </h2>
-
-                <div>
-                  <h3 className="text-xs font-semibold text-[#5C6963] mb-2">
-                    Classicers Global Best
-                  </h3>
-                  {cloudLeaders.length === 0 ? (
-                    <p className="text-sm text-[#5C6963]">No cloud high scores recorded yet.</p>
-                  ) : (
-                    <div className="bg-white border border-[#E3DDD0] rounded-xl divide-y divide-[#F0ECE2] text-sm">
-                      {cloudLeaders.map((p, i) => (
-                        <div key={p.uid} className="px-4 py-2.5 flex items-center justify-between">
-                          <span className="truncate font-medium text-[#17201C]">
-                            <span className="font-mono text-xs text-[#64706A] mr-2">#{i + 1}</span>
-                            {p.displayName}
+      {/* ==================== MODAL: LEVELS ==================== */}
+      {modal === 'levels' && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/65 p-4">
+          <div className="w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-3xl border-2 border-amber-400/60 bg-[#1B130D] p-5 text-amber-50 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-black text-amber-300">Select Level</h2>
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="flex gap-1.5 overflow-x-auto pb-2 mb-3">
+              {WORLD_ORDER.map((wid) => (
+                <button
+                  key={wid}
+                  type="button"
+                  onClick={() => setSelectedWorld(wid)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer ${
+                    selectedWorld === wid
+                      ? 'bg-amber-400 text-[#1F1610]'
+                      : 'bg-white/10 text-amber-100 hover:bg-white/20'
+                  }`}
+                >
+                  W{wid}: {WORLD_THEMES[wid].name}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {getLevelsForWorld(selectedWorld).map((lvl) => {
+                const unlocked = lvl.id <= adventure.unlockedLevel;
+                const progress = adventure.levels[lvl.id];
+                const t3d = getLevelTheme3D(lvl.id, lvl.worldId);
+                const displayName = getCheeseLevelDisplayName(lvl.id, lvl.name);
+                return (
+                  <button
+                    key={lvl.id}
+                    type="button"
+                    disabled={!unlocked}
+                    onClick={() => handlePlayAdventure(lvl.id)}
+                    className={`flex items-center justify-between rounded-2xl border p-3 text-left transition ${
+                      unlocked
+                        ? 'border-amber-400/40 bg-white/8 hover:bg-white/15 cursor-pointer'
+                        : 'border-white/10 bg-white/5 opacity-55 cursor-not-allowed'
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider text-amber-300 font-bold">
+                        <span>Lv {lvl.id}</span>
+                        <span>· {t3d.styleName}</span>
+                        {t3d.mood === 'twilight' && (
+                          <span className="inline-flex items-center gap-0.5 text-orange-300">
+                            <Sunset className="w-3 h-3" /> Twilight
                           </span>
-                          <span className="font-mono tabular-nums font-semibold text-[#0F4C35]">
-                            {(p.pacmanBest ?? 0).toLocaleString()}
+                        )}
+                        {t3d.mood === 'night' && (
+                          <span className="inline-flex items-center gap-0.5 text-sky-300">
+                            <Moon className="w-3 h-3" /> Night
                           </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div>
-                  <h3 className="text-xs font-semibold text-[#5C6963] mb-2">
-                    Your Top 10 Runs (Local)
-                  </h3>
-                  {highScores.length === 0 ? (
-                    <p className="text-sm text-[#5C6963]">Complete a run to appear here.</p>
-                  ) : (
-                    <div className="bg-white border border-[#E3DDD0] rounded-xl overflow-x-auto">
-                      <table className="w-full text-xs">
-                        <thead>
-                          <tr className="bg-[#F4F2EC] text-[#4D5A54] text-left">
-                            <th className="py-2 px-3">#</th>
-                            <th className="py-2 px-3">Player</th>
-                            <th className="py-2 px-3 text-right">Score</th>
-                            <th className="py-2 px-3 text-right">Lv</th>
-                            <th className="py-2 px-3 text-right">Date</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-[#F0ECE2] font-mono tabular-nums">
-                          {highScores.map((h, i) => (
-                            <tr key={h.id}>
-                              <td className="py-2 px-3 text-[#64706A]">{i + 1}</td>
-                              <td className="py-2 px-3 font-sans text-[#17201C] truncate max-w-[140px]">
-                                {h.playerName}
-                              </td>
-                              <td className="py-2 px-3 text-right font-semibold text-[#0F4C35]">
-                                {h.score.toLocaleString()}
-                              </td>
-                              <td className="py-2 px-3 text-right text-[#4D5A54]">{h.level}</td>
-                              <td className="py-2 px-3 text-right text-[#64706A]">
-                                {new Date(h.date).toLocaleDateString()}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-
-                <p className="text-xs text-[#64706A] font-mono tabular-nums">
-                  Games: {localStats.totalGamesPlayed} · Highest Lv: {localStats.highestLevel} ·
-                  Ghosts: {localStats.totalGhostsEaten} · Fruits: {localStats.totalFruitsCollected}
-                </p>
-              </div>
-            )}
-
-            {modal === 'settings' && (
-              <div className="space-y-4">
-                <h2 className="font-display text-2xl font-semibold text-[#17201C]">
-                  Pac-Man {t.quickGame.settings}
-                </h2>
-
-                <div className="space-y-3 text-sm">
-                  <label className="flex items-center justify-between gap-4">
-                    <span>Master volume ({Math.round(settings.masterVolume * 100)}%)</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={Math.round(settings.masterVolume * 100)}
-                      onChange={(e) => updateSetting('masterVolume', Number(e.target.value) / 100)}
-                      className="w-40 accent-[#0F4C35]"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between gap-4">
-                    <span>SFX volume ({Math.round(settings.sfxVolume * 100)}%)</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={Math.round(settings.sfxVolume * 100)}
-                      onChange={(e) => updateSetting('sfxVolume', Number(e.target.value) / 100)}
-                      className="w-40 accent-[#0F4C35]"
-                    />
-                  </label>
-                  <label className="flex items-center justify-between gap-4">
-                    <span>Music volume ({Math.round(settings.musicVolume * 100)}%)</span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={Math.round(settings.musicVolume * 100)}
-                      onChange={(e) => updateSetting('musicVolume', Number(e.target.value) / 100)}
-                      className="w-40 accent-[#0F4C35]"
-                    />
-                  </label>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2">
-                    <label className="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-[#E3DDD0] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.showHints}
-                        onChange={(e) => updateSetting('showHints', e.target.checked)}
-                        className="accent-[#0F4C35]"
-                      />
-                      <span className="text-xs font-medium text-[#17201C]">
-                        Automatic hints (fruit & safety)
-                      </span>
-                    </label>
-                    <label className="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-[#E3DDD0] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.muted}
-                        onChange={(e) => updateSetting('muted', e.target.checked)}
-                        className="accent-[#0F4C35]"
-                      />
-                      <span className="text-xs font-medium text-[#17201C]">Mute all audio</span>
-                    </label>
-                    <label className="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-[#E3DDD0] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.highContrast}
-                        onChange={(e) => updateSetting('highContrast', e.target.checked)}
-                        className="accent-[#0F4C35]"
-                      />
-                      <span className="text-xs font-medium text-[#17201C]">
-                        High contrast & ghost badges
-                      </span>
-                    </label>
-                    <label className="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-[#E3DDD0] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.reducedMotion}
-                        onChange={(e) => updateSetting('reducedMotion', e.target.checked)}
-                        className="accent-[#0F4C35]"
-                      />
-                      <span className="text-xs font-medium text-[#17201C]">Reduced motion</span>
-                    </label>
-                    <label className="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-[#E3DDD0] cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settings.showDPad}
-                        onChange={(e) => updateSetting('showDPad', e.target.checked)}
-                        className="accent-[#0F4C35]"
-                      />
-                      <span className="text-xs font-medium text-[#17201C]">On-screen D-Pad</span>
-                    </label>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {modal === 'howtoplay' && (
-              <div className="space-y-4">
-                <h2 className="font-display text-2xl font-semibold text-[#17201C]">
-                  How to Play Pac-Man
-                </h2>
-                <ul className="text-sm text-[#2F3B35] space-y-2 list-disc pl-5">
-                  <li>
-                    <strong>30 Levels, 6 Worlds:</strong> Classic Maze, Fruit Garden, Frozen Maze
-                    (slippery ice), Haunted Maze (teleporters & phasing ghosts), Jungle Maze
-                    (moving walls), and Chaos Maze (all mechanics combined).
-                  </li>
-                  <li>
-                    <strong>Wandering & Golden Fruit:</strong> Starting at level 3, bonus fruit
-                    moves through the maze and flees when you get within 4 tiles. Rare Golden Fruit
-                    awards double points.
-                  </li>
-                  <li>
-                    <strong>Combos & Power-Ups:</strong> Collect fruit within 15 seconds for 1.5× →
-                    2× → 3× → 5× multipliers. Adventure Mode also drops Magnet, Freeze, Speed, Radar,
-                    Double Fruit, and Extra Life pickups.
-                  </li>
-                  <li>
-                    <strong>Special Challenges:</strong> Every 5th level is a Fruit Frenzy or Fruit
-                    King challenge with big bonus points.
-                  </li>
-                  <li>
-                    <strong>Automatic Hints:</strong> After 10s the active fruit glows with an
-                    arrow; after 15s a golden route appears; danger arrows point away from nearby
-                    ghosts.
-                  </li>
-                </ul>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  {GHOST_ORDER.map((id) => {
-                    const g = GHOST_META[id];
-                    return (
-                      <div
-                        key={id}
-                        className="flex items-center gap-2 p-2 rounded-lg bg-white border border-[#E3DDD0]"
-                      >
-                        <span
-                          className="w-5 h-5 rounded-full text-[10px] font-bold font-mono text-[#050811] flex items-center justify-center shrink-0"
-                          style={{ backgroundColor: g.color }}
-                        >
-                          {g.badge}
-                        </span>
-                        <span className="font-semibold text-[#17201C]">{g.name}</span>
+                        )}
                       </div>
-                    );
-                  })}
+                      <div className="font-black text-white text-sm mt-0.5">{displayName}</div>
+                    </div>
+                    {unlocked ? (
+                      <div className="flex items-center gap-0.5">
+                        {[1, 2, 3].map((s) => (
+                          <Star
+                            key={s}
+                            className={`w-4 h-4 ${
+                              s <= (progress?.stars ?? 0)
+                                ? 'text-amber-400 fill-amber-400'
+                                : 'text-white/20'
+                            }`}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <Lock className="w-4 h-4 text-white/40" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-4 text-right">
+              <span className="text-[11px] text-amber-200/70">
+                Total Levels: {ADVENTURE_LEVELS.length}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: SETTINGS (incl. Camera Controls) ==================== */}
+      {modal === 'settings' && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/65 p-4">
+          <div className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl border-2 border-amber-400/60 bg-[#1B130D] p-5 text-amber-50 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-black text-amber-300">Camera & Settings</h2>
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-4 text-sm">
+              <div>
+                <div className="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
+                  Camera View
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => updateCameraSetting('viewMode', 'chase')}
+                    className={`rounded-xl py-2 font-bold cursor-pointer ${
+                      cameraSettings.viewMode === 'chase'
+                        ? 'bg-amber-400 text-[#1F1610]'
+                        : 'bg-white/10 text-amber-100'
+                    }`}
+                  >
+                    3rd-Person Chase
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateCameraSetting('viewMode', 'overview')}
+                    className={`rounded-xl py-2 font-bold cursor-pointer ${
+                      cameraSettings.viewMode === 'overview'
+                        ? 'bg-amber-400 text-[#1F1610]'
+                        : 'bg-white/10 text-amber-100'
+                    }`}
+                  >
+                    Elevated Overview
+                  </button>
                 </div>
               </div>
+
+              <label className="block">
+                <div className="flex justify-between text-xs mb-1">
+                  <span>Camera Distance</span>
+                  <span className="tabular-nums">{cameraSettings.distance.toFixed(1)}</span>
+                </div>
+                <input
+                  type="range"
+                  min={4.5}
+                  max={10.5}
+                  step={0.1}
+                  value={cameraSettings.distance}
+                  onChange={(e) => updateCameraSetting('distance', Number(e.target.value))}
+                  className="w-full accent-amber-400"
+                />
+              </label>
+
+              <label className="block">
+                <div className="flex justify-between text-xs mb-1">
+                  <span>Camera Height</span>
+                  <span className="tabular-nums">{cameraSettings.height.toFixed(1)}</span>
+                </div>
+                <input
+                  type="range"
+                  min={4.8}
+                  max={11.5}
+                  step={0.1}
+                  value={cameraSettings.height}
+                  onChange={(e) => updateCameraSetting('height', Number(e.target.value))}
+                  className="w-full accent-amber-400"
+                />
+              </label>
+
+              <label className="block">
+                <div className="flex justify-between text-xs mb-1">
+                  <span>Camera Smoothing</span>
+                  <span className="tabular-nums">{Math.round(cameraSettings.smoothing * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min={0.3}
+                  max={1.0}
+                  step={0.05}
+                  value={cameraSettings.smoothing}
+                  onChange={(e) => updateCameraSetting('smoothing', Number(e.target.value))}
+                  className="w-full accent-amber-400"
+                />
+              </label>
+
+              <label className="block">
+                <div className="flex justify-between text-xs mb-1">
+                  <span>Rotation Follow (0 = fixed north)</span>
+                  <span className="tabular-nums">
+                    {Math.round(cameraSettings.rotationSpeed * 100)}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={cameraSettings.rotationSpeed}
+                  onChange={(e) => updateCameraSetting('rotationSpeed', Number(e.target.value))}
+                  className="w-full accent-amber-400"
+                />
+              </label>
+
+              <div className="border-t border-white/10 pt-3 space-y-2.5">
+                <label className="flex items-center justify-between">
+                  <span>Sound Effects Volume</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={settings.sfxVolume}
+                    onChange={(e) => updateSetting('sfxVolume', Number(e.target.value))}
+                    className="w-36 accent-amber-400"
+                  />
+                </label>
+                <label className="flex items-center justify-between">
+                  <span>Reduced Camera Motion</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.reducedMotion}
+                    onChange={(e) => updateSetting('reducedMotion', e.target.checked)}
+                    className="accent-amber-400 w-4 h-4"
+                  />
+                </label>
+                <label className="flex items-center justify-between">
+                  <span>On-Screen D-Pad</span>
+                  <input
+                    type="checkbox"
+                    checked={settings.showDPad}
+                    onChange={(e) => updateSetting('showDPad', e.target.checked)}
+                    className="accent-amber-400 w-4 h-4"
+                  />
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: HIGH SCORES ==================== */}
+      {modal === 'highscores' && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/65 p-4">
+          <div className="w-full max-w-md max-h-[85vh] overflow-y-auto rounded-3xl border-2 border-amber-400/60 bg-[#1B130D] p-5 text-amber-50 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-black text-amber-300">High Scores</h2>
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
+              Your Top Runs
+            </div>
+            <div className="space-y-1.5 mb-4">
+              {highScores.length === 0 ? (
+                <div className="text-xs text-amber-100/60 py-2">No scores yet. Grab some cheese!</div>
+              ) : (
+                highScores.slice(0, 5).map((hs, idx) => (
+                  <div
+                    key={hs.id}
+                    className="flex items-center justify-between rounded-xl bg-white/8 px-3 py-2 text-xs"
+                  >
+                    <span className="font-bold">
+                      #{idx + 1} · Lv {hs.level}
+                    </span>
+                    <span className="font-black text-amber-300 tabular-nums">
+                      {hs.score.toLocaleString()}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+            {cloudLeaders.length > 0 && (
+              <>
+                <div className="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
+                  Global Leaders
+                </div>
+                <div className="space-y-1.5">
+                  {cloudLeaders.slice(0, 5).map((r, idx) => (
+                    <div
+                      key={r.uid}
+                      className="flex items-center justify-between rounded-xl bg-white/8 px-3 py-2 text-xs"
+                    >
+                      <span className="font-bold truncate pr-2">
+                        #{idx + 1} {r.displayName}
+                      </span>
+                      <span className="font-black text-lime-300 tabular-nums">
+                        {(r.pacmanBest ?? 0).toLocaleString()}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
+            <div className="mt-4 pt-3 border-t border-white/10 text-[11px] text-amber-200/70 flex justify-between">
+              <span>Games: {localStats.totalGamesPlayed}</span>
+              <span>Cheese: {localStats.totalPelletsCollected}</span>
+              <span>Cats: {localStats.totalGhostsEaten}</span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: HOW TO PLAY (Cats & Bonus Foods) ==================== */}
+      {modal === 'howtoplay' && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/65 p-4">
+          <div className="w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-3xl border-2 border-amber-400/60 bg-[#1B130D] p-5 text-amber-50 shadow-2xl">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-xl font-black text-amber-300">How to Play</h2>
+              <button
+                type="button"
+                onClick={() => setModal(null)}
+                className="rounded-lg bg-white/10 p-1.5 hover:bg-white/20 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-amber-100/90 leading-relaxed mb-4">
+              Use Arrow keys, WASD, touch swipes, or the on-screen D-Pad to steer your mouse through
+              the 3D maze. Collect every golden cheese wedge, eat <strong>SUPER SOUR!</strong>{' '}
+              candies to turn the tables on the cats, and watch your spotlight ahead in Level 9{' '}
+              <em>(The Last Light)</em> and Level 10 <em>(Midnight Cheese Run)</em>!
+            </p>
+            <div className="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
+              Meet the 4 Cats
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+              {GHOST_ORDER.map((id) => {
+                const cat = CAT_META[id];
+                return (
+                  <div
+                    key={id}
+                    className="rounded-xl border border-white/15 bg-white/8 p-2.5 flex items-start gap-2.5"
+                  >
+                    <span
+                      className="w-7 h-7 rounded-full shrink-0 border-2 mt-0.5"
+                      style={{ backgroundColor: cat.color, borderColor: cat.eyeColor }}
+                    />
+                    <div>
+                      <div className="text-xs font-black text-white">
+                        {cat.name}{' '}
+                        <span className="text-[10px] font-semibold text-amber-300">
+                          · {cat.role}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-amber-100/75 leading-snug mt-0.5">
+                        {cat.description}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="text-xs font-bold uppercase tracking-wider text-amber-300 mb-2">
+              Bonus Foods
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {Object.values(BONUS_FOOD_CATALOG).map((food) => (
+                <div
+                  key={food.kind}
+                  className="rounded-xl border border-white/15 bg-white/8 p-2 text-center"
+                >
+                  <Cookie className="w-4 h-4 mx-auto mb-1" style={{ color: food.accent }} />
+                  <div className="text-[11px] font-bold text-white">{food.label}</div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

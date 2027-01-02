@@ -377,6 +377,149 @@ export interface ScorePopup {
   isGhostBonus?: boolean;
 }
 
+export type CheeseCameraViewMode = 'chase' | 'overview';
+
+export interface CheeseCameraSettings {
+  viewMode: CheeseCameraViewMode;
+  distance: number; // 4.5..10.5
+  height: number; // 4.8..11.5
+  smoothing: number; // 0.3..1.0
+  rotationSpeed: number; // 0.0..1.0 (0 = fixed-north follow, higher = rotates behind mouse)
+}
+
+export const DEFAULT_CHEESE_CAMERA_SETTINGS: CheeseCameraSettings = {
+  viewMode: 'chase',
+  distance: 6.4,
+  height: 7.4,
+  smoothing: 0.72,
+  rotationSpeed: 0.32,
+};
+
+export interface CatMeta {
+  id: GhostId;
+  name: string;
+  role: string;
+  furLabel: string;
+  color: string;
+  accent: string;
+  eyeColor: string;
+  description: string;
+}
+
+export const CAT_META: Record<GhostId, CatMeta> = {
+  blinky: {
+    id: 'blinky',
+    name: 'Ginger',
+    role: 'The Hunter',
+    furLabel: 'Orange tabby',
+    color: '#EA7B2A',
+    accent: '#9A3F0D',
+    eyeColor: '#4ADE80',
+    description: 'Determined, direct, and stalks straight toward the mouse.',
+  },
+  pinky: {
+    id: 'pinky',
+    name: 'Shadow',
+    role: 'The Stalker',
+    furLabel: 'Sleek black',
+    color: '#1F2430',
+    accent: '#3B4254',
+    eyeColor: '#FDE047',
+    description: 'Sneaky and calculating, cuts off the path ahead.',
+  },
+  inky: {
+    id: 'inky',
+    name: 'Snowball',
+    role: 'The Trickster',
+    furLabel: 'Fluffy white',
+    color: '#F1F5F9',
+    accent: '#CBD5E1',
+    eyeColor: '#38BDF8',
+    description: 'Playful and unpredictable, hops around intersections.',
+  },
+  clyde: {
+    id: 'clyde',
+    name: 'Patches',
+    role: 'The Ambusher',
+    furLabel: 'Calico patches',
+    color: '#D9A773',
+    accent: '#292524',
+    eyeColor: '#A3E635',
+    description: 'Clever and opportunistic, darts in when you look away.',
+  },
+};
+
+export type BonusFoodKind = 'chocolate' | 'candy' | 'cookie' | 'peanuts';
+
+export interface BonusFoodMeta {
+  kind: BonusFoodKind;
+  label: string;
+  color: string;
+  accent: string;
+}
+
+export const BONUS_FOOD_CATALOG: Record<BonusFoodKind, BonusFoodMeta> = {
+  chocolate: { kind: 'chocolate', label: 'Chocolate', color: '#5C341E', accent: '#FBBF24' },
+  candy: { kind: 'candy', label: 'Candy', color: '#EC4899', accent: '#C084FC' },
+  cookie: { kind: 'cookie', label: 'Cookie', color: '#D49A56', accent: '#4A2B18' },
+  peanuts: { kind: 'peanuts', label: 'Peanuts', color: '#C89B5B', accent: '#FDE68A' },
+};
+
+export const BONUS_FOOD_MAP: Record<FruitType, BonusFoodKind> = {
+  cherry: 'chocolate',
+  strawberry: 'candy',
+  orange: 'cookie',
+  apple: 'chocolate',
+  melon: 'cookie',
+  galaxian: 'candy',
+  bell: 'peanuts',
+  key: 'candy',
+  golden: 'peanuts',
+};
+
+export function getCheeseLevelDisplayName(level: number, fallback: string): string {
+  if (level === 9) return 'The Last Light';
+  if (level === 10) return 'Midnight Cheese Run';
+  return fallback;
+}
+
+export interface CheeseGameEvent {
+  type: 'pellet' | 'power' | 'fruit' | 'ghost_eaten' | 'death' | 'teleport' | 'level_complete';
+  x: number;
+  y: number;
+  color?: string;
+  foodKind?: BonusFoodKind;
+  isGolden?: boolean;
+  label?: string;
+}
+
+export interface CheeseRenderSnapshot {
+  maze: ParsedMaze;
+  pacman: PacmanEntity;
+  ghosts: Record<GhostId, GhostEntity>;
+  fruits: FruitEntity[];
+  powerUpPickup: ActivePowerUpPickup | null;
+  movingWallVersion: number;
+  movingWallsPhase: 'OPEN' | 'WARN' | 'CLOSED' | 'NONE';
+  frightenedRemaining: number;
+  frightenedDuration: number;
+  activePowerTimers: Partial<Record<PowerUpType, number>>;
+  popups: ScorePopup[];
+  state: PacmanStateName;
+  mode: PacmanGameMode;
+  level: number;
+  worldId: WorldId;
+  elapsedTime: number;
+  deathProgress: number;
+  shakeTimer: number;
+  reducedMotion: boolean;
+  highContrast: boolean;
+  showHints: boolean;
+  hintState: HintOverlayState;
+  events: CheeseGameEvent[];
+  camera: CheeseCameraSettings;
+}
+
 export interface PacmanSettings {
   masterVolume: number; // 0..1
   sfxVolume: number; // 0..1
@@ -386,6 +529,7 @@ export interface PacmanSettings {
   reducedMotion: boolean;
   showDPad: boolean;
   showHints: boolean;
+  camera?: CheeseCameraSettings;
 }
 
 export interface PacmanHighScore {

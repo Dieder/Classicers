@@ -36,7 +36,11 @@ import {
 } from './maze';
 import {
   ActivePowerUpPickup,
+  BONUS_FOOD_MAP,
   CardinalDirection,
+  CheeseGameEvent,
+  CheeseRenderSnapshot,
+  DEFAULT_CHEESE_CAMERA_SETTINGS,
   DIR_VECTOR,
   DYING_DURATION_SECONDS,
   EXTRA_LIFE_SCORE,
@@ -45,6 +49,7 @@ import {
   FRUIT_MAP,
   FruitEntity,
   FruitType,
+  getCheeseLevelDisplayName,
   getFrightenedDuration,
   getFruitForLevel,
   getSpeedConfig,
@@ -186,6 +191,8 @@ export class PacmanEngine {
   private summary: PacmanGameOverSummary | null = null;
   private levelClearSummary: LevelClearSummary | null = null;
   private levelDeaths = 0;
+  private skip2DRender = false;
+  private pendingEvents: CheeseGameEvent[] = [];
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -226,7 +233,9 @@ export class PacmanEngine {
         this.accumulator -= FIXED_DT;
       }
 
-      this.render();
+      if (!this.skip2DRender) {
+        this.render();
+      }
       if (now - this.lastHudPush >= 85) {
         this.pushHud(false);
         this.lastHudPush = now;
@@ -400,6 +409,52 @@ export class PacmanEngine {
     return this.mode;
   }
 
+  public setExternalRenderer(enabled: boolean): void {
+    this.skip2DRender = enabled;
+  }
+
+  public getRenderSnapshot(): CheeseRenderSnapshot {
+    const events = this.pendingEvents;
+    if (events.length > 0) {
+      this.pendingEvents = [];
+    }
+    return {
+      maze: this.maze,
+      pacman: this.pacman,
+      ghosts: this.ghosts,
+      fruits: this.fruits,
+      powerUpPickup: this.powerUpPickup,
+      movingWallVersion: this.movingWallVersion,
+      movingWallsPhase: this.movingWallsPhase,
+      frightenedRemaining: this.frightenedRemaining,
+      frightenedDuration: this.frightenedDuration,
+      activePowerTimers: this.activePowerTimers,
+      popups: this.popups,
+      state: this.state,
+      mode: this.mode,
+      level: this.level,
+      worldId: this.mode === 'ADVENTURE' ? this.adventureDef.worldId : 1,
+      elapsedTime: this.elapsedTime,
+      deathProgress: this.deathProgress,
+      shakeTimer: this.shakeTimer,
+      reducedMotion: this.settings.reducedMotion,
+      highContrast: this.settings.highContrast,
+      showHints: this.settings.showHints,
+      hintState: this.hintState,
+      events,
+      camera: {
+        ...DEFAULT_CHEESE_CAMERA_SETTINGS,
+        ...(this.settings.camera ?? {}),
+      },
+    };
+  }
+
+  private emitEvent(ev: CheeseGameEvent): void {
+    if (this.pendingEvents.length < 32) {
+      this.pendingEvents.push(ev);
+    }
+  }
+
   private loadLevel(level: number, enterReady: boolean): void {
     this.level = level;
     if (this.mode === 'ADVENTURE') {
@@ -408,6 +463,7 @@ export class PacmanEngine {
     } else {
       this.maze = parseMaze(getMazeDefinitionForLevel(level));
     }
+    this.audio.setLevelAmbience(level);
 
     this.pelletsCollectedLevel = 0;
     this.totalLevelPellets = this.maze.totalPellets + this.maze.totalPowerPellets;
@@ -928,10 +984,22 @@ export class PacmanEngine {
     if (cell === 'pellet') {
       this.addScore(10);
       this.audio.playPellet();
+      this.emitEvent({
+        type: 'pellet',
+        x: (tile.col + 0.5) * TILE_SIZE,
+        y: (tile.row + 0.5) * TILE_SIZE,
+        color: '#FACC15',
+      });
     } else {
       this.addScore(50);
       this.audio.playPowerPellet();
       this.activateFrightenedMode();
+      this.emitEvent({
+        type: 'power',
+        x: (tile.col + 0.5) * TILE_SIZE,
+        y: (tile.row + 0.5) * TILE_SIZE,
+        color: '#84CC16',
+      });
     }
 
     const progress =
@@ -1215,10 +1283,20 @@ export class PacmanEngine {
           fruit.isGolden ? '#FDE047' : '#86EFAC',
         );
 
+        const foodKind = BONUS_FOOD_MAP[fruit.type];
+        this.emitEvent({
+          type: 'fruit',
+          x: fruit.x,
+          y: fruit.y,
+          color: fruit.color,
+          foodKind,
+          isGolden: fruit.isGolden,
+        });
+
         if (fruit.isGolden) {
           this.audio.playGoldenFruit();
         } else {
-          this.audio.playFruit();
+          this.audio.playBonusFood(foodKind);
         }
 
         // Special challenge completion checks
@@ -1487,6 +1565,12 @@ export class PacmanEngine {
             isGhostBonus: true,
           });
           this.audio.playGhostEaten();
+          this.emitEvent({
+            type: 'ghost_eaten',
+            x: g.x,
+            y: g.y,
+            color: GHOST_META[g.id].color,
+          });
           if (!this.settings.reducedMotion) {
             this.shakeTimer = 0.14;
           }
@@ -1499,6 +1583,12 @@ export class PacmanEngine {
           this.deathProgress = 0;
           this.frightenedRemaining = 0;
           this.audio.playDeath();
+          this.emitEvent({
+            type: 'death',
+            x: this.pacman.x,
+            y: this.pacman.y,
+            color: '#FDE047',
+          });
           if (!this.settings.reducedMotion) {
             this.shakeTimer = 0.35;
           }
@@ -1521,6 +1611,12 @@ export class PacmanEngine {
     this.powerUpPickup = null;
     this.frightenedRemaining = 0;
     this.audio.playLevelComplete();
+    this.emitEvent({
+      type: 'level_complete',
+      x: this.pacman.x,
+      y: this.pacman.y,
+      color: '#FACC15',
+    });
 
     if (this.mode === 'ADVENTURE') {
       const stars =
@@ -1533,7 +1629,7 @@ export class PacmanEngine {
       this.levelClearSummary = {
         mode: 'ADVENTURE',
         level: this.level,
-        levelName: this.adventureDef.name,
+        levelName: getCheeseLevelDisplayName(this.level, this.adventureDef.name),
         worldName: world.name,
         score: this.score,
         stars,
@@ -1644,14 +1740,17 @@ export class PacmanEngine {
       score: this.score,
       highScore: this.highScore,
       level: this.level,
-      levelName: this.mode === 'ADVENTURE' ? this.adventureDef.name : this.maze.name,
+      levelName: getCheeseLevelDisplayName(
+        this.level,
+        this.mode === 'ADVENTURE' ? this.adventureDef.name : this.maze.name,
+      ),
       worldId: this.mode === 'ADVENTURE' ? this.adventureDef.worldId : 1,
-      worldName: this.mode === 'ADVENTURE' ? world.name : 'Classic Arcade',
+      worldName: this.mode === 'ADVENTURE' ? world.name : 'Cheese Castle',
       mechanic: this.mode === 'ADVENTURE' ? this.adventureDef.mechanic : 'classic',
       lives: this.lives,
       pelletsRemaining: Math.max(0, this.totalLevelPellets - this.pelletsCollectedLevel),
       totalPellets: this.totalLevelPellets,
-      mazeName: this.maze.name,
+      mazeName: getCheeseLevelDisplayName(this.level, this.maze.name),
       frightenedRemaining: this.frightenedRemaining,
       frightenedDuration: this.frightenedDuration,
       ghostMode: this.globalGhostMode,

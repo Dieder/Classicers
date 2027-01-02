@@ -197,7 +197,7 @@ export function LeaderboardSection({
       {
         id: 'pacman',
         gameType: 'pacman',
-        label: 'Pac-Man · High Score',
+        label: 'Cheese or Cat · High Score',
         metricHeader: 'Score',
         unitLabel: 'pts',
         formatValue: formatNumber,

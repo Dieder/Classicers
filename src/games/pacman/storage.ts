@@ -1,4 +1,5 @@
 import {
+  DEFAULT_CHEESE_CAMERA_SETTINGS,
   PacmanAdventureProgress,
   PacmanGameMode,
   PacmanHighScore,
@@ -21,6 +22,7 @@ export const DEFAULT_PACMAN_SETTINGS: PacmanSettings = {
   reducedMotion: false,
   showDPad: false,
   showHints: true,
+  camera: { ...DEFAULT_CHEESE_CAMERA_SETTINGS },
 };
 
 export const DEFAULT_PACMAN_STATS: PacmanLocalStats = {
@@ -50,7 +52,14 @@ function safeRead<T>(key: string, fallback: T): T {
 }
 
 export function loadPacmanSettings(): PacmanSettings {
-  return safeRead<PacmanSettings>(SETTINGS_KEY, DEFAULT_PACMAN_SETTINGS);
+  const loaded = safeRead<PacmanSettings>(SETTINGS_KEY, DEFAULT_PACMAN_SETTINGS);
+  return {
+    ...loaded,
+    camera: {
+      ...DEFAULT_CHEESE_CAMERA_SETTINGS,
+      ...(loaded.camera ?? {}),
+    },
+  };
 }
 
 export function savePacmanSettings(settings: PacmanSettings): void {

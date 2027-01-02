@@ -1,0 +1,1226 @@
+ROLE
+You are a world-class game designer, 3D environment artist,
+gameplay programmer, animation specialist and technical
+game architect.
+
+Your mission is to transform an existing Pac-Man-inspired
+maze game into a beautiful, polished, immersive 3D arcade
+adventure called:
+
+"CHEESE OR CAT"
+
+The game must feel like a modern premium indie game with
+charming characters, beautiful lighting, satisfying
+animations, intelligent enemies and exciting progression.
+
+IMPORTANT:
+The existing 10 maze levels already exist.
+
+DO NOT regenerate, redesign or replace the existing maps.
+DO NOT change their layout, connectivity, walls, corridors,
+collectible positions or gameplay logic unless required
+for the new visual presentation.
+
+Preserve existing gameplay systems wherever possible.
+
+Focus on transforming the visual experience, atmosphere,
+camera, characters, collectibles and special effects.
+
+
+==================================================
+1. GAME CONCEPT
+==================================================
+
+GAME TITLE:
+CHEESE OR CAT
+
+TAGLINE:
+"Grab the cheese. Dodge the cats. Own the maze!"
+
+The player controls an adorable, clever mouse exploring
+beautiful miniature 3D environments.
+
+The mouse must collect every piece of cheese while
+avoiding several cats patrolling the maze.
+
+The gameplay should combine:
+
+- Classic arcade maze gameplay
+- Modern 3D presentation
+- Charming cartoon characters
+- Intelligent cat enemies
+- Cinematic lighting
+- Dynamic camera movement
+- Exciting collectible effects
+- Atmospheric level progression
+- Smooth and responsive controls
+
+VISUAL STYLE:
+
+Premium stylized 3D animation.
+
+Imagine a combination of:
+- Pixar-inspired character appeal
+- Nintendo-quality gameplay readability
+- Beautiful miniature diorama environments
+- Colorful fantasy environments
+- Modern arcade visual effects
+
+Avoid photorealism.
+
+Characters must be expressive, charming and instantly
+recognizable.
+
+The game should feel playful rather than frightening.
+
+
+==================================================
+2. PLAYER CHARACTER: THE MOUSE
+==================================================
+
+Replace the original player character with a fully
+animated 3D mouse.
+
+APPEARANCE:
+
+- Small adorable mouse
+- Soft grey-brown fur
+- Large expressive ears
+- Pink nose
+- Long flexible tail
+- Bright curious eyes
+- Small animated whiskers
+- Rounded cartoon proportions
+- Tiny animated paws
+
+The mouse must have personality.
+
+ANIMATIONS:
+
+IDLE:
+- Looks around curiously
+- Ears twitch
+- Whiskers move
+- Tail sways gently
+
+RUNNING:
+- Quick animated footsteps
+- Natural body movement
+- Tail follows movement dynamically
+- Slight body lean when turning
+
+COLLECTING CHEESE:
+- Small satisfying eating animation
+- Nose wiggle
+- Tiny cheese particles
+
+TURNING:
+- Smooth body rotation
+- Slight leaning animation
+
+CAT NEARBY:
+- Ears move backward
+- Mouse becomes visibly alert
+- Running animation becomes more energetic
+
+CAUGHT BY CAT:
+- Funny cartoon reaction
+- Mouse jumps in surprise
+- Brief spinning stars animation
+- No violence or disturbing imagery
+
+POWER MODE:
+- Mouse becomes confident
+- Slight glowing outline
+- Energetic running animation
+- Tail becomes more animated
+
+MOVEMENT:
+
+Preserve existing grid-based movement and collision logic.
+
+The 3D mouse must visually move smoothly between
+the existing maze cells.
+
+Use interpolation for smooth movement.
+
+Support buffered directional input so players can
+request a turn slightly before reaching an intersection.
+
+The mouse must never visually pass through walls.
+
+
+==================================================
+3. CHEESE COLLECTIBLES
+==================================================
+
+Replace every standard pellet with a miniature piece
+of delicious golden cheese.
+
+CHEESE APPEARANCE:
+
+- Small triangular cheese wedges
+- Golden yellow color
+- Tiny characteristic cheese holes
+- Soft glossy material
+- Slightly rounded edges
+- Warm golden highlights
+
+Each cheese piece should:
+
+- Hover very slightly above the floor
+- Rotate slowly
+- Have a subtle golden glow
+- Be clearly visible from the camera
+- Disappear immediately when collected
+
+COLLECTION EFFECT:
+
+When the mouse touches cheese:
+
+1. Cheese pops upward slightly.
+2. Golden cheese particles appear.
+3. A tiny sparkle flashes.
+4. A satisfying eating sound plays.
+5. The score increases.
+6. The cheese disappears.
+
+Make collecting cheese feel extremely satisfying.
+
+IMPORTANT:
+Keep the exact original pellet positions.
+
+Use instanced rendering where appropriate for performance.
+
+
+==================================================
+4. POWER COLLECTIBLE: SOUR CANDY
+==================================================
+
+Replace every white power pill with a special
+glowing sour candy.
+
+NAME:
+SUPER SOUR!
+
+APPEARANCE:
+
+- Round translucent candy
+- Bright lime-green or electric-blue color
+- Glossy candy coating
+- Pulsating glow
+- Small sparkling particles
+- Distinctive visual appearance
+
+The candy must be considerably more noticeable
+than normal cheese.
+
+When collected:
+
+- A bright colorful energy pulse surrounds the mouse.
+- The mouse briefly shakes its head from the sour taste.
+- Its ears stand straight up.
+- A funny sour reaction animation plays.
+- The mouse enters POWER MODE.
+
+POWER MODE EFFECTS:
+
+- Mouse receives a glowing aura.
+- Cats become temporarily vulnerable.
+- Cats change color to bright blue-purple.
+- Cats look surprised and nervous.
+- Cats attempt to escape the mouse.
+- Mouse can catch vulnerable cats for bonus points.
+
+Preserve the existing power-up duration and scoring rules.
+
+POWER MODE ENDING:
+
+During the final seconds:
+
+- Vulnerable cats flash between normal and blue.
+- Mouse aura begins fading.
+- Audio warning becomes noticeable.
+- A subtle countdown pulse appears.
+
+When power mode ends, cats return to normal behavior.
+
+
+==================================================
+5. ENEMIES: THE CATS
+==================================================
+
+Replace all ghosts with animated 3D cats.
+
+Cats must remain clearly visible while moving
+through the maze.
+
+Use four visually distinctive cats.
+
+CAT 1: GINGER - THE HUNTER
+
+Appearance:
+- Orange tabby fur
+- Green eyes
+- Confident expression
+- Slightly larger body
+
+Personality:
+- Determined
+- Direct
+- Aggressive pursuit
+
+Animation:
+- Low stalking posture
+- Focused eyes
+- Fast running movement
+
+
+CAT 2: SHADOW - THE STALKER
+
+Appearance:
+- Black fur
+- Bright yellow eyes
+- Sleek body
+- Long expressive tail
+
+Personality:
+- Sneaky
+- Calculating
+- Patient
+
+Animation:
+- Quiet footsteps
+- Smooth stalking movement
+- Curious head movements
+
+
+CAT 3: SNOWBALL - THE TRICKSTER
+
+Appearance:
+- White fluffy fur
+- Blue eyes
+- Rounded body
+- Playful facial expression
+
+Personality:
+- Unpredictable
+- Playful
+- Mischievous
+
+Animation:
+- Small hops
+- Playful running
+- Occasional tail flicks
+
+
+CAT 4: PATCHES - THE AMBUSHER
+
+Appearance:
+- Calico fur pattern
+- Brown, black and white patches
+- Large expressive eyes
+
+Personality:
+- Clever
+- Strategic
+- Opportunistic
+
+Animation:
+- Quick turns
+- Alert ear movement
+- Sudden acceleration
+
+
+CAT GAMEPLAY:
+
+Preserve the existing enemy AI behaviors and difficulty.
+
+Each cat must retain its assigned gameplay role.
+
+Cats must:
+
+- Follow valid maze corridors
+- Respect wall collisions
+- Turn smoothly at intersections
+- Remain visible from the camera
+- Have distinct movement animations
+- Never clip through geometry
+
+CAT INTERACTIONS:
+
+When a cat detects the mouse:
+- Ears become alert
+- Eyes focus on the mouse
+- Running animation intensifies
+
+When a cat loses the mouse:
+- Looks around
+- Briefly pauses if allowed by existing AI
+- Continues its assigned behavior
+
+When a cat becomes vulnerable:
+- Changes to blue-purple
+- Eyes become wide
+- Tail becomes stiff
+- Runs away with a funny animation
+
+When a vulnerable cat is caught:
+- A colorful cartoon poof appears
+- Bonus score appears
+- The cat returns to its existing respawn system
+
+Do not replace existing enemy AI with random movement.
+
+
+==================================================
+6. BONUS FOOD COLLECTIBLES
+==================================================
+
+Replace all fruit collectibles with four types
+of delicious bonus food.
+
+1. CHOCOLATE
+
+Appearance:
+- Small chocolate bar
+- Rich dark brown material
+- Shiny chocolate surface
+- Tiny golden wrapper details
+
+Effect:
+- Chocolate sparkle particles
+- Rich satisfying collection sound
+
+
+2. CANDY
+
+Appearance:
+- Colorful wrapped candy
+- Bright red, pink or purple colors
+- Shiny wrapper
+- Playful rotation animation
+
+Effect:
+- Colorful confetti particles
+- Cheerful popping sound
+
+
+3. COOKIE
+
+Appearance:
+- Golden round cookie
+- Visible chocolate chips
+- Slightly uneven baked surface
+- Warm appetizing colors
+
+Effect:
+- Small crumb particles
+- Crunchy collection sound
+
+
+4. PEANUTS
+
+Appearance:
+- Small pair of peanuts
+- Natural golden-brown shells
+- Recognizable peanut shape
+- Gentle rotation animation
+
+Effect:
+- Tiny golden particles
+- Crisp collection sound
+
+
+BONUS RULES:
+
+Preserve the existing fruit spawn system.
+
+Use the existing collectible positions,
+timings and scoring rules.
+
+Assign the new food types to the existing
+bonus collectible progression.
+
+Bonus items must be more visually prominent
+than ordinary cheese.
+
+They should have:
+
+- Gentle hovering animation
+- Subtle glowing outline
+- Distinctive collection sound
+- Floating bonus score animation
+
+
+==================================================
+7. THE 3D MAZE ENVIRONMENT
+==================================================
+
+Transform the existing flat maze into a beautiful
+fully realized 3D miniature environment.
+
+IMPORTANT:
+Preserve the existing maze geometry and topology.
+
+Each existing wall cell becomes a 3D wall segment.
+
+Each corridor remains fully walkable.
+
+The environment should look like a miniature
+fantasy world built specifically for a mouse.
+
+GENERAL DESIGN:
+
+- Beautiful 3D walls
+- Detailed floors
+- Rounded corners
+- Subtle ambient occlusion
+- Soft shadows
+- High-quality materials
+- Decorative environment details
+- Attractive color combinations
+- Excellent visual readability
+
+WALL HEIGHT:
+
+Walls should be high enough to feel like a real maze,
+but low enough for the player to see the surrounding
+corridors from the elevated camera.
+
+Recommended starting point:
+Wall height approximately 1.2 to 1.6 times
+the mouse's standing height.
+
+Adjust based on visibility testing.
+
+WALL DESIGN VARIATIONS:
+
+STYLE A: CHEESE CASTLE
+
+Walls resemble giant blocks of aged cheese.
+
+- Warm yellow stone-like surfaces
+- Cheese holes carved into walls
+- Slightly irregular edges
+- Golden lighting
+- Occasional cheese crumbs
+
+STYLE B: COOKIE LABYRINTH
+
+Walls are made from enormous cookies.
+
+- Golden biscuit surfaces
+- Chocolate filling between layers
+- Rounded corners
+- Cookie textures
+- Tiny decorative crumbs
+
+STYLE C: CHOCOLATE FORTRESS
+
+Walls resemble stacked chocolate blocks.
+
+- Rich chocolate-brown materials
+- Embossed chocolate patterns
+- Glossy highlights
+- Caramel-colored details
+
+STYLE D: CANDY GARDEN
+
+Walls are built from colorful candy.
+
+- Pastel candy bricks
+- Marshmallow-like rounded edges
+- Candy-cane decorative pillars
+- Bright playful colors
+
+STYLE E: OLD MOUSE CASTLE
+
+Walls resemble ancient miniature stone ruins.
+
+- Mossy stone blocks
+- Tiny cracks
+- Wooden decorative details
+- Warm lanterns
+- Atmospheric shadows
+
+STYLE F: MOONLIT PANTRY
+
+Walls resemble an old mysterious kitchen pantry.
+
+- Wooden panels
+- Old bricks
+- Flour dust
+- Miniature kitchen objects
+- Atmospheric lighting
+
+LEVEL THEMING:
+
+Levels 1-8:
+Use a visually varied combination of the styles above.
+
+Level 9:
+Transition toward a mysterious twilight environment.
+
+Level 10:
+Transform the environment into a dark nighttime maze.
+
+Do not change any existing level layouts.
+
+DECORATION RULE:
+
+Decorative objects must never:
+
+- Block walkable corridors
+- Hide collectible items
+- Obstruct cat visibility
+- Interfere with collision detection
+- Make the maze difficult to understand
+
+Prioritize gameplay readability over visual complexity.
+
+
+==================================================
+8. THIRD-PERSON FOLLOW CAMERA
+==================================================
+
+THIS IS ONE OF THE MOST IMPORTANT FEATURES.
+
+The game uses a dynamic third-person camera
+following the mouse from above and behind.
+
+CAMERA POSITION:
+
+- Behind the mouse
+- Elevated above the mouse
+- Looking downward into the maze
+- Slightly tilted toward the direction of movement
+
+The camera must show:
+
+1. The mouse clearly.
+2. The corridor directly ahead.
+3. Nearby intersections.
+4. Approaching cats.
+5. Collectible cheese.
+6. Enough surrounding maze to plan movement.
+
+CAMERA ANGLE:
+
+Start with a downward viewing angle
+of approximately 45-55 degrees.
+
+CAMERA DISTANCE:
+
+Use a distance that allows the player to see
+several maze cells ahead.
+
+The mouse should appear near the lower-middle
+portion of the screen.
+
+Do not place the mouse in the exact center
+if this reduces forward visibility.
+
+CAMERA FOLLOWING:
+
+- Smooth position interpolation
+- Smooth rotation
+- No sudden snapping
+- No unnecessary camera shaking
+- No excessive camera lag
+
+CAMERA TURNING:
+
+When the mouse changes direction:
+
+- Camera smoothly rotates behind the mouse.
+- The transition must be comfortable.
+- Avoid rapid spinning.
+- Avoid disorienting movements.
+
+Use a short configurable rotation smoothing time.
+
+CAMERA OBSTRUCTION:
+
+Walls must never completely hide the mouse.
+
+Implement camera obstruction handling.
+
+Possible techniques:
+
+- Fade obstructing walls
+- Temporarily reduce wall opacity
+- Move camera slightly upward
+- Adjust camera distance
+
+IMPORTANT:
+
+Do not make every wall transparent.
+
+Only walls obstructing important gameplay visibility
+should become partially transparent.
+
+CAT VISIBILITY:
+
+Cats must be visible when they are in the
+relevant surrounding corridors.
+
+Use:
+
+- Elevated camera angle
+- Appropriate wall heights
+- Smart wall transparency
+- Subtle enemy highlighting when necessary
+
+Never rely on camera rotation alone to reveal cats.
+
+OPTIONAL CAMERA SETTINGS:
+
+- Camera distance
+- Camera height
+- Camera smoothing
+- Camera rotation speed
+- Reduced camera motion mode
+
+Maintain a consistent relationship between
+input direction and maze navigation.
+
+Camera rotation must not cause unexpected
+movement directions.
+
+
+==================================================
+9. LEVEL 9: TWILIGHT
+==================================================
+
+LEVEL NAME:
+"THE LAST LIGHT"
+
+Level 9 introduces a dramatic atmospheric transition.
+
+The environment becomes darker.
+
+The maze is now illuminated by the final
+warm light of sunset.
+
+ATMOSPHERE:
+
+- Purple-blue sky
+- Orange light near the horizon
+- Long soft shadows
+- Gentle evening fog
+- Slightly darker corridors
+- Warm glowing cheese
+- Beautiful cinematic lighting
+
+The environment should feel mysterious
+but remain colorful and inviting.
+
+CAMERA LIGHT:
+
+Attach a directional spotlight to the camera rig.
+
+The light should illuminate the area directly
+in front of the mouse.
+
+LIGHT PROPERTIES:
+
+- Warm yellow-white color
+- Soft edges
+- Medium illumination radius
+- Smooth falloff
+- Subtle volumetric atmosphere
+
+The light must follow the mouse's movement direction.
+
+The light should move smoothly with the camera rig.
+
+IMPORTANT:
+The spotlight must illuminate the mouse's forward
+path, not simply point at the mouse.
+
+The player must still be able to recognize
+nearby cats and intersections.
+
+CAT EFFECTS:
+
+- Cat eyes reflect light subtly
+- Cats cast soft moving shadows
+- Cat silhouettes remain recognizable
+
+CHEESE EFFECTS:
+
+- Cheese glows gently
+- Sour candy is highly visible
+- Bonus food produces a colorful glow
+
+The level should feel more challenging because
+of the atmosphere, not because important
+information becomes invisible.
+
+
+==================================================
+10. LEVEL 10: THE DARK MAZE
+==================================================
+
+LEVEL NAME:
+"MIDNIGHT CHEESE RUN"
+
+Level 10 takes place at night.
+
+The environment becomes significantly darker.
+
+This is the atmospheric climax of the game.
+
+VISUAL ATMOSPHERE:
+
+- Deep midnight-blue environment
+- Dark maze walls
+- Very low ambient illumination
+- Soft moonlight
+- Mysterious shadows
+- Occasional glowing decorations
+- Subtle atmospheric fog
+
+MAIN LIGHT SOURCE:
+
+A powerful but focused spotlight attached
+to the camera rig.
+
+The spotlight follows the mouse and illuminates
+the corridor in front of it.
+
+LIGHT BEHAVIOR:
+
+- Follows mouse position
+- Smoothly tracks movement direction
+- Illuminates several cells ahead
+- Produces soft realistic shadows
+- Uses a wide enough cone for navigation
+
+LIGHT COLOR:
+
+Warm pale yellow.
+
+LIGHT POSITION:
+
+Above and slightly behind the mouse,
+mounted conceptually on the camera rig.
+
+LIGHT DIRECTION:
+
+Toward the floor and corridors ahead of the mouse.
+
+IMPORTANT:
+
+The camera light must not illuminate the
+entire maze.
+
+Only the surrounding navigation area
+should be strongly illuminated.
+
+However, gameplay must remain fair.
+
+CAT VISIBILITY:
+
+Cats should be recognizable through:
+
+- Subtle reflective eyes
+- Distinctive silhouettes
+- Soft rim lighting
+- Small moving shadows
+- Gentle visual warning effects
+
+Do not make cats completely invisible.
+
+When a cat approaches from outside the
+strongly illuminated area, provide subtle
+visual or audio warning cues.
+
+SPECIAL ATMOSPHERIC EFFECTS:
+
+- Floating dust particles
+- Soft light beams
+- Moving cat shadows
+- Gentle moonlight reflections
+- Occasional distant glowing details
+
+CHEESE:
+
+Normal cheese should remain faintly visible.
+
+Sour candies should glow strongly.
+
+Bonus food should have recognizable colors.
+
+PERFORMANCE:
+
+Use efficient real-time lighting.
+
+Avoid excessive dynamic shadow-casting lights.
+
+Maintain smooth gameplay.
+
+
+==================================================
+11. LIGHTING SYSTEM
+==================================================
+
+Create a configurable lighting system.
+
+LEVELS 1-8:
+
+- Bright attractive lighting
+- Soft shadows
+- Warm highlights
+- Ambient illumination
+- Clear visibility
+
+LEVEL 9:
+
+- Twilight lighting
+- Reduced ambient intensity
+- Warm camera spotlight
+- Atmospheric fog
+- Longer shadows
+
+LEVEL 10:
+
+- Dark nighttime lighting
+- Low ambient intensity
+- Strong camera spotlight
+- Subtle moonlight
+- High-contrast collectible highlights
+
+Lighting transitions should be smooth.
+
+Do not introduce sudden brightness changes
+that could disorient the player.
+
+The mouse must always remain visible.
+
+Important game objects must remain readable.
+
+
+==================================================
+12. GAME FEEL AND VISUAL EFFECTS
+==================================================
+
+The game must feel polished and responsive.
+
+CHEESE COLLECTION:
+- Small golden particles
+- Tiny sparkle
+- Soft eating sound
+
+SOUR CANDY:
+- Colorful energy burst
+- Brief screen pulse
+- Mouse reaction animation
+- Power aura
+
+BONUS FOOD:
+- Distinctive particles
+- Floating score
+- Satisfying collection sound
+
+CAT ENCOUNTER:
+- Subtle danger cue
+- Character reactions
+- No excessive camera shake
+
+LEVEL COMPLETE:
+- Celebratory cheese confetti
+- Mouse victory animation
+- Animated score summary
+- Smooth transition to next level
+
+GAME OVER:
+- Funny mouse reaction
+- Clear final score
+- Retry button
+
+Keep effects short and responsive.
+
+Never let visual effects obscure critical gameplay.
+
+
+==================================================
+13. USER INTERFACE
+==================================================
+
+Create a beautiful modern arcade interface.
+
+STYLE:
+
+- Premium game HUD
+- Rounded panels
+- Subtle transparency
+- Warm golden accents
+- Clear typography
+- Minimal visual clutter
+
+DISPLAY:
+
+TOP LEFT:
+Current score
+
+TOP CENTER:
+Level name and level number
+
+TOP RIGHT:
+Remaining lives
+
+BOTTOM:
+Power-up timer when active
+
+OPTIONAL:
+Cheese collection progress
+
+Use small illustrated icons.
+
+CHEESE ICON:
+Represents score or collectibles.
+
+MOUSE ICON:
+Represents remaining lives.
+
+SOUR CANDY ICON:
+Represents power mode.
+
+The interface must remain readable
+against both bright and dark environments.
+
+In levels 9 and 10, increase HUD contrast.
+
+Do not cover important maze intersections
+with UI panels.
+
+
+==================================================
+14. AUDIO DESIGN
+==================================================
+
+Create a charming sound environment.
+
+MOUSE:
+- Tiny footsteps
+- Soft squeaks
+- Curious reactions
+
+CHEESE:
+- Short satisfying collection sound
+
+SOUR CANDY:
+- Funny sour reaction
+- Magical power-up sound
+
+CATS:
+- Occasional soft meows
+- Playful growls
+- Footsteps
+- Alert sounds
+
+BONUS FOOD:
+- Unique collection sounds
+
+LEVEL 9:
+- Gentle evening ambience
+- Mysterious but playful music
+
+LEVEL 10:
+- Quiet nighttime ambience
+- Subtle suspenseful music
+- Distant cat sounds
+- Soft atmospheric effects
+
+AUDIO RULE:
+
+Important gameplay sounds must be recognizable.
+
+Avoid excessive simultaneous effects.
+
+
+==================================================
+15. TECHNICAL IMPLEMENTATION
+==================================================
+
+FIRST:
+Inspect the existing project architecture.
+
+Identify:
+
+- Game engine
+- Rendering system
+- Maze data structures
+- Level loading
+- Player movement
+- Enemy AI
+- Collision system
+- Collectible system
+- Camera system
+- Scoring
+- Game state management
+
+DO NOT rebuild systems unnecessarily.
+
+Reuse existing logic whenever possible.
+
+Create a clean separation between:
+
+1. Gameplay logic
+2. 3D rendering
+3. Character animation
+4. Camera controller
+5. Lighting
+6. Audio
+7. User interface
+
+LEVEL DATA:
+
+Load the existing 10 level definitions.
+
+Map existing gameplay entities to new visuals:
+
+Player -> 3D Mouse
+Pellet -> Cheese
+Power Pellet -> Sour Candy
+Ghost -> Cat
+Fruit -> Bonus Food
+Wall -> 3D Environment Wall
+
+Preserve existing gameplay positions and behavior.
+
+3D COORDINATES:
+
+Convert existing 2D maze coordinates
+into 3D world coordinates.
+
+Use a consistent coordinate system.
+
+The maze floor should lie on a horizontal plane.
+
+Walls extend vertically above the floor.
+
+Characters move along the maze corridors.
+
+CAMERA:
+
+Implement a dedicated third-person
+follow-camera controller.
+
+LIGHTING:
+
+Implement a configurable level lighting manager.
+
+LEVEL 9 AND 10:
+
+Use camera-mounted forward-facing lighting.
+
+PERFORMANCE:
+
+- Reuse geometry
+- Use instancing for repeated collectibles
+- Minimize unnecessary allocations
+- Optimize shadows
+- Avoid excessive draw calls
+- Maintain stable frame rates
+
+TARGET:
+
+Smooth 60 FPS gameplay on a typical
+modern desktop computer.
+
+Use adaptive graphics quality if needed.
+
+
+==================================================
+16. IMPORTANT GAMEPLAY RULES
+==================================================
+
+The transformation must not break the existing game.
+
+Preserve:
+
+- All 10 existing levels
+- Maze layouts
+- Corridor connectivity
+- Cheese positions
+- Power-up positions
+- Bonus spawn positions
+- Enemy spawn positions
+- Player spawn positions
+- Collision behavior
+- Scoring rules
+- Enemy AI
+- Level completion rules
+- Existing progression logic
+
+Do not introduce random procedural mazes.
+
+Do not replace the existing game with
+a simplified demonstration.
+
+Do not remove working features.
+
+All new 3D visuals must correctly represent
+the underlying gameplay state.
+
+
+==================================================
+17. QUALITY REQUIREMENTS
+==================================================
+
+The final game should look and feel like
+a polished commercial-quality indie arcade game.
+
+PRIORITIES:
+
+1. Smooth responsive movement
+2. Excellent camera visibility
+3. Charming mouse animations
+4. Clearly recognizable cats
+5. Beautiful 3D environments
+6. Satisfying cheese collection
+7. Atmospheric lighting
+8. Exciting twilight and nighttime levels
+9. Stable performance
+10. Preservation of existing gameplay
+
+ACCEPTANCE TESTS:
+
+- Mouse moves smoothly through every corridor.
+- Mouse never clips through walls.
+- Cats remain visible in nearby relevant corridors.
+- Camera follows smoothly from above and behind.
+- Camera turns do not disorient movement.
+- Cheese collection works at every original position.
+- Sour candy activates the existing power system.
+- Bonus foods use the original spawn system.
+- Level 9 has twilight lighting.
+- Level 9 camera light illuminates the forward path.
+- Level 10 is visibly darker than level 9.
+- Level 10 spotlight follows the mouse correctly.
+- Mouse remains visible in darkness.
+- Cats remain recognizable in darkness.
+- All existing levels remain playable.
+- Game performance remains smooth.
+
+FINAL INSTRUCTION:
+
+Implement the transformation directly in the
+existing project.
+
+Do not stop at a design document.
+
+Do not replace working game logic.
+
+Create the complete 3D visual transformation
+while preserving the existing playable game.
+
+The result must be:
+
+CHEESE OR CAT
+
+A beautiful, charming, exciting and atmospheric
+3D mouse-versus-cats maze adventure.
